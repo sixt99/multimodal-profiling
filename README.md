@@ -40,6 +40,8 @@ More details about the installation of SGLang-Omni can be found in its [official
 ## Running and profiling SGLang-Omni
 Launch a server by doing
 ```
+export NO_PROXY="localhost,127.0.0.1,0.0.0.0,::1"
+export no_proxy="localhost,127.0.0.1,0.0.0.0,::1"
 sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
 ```
 If the server logs "The server is fired up and ready to roll!", the server is running correctly. To run and profile inference, run the following command
