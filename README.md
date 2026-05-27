@@ -1,7 +1,7 @@
 # Multimodal Profiling
 This repository explains how to install, run and profile multimodal inference in vLLM-Omni and SGLang-Omni. An analysis of the observed behavior is also detailed.
 
-# Installing vLLM-Omni
+## Installing vLLM-Omni
 We recommend following the instructions explained [here](https://github.com/huawei-cpl-zurich/wiki-on-blending/blob/master/_posts/2026-02-27-set-up-vllm-ascend-latest.md). The guide includes setting up a container running Ubuntu 22 + CANN 8.5.1 + py3.11, setting up required environment variables and installing vLLM and vLLM-Ascend. First, we recommend creating and activating a virtual environment:
 ```
 pip install uv
@@ -16,10 +16,10 @@ VLLM_OMNI_TARGET_DEVICE=npu pip install -v -e .
 ```
 v0.18.0 version of vLLM, vLLM-Ascend and vLLM-Omni is recommended.
 
-# Running and profiling vLLM-Omni
+## Running and profiling vLLM-Omni
 TODO
 
-# Installing SGLang-Omni
+## Installing SGLang-Omni
 SGLang and SGLang-Omni can be installed using the same container setup as for vLLM (guide [here](https://github.com/huawei-cpl-zurich/wiki-on-blending/blob/master/_posts/2026-02-27-set-up-vllm-ascend-latest.md)).
 
 First, create a virtual environment:
@@ -37,7 +37,7 @@ uv pip install -v -e .   # drop `-e` for a non-editable install
 
 More details about the installation of SGLang-Omni can be found in its [official documentation](https://github.com/sgl-project/sglang-omni/blob/main/docs/get_started/installation.md).
 
-# Running and profiling SGLang-Omni
+## Running and profiling SGLang-Omni
 Launch a server by doing
 ```
 sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
@@ -65,7 +65,9 @@ If the default dataset cannot be downloaded, download it manually with `wget --n
 ```
 wget --no-check-certificate https://huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered/resolve/main/ShareGPT_V3_unfiltered_cleaned_split.json
 ```
-Then, add the flag `--dataset-path /path/to/your/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command.
+Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command.
 
-# Additional notes
+If everything went smooth, `trace_view.json` is created in a folder like `/path/to/output/1779874523.9582639/ubuntu_548569_20260527093523966_ascend_pt`. The traces can then be analysed in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool). 
+ 
+## Additional notes
 The available NPUs can be controlled with the ASCEND_RT_VISIBLE_DEVICES flag.
