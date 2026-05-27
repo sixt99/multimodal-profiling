@@ -38,17 +38,18 @@ uv pip install -v -e .   # drop `-e` for a non-editable install
 More details about the installation of SGLang-Omni can be found in its [official documentation](https://github.com/sgl-project/sglang-omni/blob/main/docs/get_started/installation.md).
 
 ## Running and profiling SGLang-Omni
-Launch a server by doing
+Set these global variables:
 ```
 export NO_PROXY="localhost,127.0.0.1,0.0.0.0,::1"
 export no_proxy="localhost,127.0.0.1,0.0.0.0,::1"
+```
+Launch a server by doing
+```
 sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
 ```
 If the server logs "The server is fired up and ready to roll!", the server is running correctly. To run and profile inference, run the following command
 
 ```
-export NO_PROXY="localhost,127.0.0.1,0.0.0.0,::1"
-export no_proxy="localhost,127.0.0.1,0.0.0.0,::1"
 python3 -m sglang.bench_serving \
   --backend sglang \
   --num-prompts 64 \
