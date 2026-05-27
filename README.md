@@ -67,5 +67,5 @@ wget --no-check-certificate https://huggingface.co/datasets/anon8231489123/Share
 ```
 Then, add the flag `--dataset-path /path/to/your/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command.
 
-# Other useful insights
+# Additional notes
 The available NPUs can be controlled with the ASCEND_RT_VISIBLE_DEVICES flag.
