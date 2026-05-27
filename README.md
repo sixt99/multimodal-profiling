@@ -14,13 +14,13 @@ git clone -b v0.18.0 https://github.com/vllm-project/vllm-omni.git
 cd vllm-omni
 VLLM_OMNI_TARGET_DEVICE=npu pip install -v -e .
 ```
-Using v0.18.0 version of vLLM, vLLM-Ascend and vLLM-Omni is recommended.
+v0.18.0 version of vLLM, vLLM-Ascend and vLLM-Omni is recommended.
 
 # Running and profiling vLLM-Omni
 TODO
 
 # Installing SGLang-Omni
-The installation of SGLang and SGLang-Omni can be performed using the same container setup as in vLLM (guide [here](https://github.com/huawei-cpl-zurich/wiki-on-blending/blob/master/_posts/2026-02-27-set-up-vllm-ascend-latest.md)).
+SGLang and SGLang-Omni can be installed using the same container setup as for vLLM (guide [here](https://github.com/huawei-cpl-zurich/wiki-on-blending/blob/master/_posts/2026-02-27-set-up-vllm-ascend-latest.md)).
 
 First, create a virtual environment:
 ```
@@ -42,7 +42,7 @@ Launch a server by doing
 ```
 sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
 ```
-If the server logs "The server is fired up and ready to roll!", the server works correctly.
+If the server logs "The server is fired up and ready to roll!", the server is running correctly. To run and profile inference, run the following command
 
 ```
 export NO_PROXY="localhost,127.0.0.1,0.0.0.0,::1"
@@ -57,8 +57,15 @@ python3 -m sglang.bench_serving \
   --max-concurrency 64 \
   --flush-cache \
   --profile \
-  --profile-output-dir /root/s50057815/sglang_profile \
+  --profile-output-dir /path/to/output \
   --host 127.0.0.1 \
-  --port 30000 \
+  --port 30000
 ```
-  --dataset-path /root/s50057815/ShareGPT_V3_unfiltered_cleaned_split.json
+If the default dataset cannot be downloaded, download it manually with `wget --no-check-certificate`. For example:
+```
+wget --no-check-certificate https://huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered/resolve/main/ShareGPT_V3_unfiltered_cleaned_split.json
+```
+Then, add the flag `--dataset-path /path/to/your/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command.
+
+# Other useful insights
+The available NPUs can be controlled with the ASCEND_RT_VISIBLE_DEVICES flag.
