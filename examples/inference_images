@@ -1,0 +1,14 @@
+python3 -m sglang.bench_serving \
+  --backend sglang \
+  --dataset-name image\
+  --num-prompts 64 \
+  --max-concurrency 32 \
+  --image-count 2 \
+  --image-resolution 720p \
+  --random-input-len 128 \
+  --random-output-len 128 \
+  --host 127.0.0.1 \
+  --port 30000 \
+  --profile \
+  --profile-output-dir /path/to/output \
+  --profile-activities GPU
