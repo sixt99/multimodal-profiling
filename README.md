@@ -70,7 +70,9 @@ If the default dataset cannot be downloaded, download it manually with `wget --n
 ```
 wget --no-check-certificate https://huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered/resolve/main/ShareGPT_V3_unfiltered_cleaned_split.json
 ```
-Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command. Commands for other modalities are listed in /examples. If the Python stack is not relevant for the profiling, we recommend adding `--profiling-activities GPU`, which significantly reduces overhead. If everything went smooth, `trace_view.json` is created in a folder like `/path/to/output/1779874523.9582639/ubuntu_548569_20260527093523966_ascend_pt`. The traces can then be analysed in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool). 
+Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command. Commands for other modalities are listed in `multimodal-profiling/examples`. If the Python stack is not relevant, we recommend adding `--profiling-activities GPU`, which removes host profiling overhead.
+
+If everything went smooth, `trace_view.json` is created in a folder like `/path/to/output/1779874523.9582639/ubuntu_548569_20260527093523966_ascend_pt`. The traces can then be analysed in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool). 
  
 ## Additional notes
 The available NPUs can be controlled with the ASCEND_RT_VISIBLE_DEVICES flag.
