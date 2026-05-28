@@ -47,7 +47,9 @@ Launch a server by doing
 ```
 sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
 ```
-If the server logs "The server is fired up and ready to roll!", the server is running correctly. To run and profile inference, run the following command
+If the model does not fit on a single NPU, set `--tp-size` to the number of NPUs required. If the server logs "The server is fired up and ready to roll!", the server is running correctly.
+
+The following command runs and profiles TEXT inference:
 
 ```
 python3 -m sglang.bench_serving \
@@ -59,18 +61,16 @@ python3 -m sglang.bench_serving \
   --random-output-len 128 \
   --max-concurrency 64 \
   --flush-cache \
-  --profile \
-  --profile-output-dir /path/to/output \
   --host 127.0.0.1 \
-  --port 30000
+  --port 30000 \
+  --profile \
+  --profile-output-dir /path/to/output
 ```
 If the default dataset cannot be downloaded, download it manually with `wget --no-check-certificate`. For example:
 ```
 wget --no-check-certificate https://huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered/resolve/main/ShareGPT_V3_unfiltered_cleaned_split.json
 ```
-Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command.
-
-If everything went smooth, `trace_view.json` is created in a folder like `/path/to/output/1779874523.9582639/ubuntu_548569_20260527093523966_ascend_pt`. The traces can then be analysed in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool). 
+Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command. Commands for other modalities are listed in /examples. If the Python stack is not relevant for the profiling, we recommend adding `--profiling-activities GPU`, which significantly reduces overhead. If everything went smooth, `trace_view.json` is created in a folder like `/path/to/output/1779874523.9582639/ubuntu_548569_20260527093523966_ascend_pt`. The traces can then be analysed in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool). 
  
 ## Additional notes
 The available NPUs can be controlled with the ASCEND_RT_VISIBLE_DEVICES flag.
