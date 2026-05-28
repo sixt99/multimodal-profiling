@@ -551,12 +551,11 @@ def parse_args():
     )
     parser.add_argument(
         "--model_path",
-        type="str",
+        type=str,
         default = "/data/weights/Qwen2.5-Omni-7B"
     )
     parser.add_argument(
         "--flame",
-        type="str",
         action="store_true"
     )
     return parser.parse_args()
