@@ -10,5 +10,5 @@ python3 -m sglang.bench_serving \
   --host 127.0.0.1 \
   --port 30000 \
   --profile \
-  --profile-output-dir /path/to/output \
+  --profile-output-dir sglang_profile \
   --profile-activities GPU
