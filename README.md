@@ -17,7 +17,7 @@ VLLM_OMNI_TARGET_DEVICE=npu pip install -v -e .
 v0.18.0 version of vLLM, vLLM-Ascend and vLLM-Omni is recommended.
 
 ## Running and profiling vLLM-Omni (offline inference)
-We provide an adapted python script to run Qwen2.5-Omni-7B:
+We provide an adapted python script to run and profile Qwen2.5-Omni-7B:
 ```
 mkdir vllm_profile
 export VLLM_TORCH_PROFILER_DIR=vllm_profile
