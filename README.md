@@ -49,7 +49,7 @@ sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
 ```
 If the model does not fit on a single NPU, set `--tp-size` to the number of NPUs required. If the server logs "The server is fired up and ready to roll!", the server is running correctly.
 
-The following command runs and profiles TEXT inference:
+The following command runs and profiles text inference (commands for other modalities are listed in `multimodal-profiling/examples`):
 
 ```
 python3 -m sglang.bench_serving \
@@ -70,7 +70,7 @@ If the default dataset cannot be downloaded, download it manually with `wget --n
 ```
 wget --no-check-certificate https://huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered/resolve/main/ShareGPT_V3_unfiltered_cleaned_split.json
 ```
-Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command. Commands for other modalities are listed in `multimodal-profiling/examples`. If the Python stack is not relevant, we recommend adding `--profiling-activities GPU`, which removes host profiling overhead.
+Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command. If the Python stack is not relevant, we recommend adding `--profiling-activities GPU`, which removes host profiling overhead.
 
 If everything went smooth, `trace_view.json` is created in a folder like `/path/to/output/1779874523.9582639/ubuntu_548569_20260527093523966_ascend_pt`. The traces can then be analysed in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool). 
  
