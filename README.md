@@ -75,4 +75,4 @@ Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split
 If everything went smooth, `trace_view.json` is created in a folder like `/path/to/output/1779874523.9582639/ubuntu_548569_20260527093523966_ascend_pt`. The traces can then be analysed in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool). 
  
 ## Additional notes
-The available NPUs can be controlled with the ASCEND_RT_VISIBLE_DEVICES flag.
+The available NPUs can be controlled with the `ASCEND_RT_VISIBLE_DEVICES` flag.
