@@ -21,7 +21,7 @@ We provide an adapted python script to run and profile Qwen2.5-Omni-7B:
 ```
 mkdir vllm_profile
 export VLLM_TORCH_PROFILER_DIR=vllm_profile
-python examples/vllm-omni/qwen2_5_omni_end2end.py --model_path /path/to/model --query-type text
+python examples/vllm/qwen2_5_omni_end2end.py --model_path /path/to/model --query-type text
 ```
 Set `--query-type` to `use_image`, `use_video`, or `use_audio` to profile different input modalities. Pass `--flame` to add the Python stack (flame graph) to the profiling (there will be significant overhead).
 
