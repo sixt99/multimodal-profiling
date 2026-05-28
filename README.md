@@ -16,10 +16,43 @@ VLLM_OMNI_TARGET_DEVICE=npu pip install -v -e .
 ```
 v0.18.0 version of vLLM, vLLM-Ascend and vLLM-Omni is recommended.
 
-## Running and profiling vLLM-Omni
-TODO
+## Running and profiling vLLM-Omni (offline inference)
+Do
+```
+mkdir vllm_profile
+export VLLM_TORCH_PROFILER_DIR=vllm_profile
+python examples/end2end --query-type
+```
 
-## Installing SGLang-Omni
+
+ --query-type text
+python examples/end2end --query-type use_image
+python examples/end2end --query-type use_video
+python examples/end2end --query-type use_audio
+
+
+
+vllm-omni/examples/offline_inference/qwen2_5_omni/end2end.py
+
+
+If you want to get the Python stack (aka flame graph), pass --flame.
+
+
+
+Run `python examples/end2end --profile`. The traces are generated in a folder like
+
+`vllm_profile/stage0_rank0/ubuntu_2428089_20260528164834858_ascend_pt/ASCEND_PROFILER_OUTPUT/trace_view.json`
+
+and can be visualized in a folder like https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool).
+For more information, check the examples in 
+
+
+- python examples/end2end --profile --use_audio
+- 
+
+
+
+## Installing SGLang-Omni (online inference)
 SGLang and SGLang-Omni can be installed using the same container setup as for vLLM (guide [here](https://github.com/huawei-cpl-zurich/wiki-on-blending/blob/master/_posts/2026-02-27-set-up-vllm-ascend-latest.md)).
 
 First, create a virtual environment:
