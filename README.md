@@ -49,8 +49,7 @@ sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
 ```
 If the model does not fit on a single NPU, set `--tensor-parallel-size` to the number of NPUs required. If the server logs "The server is fired up and ready to roll!", the server is running correctly.
 
-The following command runs and profiles text inference (commands for other modalities are listed in `multimodal-profiling/examples`):
-
+The following command benchmarks online serving throughput and latency (check [this guide](https://github.com/sgl-project/sglang/blob/main/docs/developer_guide/bench_serving.md) for more information):
 ```
 python3 -m sglang.bench_serving \
   --backend sglang \
