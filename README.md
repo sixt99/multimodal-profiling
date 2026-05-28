@@ -21,14 +21,9 @@ Do
 ```
 mkdir vllm_profile
 export VLLM_TORCH_PROFILER_DIR=vllm_profile
-python examples/end2end --query-type
+python examples/end2end --model_path /path/to/model --query-type text
 ```
-
-
- --query-type text
-python examples/end2end --query-type use_image
-python examples/end2end --query-type use_video
-python examples/end2end --query-type use_audio
+Other supported values for `--query-type` are `
 
 
 
