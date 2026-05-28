@@ -47,7 +47,7 @@ Launch a server by doing
 ```
 sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
 ```
-If the model does not fit on a single NPU, set `--tp-size` to the number of NPUs required. If the server logs "The server is fired up and ready to roll!", the server is running correctly.
+If the model does not fit on a single NPU, set `--tensor-parallel-size` to the number of NPUs required. If the server logs "The server is fired up and ready to roll!", the server is running correctly.
 
 The following command runs and profiles text inference (commands for other modalities are listed in `multimodal-profiling/examples`):
 
