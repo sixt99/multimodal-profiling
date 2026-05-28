@@ -66,11 +66,11 @@ python3 -m sglang.bench_serving \
   --profile \
   --profile-output-dir /path/to/output
 ```
-If the default dataset cannot be downloaded, download it manually with `wget --no-check-certificate`. For example:
+If the Python stack is not relevant, we recommend adding `--profiling-activities GPU`, which removes host profiling overhead. If the default dataset cannot be downloaded, download it manually with `wget --no-check-certificate`. For example:
 ```
 wget --no-check-certificate https://huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered/resolve/main/ShareGPT_V3_unfiltered_cleaned_split.json
 ```
-Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command. If the Python stack is not relevant, we recommend adding `--profiling-activities GPU`, which removes host profiling overhead.
+Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command.
 
 If everything went smooth, `trace_view.json` is created in a folder like `/path/to/output/1779874523.9582639/ubuntu_548569_20260527093523966_ascend_pt`. The traces can then be analysed in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool). 
  
