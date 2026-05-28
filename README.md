@@ -17,35 +17,15 @@ VLLM_OMNI_TARGET_DEVICE=npu pip install -v -e .
 v0.18.0 version of vLLM, vLLM-Ascend and vLLM-Omni is recommended.
 
 ## Running and profiling vLLM-Omni (offline inference)
-Do
+We provide an adapted python script to run Qwen2.5-Omni-7B:
 ```
 mkdir vllm_profile
 export VLLM_TORCH_PROFILER_DIR=vllm_profile
-python examples/end2end --model_path /path/to/model --query-type text
+python examples/vllm-omni/qwen2_5_omni_end2end.py --model_path /path/to/model --query-type text
 ```
-Other supported values for `--query-type` are `
+Set `--query-type` to `use_image`, `use_video`, or `use_audio` to profile different input modalities. Pass `--flame` to add the Python stack (flame graph) to the profiling (there will be significant overhead).
 
-
-
-vllm-omni/examples/offline_inference/qwen2_5_omni/end2end.py
-
-
-If you want to get the Python stack (aka flame graph), pass --flame.
-
-
-
-Run `python examples/end2end --profile`. The traces are generated in a folder like
-
-`vllm_profile/stage0_rank0/ubuntu_2428089_20260528164834858_ascend_pt/ASCEND_PROFILER_OUTPUT/trace_view.json`
-
-and can be visualized in a folder like https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool).
-For more information, check the examples in 
-
-
-- python examples/end2end --profile --use_audio
-- 
-
-
+Inference of models like Qwen2.5-Omni-7B is split into 3 stages. Stage 0 is the heaviest stage computationally and is the only that, by default, is profiled. The traces are generated in a folder like `vllm_profile/stage0_rank0/ubuntu_2428089_20260528164834858_ascend_pt/ASCEND_PROFILER_OUTPUT/trace_view.json` and can be visualized in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool). For more examples, check [this repository](https://github.com/vllm-project/vllm-omni/tree/main/examples/offline_inference). 
 
 ## Installing SGLang-Omni (online inference)
 SGLang and SGLang-Omni can be installed using the same container setup as for vLLM (guide [here](https://github.com/huawei-cpl-zurich/wiki-on-blending/blob/master/_posts/2026-02-27-set-up-vllm-ascend-latest.md)).
