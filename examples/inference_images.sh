@@ -1,6 +1,6 @@
 python3 -m sglang.bench_serving \
   --backend sglang \
-  --dataset-name image\
+  --dataset-name image \
   --num-prompts 64 \
   --max-concurrency 32 \
   --image-count 2 \
