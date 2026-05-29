@@ -100,7 +100,14 @@ python3 -m sglang.bench_serving \
   --profile \
   --profile-output-dir /path/to/output
 ```
-Unfortunately, `sglang.bench_serving` does not support audio nor video formats; these formats have to be profilied manually via requests to the server. For example, run `python examples/sglang/video_inference.py`. If you get an error saying `AclNN_Parameter_Error(EZ1001): The self tensor cannot be larger than 8`, you can try passing `--disable-fast-image-processor` to the `sglang serve` command.
+Unfortunately, `sglang.bench_serving` does not support audio nor video formats; these formats have to be profilied manually via requests to the server. For example, run
+```
+python sglang_scripts/video.py \
+  --model_path /path/to/model \
+  --path_to_video /path/to/video \
+  --output_dir /path/to/output
+```
+If you get an error saying `AclNN_Parameter_Error(EZ1001): The self tensor cannot be larger than 8`, you can try passing `--disable-fast-image-processor` to the `sglang serve` command.
 
 ## Additional notes
 The available NPUs can be controlled with the `ASCEND_RT_VISIBLE_DEVICES` flag. If you run `python3 -c "import torch_npu; import torch; print(torch.npu.is_available())"`, the output should be `True`.
