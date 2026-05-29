@@ -83,7 +83,7 @@ Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split
 
 If everything went smooth, `trace_view.json` is created in a folder like `/path/to/output/1779874523.9582639/ubuntu_548569_20260527093523966_ascend_pt`. The traces can then be analysed in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool). 
 
-`sglang.bench_serving` also supports doing inference on images:
+`sglang.bench_serving` also supports inference on images:
 
 ```
 python3 -m sglang.bench_serving \
