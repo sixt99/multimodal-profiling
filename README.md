@@ -82,6 +82,25 @@ wget --no-check-certificate https://huggingface.co/datasets/anon8231489123/Share
 Then, add the flag `--dataset-path /path/to/ShareGPT_V3_unfiltered_cleaned_split.json` to the `python3 -m sglang.bench_serving` command.
 
 If everything went smooth, `trace_view.json` is created in a folder like `/path/to/output/1779874523.9582639/ubuntu_548569_20260527093523966_ascend_pt`. The traces can then be analysed in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool). 
- 
+
+`sglang.bench_serving` also supports doing inference on images:
+
+```
+python3 -m sglang.bench_serving \
+  --backend sglang \
+  --dataset-name image \
+  --num-prompts 64 \
+  --max-concurrency 32 \
+  --image-count 2 \
+  --image-resolution 720p \
+  --random-input-len 128 \
+  --random-output-len 128 \
+  --host 127.0.0.1 \
+  --port 30000 \
+  --profile \
+  --profile-output-dir /path/to/output
+```
+Unfortunately, sglang.bench_serving does not support audio nor video formats; these formats have to be profilied manually via requests to the server. For example, run `python examples/sglang/video_inference.py`. If you get an error saying `AclNN_Parameter_Error(EZ1001): The self tensor cannot be larger than 8`, you can try passing `--disable-fast-image-processor` to the `sglang serve` command.
+
 ## Additional notes
 The available NPUs can be controlled with the `ASCEND_RT_VISIBLE_DEVICES` flag. If you run `python3 -c "import torch_npu; import torch; print(torch.npu.is_available())"`, the output should be `True`.
