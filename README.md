@@ -48,7 +48,7 @@ uv pip install -v -e .   # drop `-e` for a non-editable install
 More details about the installation of SGLang-Omni can be found in its [official documentation](https://github.com/sgl-project/sglang-omni/blob/main/docs/get_started/installation.md).
 
 ## Running and profiling SGLang-Omni
-Set these global variables:
+We provide instructions to run and profile Qwen3-Omni-30B-A3B-Instruct. First, set these global variables:
 ```
 export NO_PROXY="localhost,127.0.0.1,0.0.0.0,::1"
 export no_proxy="localhost,127.0.0.1,0.0.0.0,::1"
@@ -100,9 +100,9 @@ python3 -m sglang.bench_serving \
   --profile \
   --profile-output-dir /path/to/output
 ```
-Unfortunately, `sglang.bench_serving` does not support audio nor video formats; these formats have to be profilied manually via requests to the server. For example, run
+Unfortunately, `sglang.bench_serving` does not support audio nor video formats; these formats have to be profilied manually via requests to the server. We provide an example, which can be run by doing
 ```
-python sglang_scripts/video.py \
+python examples/sglang/video_inference.py \
   --model_path /path/to/model \
   --path_to_video /path/to/video \
   --output_dir /path/to/output
