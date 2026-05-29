@@ -27,7 +27,7 @@ Set `--query-type` to `use_image`, `use_video`, or `use_audio` to profile differ
 
 Inference of models like Qwen2.5-Omni-7B is split into 3 stages. Only Stage 0 is profiled by default. The traces are generated in a folder like `vllm_profile/stage0_rank0/ubuntu_2428089_20260528164834858_ascend_pt/ASCEND_PROFILER_OUTPUT/trace_view.json` and can be visualized in https://ui.perfetto.dev/ (there is a VS Code extension that supports this tool).
 
-For more examples, check [this guide](https://docs.vllm.ai/projects/vllm-omni/en/latest/user_guide/examples/offline_inference/qwen2_5_omni/#example-materials) or [this repository](https://github.com/vllm-project/vllm-omni/tree/main/examples/offline_inference) 
+For more examples, check [this guide](https://docs.vllm.ai/projects/vllm-omni/en/latest/user_guide/examples/offline_inference/qwen2_5_omni/#example-materials) or [this repository](https://github.com/vllm-project/vllm-omni/tree/main/examples/offline_inference).
 
 ## Installing SGLang-Omni (online inference)
 SGLang and SGLang-Omni can be installed using the same container setup as for vLLM (guide [here](https://github.com/huawei-cpl-zurich/wiki-on-blending/blob/master/_posts/2026-02-27-set-up-vllm-ascend-latest.md)).
