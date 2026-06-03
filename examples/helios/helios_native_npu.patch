@@ -1,0 +1,205 @@
+diff --git a/helios/diffusers_version/scheduling_helios_diffusers.py b/helios/diffusers_version/scheduling_helios_diffusers.py
+index e6c1ad2..c6d894b 100644
+--- a/helios/diffusers_version/scheduling_helios_diffusers.py
++++ b/helios/diffusers_version/scheduling_helios_diffusers.py
+@@ -94,7 +94,7 @@ class HeliosScheduler(SchedulerMixin, ConfigMixin):
+          num_train_timesteps = self.config.num_train_timesteps
+          shift = self.config.shift
+ 
+-        alphas = np.linspace(1, 1 / num_train_timesteps, num_train_timesteps + 1)
++        alphas = np.linspace(1, 1 / num_train_timesteps, num_train_timesteps + 1, dtype=np.float32)
+          sigmas = 1.0 - alphas
+          sigmas = np.flip(shift * sigmas / (1 + (shift - 1) * sigmas))[:-1].copy()
+          sigmas = torch.from_numpy(sigmas)
+@@ -158,12 +158,12 @@ class HeliosScheduler(SchedulerMixin, ConfigMixin):
+              # timestep_max = self.timesteps[int(timestep_ratio[0] * training_steps)]
+              timestep_max = min(self.timesteps[int(timestep_ratio[0] * training_steps)], 999)
+              timestep_min = self.timesteps[min(int(timestep_ratio[1] * training_steps), training_steps - 1)]
+-            timesteps = np.linspace(timestep_max, timestep_min, training_steps + 1)
++            timesteps = np.linspace(timestep_max, timestep_min, training_steps + 1, dtype=np.float32)
+              self.timesteps_per_stage[i_s] = (
+-                timesteps[:-1] if isinstance(timesteps, torch.Tensor) else torch.from_numpy(timesteps[:-1])
++                timesteps[:-1] if isinstance(timesteps, torch.Tensor) else torch.from_numpy(timesteps[:-1]).to(torch.float32)
+              )
+-            stage_sigmas = np.linspace(0.999, 0, training_steps + 1)
+-            self.sigmas_per_stage[i_s] = torch.from_numpy(stage_sigmas[:-1])
++            stage_sigmas = np.linspace(0.999, 0, training_steps + 1, dtype=np.float32)
++            self.sigmas_per_stage[i_s] = torch.from_numpy(stage_sigmas[:-1]).to(torch.float32)
+ 
+      @property
+      def step_index(self):
+@@ -229,14 +229,15 @@ class HeliosScheduler(SchedulerMixin, ConfigMixin):
+                  stage_timesteps[0].item(),
+                  stage_timesteps[-1].item(),
+                  num_inference_steps,
++                dtype=np.float32,
+              )
+ 
+              stage_sigmas = self.sigmas_per_stage[stage_index]
+-            ratios = np.linspace(stage_sigmas[0].item(), stage_sigmas[-1].item(), num_inference_steps)
+-            sigmas = torch.from_numpy(ratios)
++            ratios = np.linspace(stage_sigmas[0].item(), stage_sigmas[-1].item(), num_inference_steps, dtype=np.float32)
++            sigmas = torch.from_numpy(ratios).to(torch.float32)
+ 
+-        self.timesteps = torch.from_numpy(timesteps).to(device=device)
+-        self.sigmas = torch.cat([sigmas, torch.zeros(1)]).to(device=device)
++        self.timesteps = torch.from_numpy(timesteps).to(device=device, dtype=torch.float32)
++        self.sigmas = torch.cat([sigmas.to(torch.float32), torch.zeros(1, dtype=torch.float32)]).to(device=device)
+ 
+          self._step_index = None
+          self.reset_scheduler_history()
+@@ -251,9 +252,9 @@ class HeliosScheduler(SchedulerMixin, ConfigMixin):
+              if self.config.stages == 1:
+                  self.timesteps = self.sigmas[:-1] * self.config.num_train_timesteps
+              else:
+-                self.timesteps = self.timesteps_per_stage[stage_index].min() + self.sigmas[:-1] * (
+-                    self.timesteps_per_stage[stage_index].max() - self.timesteps_per_stage[stage_index].min()
+-                )
++                stage_min = self.timesteps_per_stage[stage_index].min().to(device=device, dtype=self.sigmas.dtype)
++                stage_max = self.timesteps_per_stage[stage_index].max().to(device=device, dtype=self.sigmas.dtype)
++                self.timesteps = stage_min + self.sigmas[:-1] * (stage_max - stage_min)
+ 
+      # Copied from diffusers.schedulers.scheduling_flow_match_euler_discrete.FlowMatchEulerDiscreteScheduler.time_shift
+      def time_shift(self, mu: float, sigma: float, t: torch.Tensor):
+diff --git a/helios/modules/helios_kernels/__init__.py b/helios/modules/helios_kernels/__init__.py
+index d1dbec8..289ff65 100644
+--- a/helios/modules/helios_kernels/__init__.py
++++ b/helios/modules/helios_kernels/__init__.py
+@@ -1,4 +1,11 @@
+-from .attention_dispatch import attn_varlen_func, create_navit_attention_masks
++try:
++    from .attention_dispatch import attn_varlen_func, create_navit_attention_masks
++except Exception:
++    attn_varlen_func = None
++
++    def create_navit_attention_masks(*args, **kwargs):
++        raise RuntimeError("attention_dispatch is unavailable in this environment")
++
+  from .fp32_rmsnorm import replace_rmsnorm_with_fp32
+  from .tiled_linear import replace_linear_with_tiled_linear
+  from .triton_norm import replace_all_norms_with_flash_norms
+diff --git a/infer_helios.py b/infer_helios.py
+index e20d949..0493c3b 100644
+--- a/infer_helios.py
++++ b/infer_helios.py
+@@ -199,19 +199,28 @@ def main():
+ 
+      os.makedirs(args.output_folder, exist_ok=True)
+ 
++    has_npu = torch_npu is not None and hasattr(torch, "npu") and torch.npu.is_available()
++    device_type = "npu" if has_npu else "cuda" if torch.cuda.is_available() else "cpu"
++
+      if dist.is_available() and "RANK" in os.environ:
+-        if args.cp_backend == "ulysses_anything":
++        if device_type == "npu":
++            dist.init_process_group(backend="hccl")
++        elif args.cp_backend == "ulysses_anything":
+              dist.init_process_group(backend="cpu:gloo,cuda:nccl")
+          else:
+              dist.init_process_group(backend="nccl")
+          rank = dist.get_rank()
+-        device = torch.device("cuda", rank % torch.cuda.device_count())
+          world_size = dist.get_world_size()
+-        torch.cuda.set_device(device)
++        if device_type == "npu":
++            device = torch.device("npu", rank % torch.npu.device_count())
++            torch.npu.set_device(device)
++        else:
++            device = torch.device("cuda", rank % torch.cuda.device_count())
++            torch.cuda.set_device(device)
+          assert world_size == 1 or not args.enable_low_vram_mode, "enable_low_vram_mode is only for single GPU."
+      else:
+          rank = 0
+-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
++        device = torch.device(device_type)
+          world_size = 1
+ 
+      prompt = None
+@@ -240,12 +249,12 @@ def main():
+          subfolder="transformer",
+          torch_dtype=args.weight_dtype,
+      )
+-    if not args.enable_compile:
++    if not args.enable_compile and device.type == "cuda":
+          transformer = replace_rmsnorm_with_fp32(transformer)
+          transformer = replace_all_norms_with_flash_norms(transformer)
+          replace_rope_with_flash_rope()
+ 
+-    if not args.disable_flash_attention:
++    if device.type == "cuda" and not args.disable_flash_attention:
+          cuda_major = torch.cuda.get_device_capability()[0]
+          if cuda_major >= 9:
+              # H100/H800 (SM90+) with FA3
+@@ -289,7 +298,7 @@ def main():
+              args.training_config.is_use_gan = True
+              load_extra_components(args, transformer, args.partial_path)
+ 
+-    if args.enable_compile:
++    if args.enable_compile and device.type == "cuda":
+          torch.backends.cudnn.benchmark = True
+          pipe.text_encoder.compile(mode="max-autotune-no-cudagraphs", dynamic=False)
+          pipe.vae.compile(mode="max-autotune-no-cudagraphs", dynamic=False)
+@@ -297,7 +306,7 @@ def main():
+ 
+      if args.enable_low_vram_mode:
+          pipe.enable_group_offload(
+-            onload_device=torch.device("cuda"),
++            onload_device=torch.device(device.type),
+              offload_device=torch.device("cpu"),
+              offload_type=args.group_offloading_type,
+              num_blocks_per_group=args.num_blocks_per_group if args.group_offloading_type == "block_level" else None,
+@@ -346,7 +355,7 @@ def main():
+                          num_frames=args.num_frames,
+                          num_inference_steps=args.num_inference_steps,
+                          guidance_scale=args.guidance_scale,
+-                        generator=torch.Generator(device="cuda").manual_seed(args.seed),
++                        generator=torch.Generator(device="cpu").manual_seed(args.seed),
+                          # stage 1
+                          history_sizes=[16, 2, 1],
+                          num_latent_frames_per_chunk=args.num_latent_frames_per_chunk,
+@@ -404,7 +413,7 @@ def main():
+                          num_frames=args.num_frames,
+                          num_inference_steps=args.num_inference_steps,
+                          guidance_scale=args.guidance_scale,
+-                        generator=torch.Generator(device="cuda").manual_seed(args.seed),
++                        generator=torch.Generator(device="cpu").manual_seed(args.seed),
+                          # stage 1
+                          history_sizes=[16, 2, 1],
+                          num_latent_frames_per_chunk=args.num_latent_frames_per_chunk,
+@@ -473,7 +482,7 @@ def main():
+                          num_frames=args.num_frames,
+                          num_inference_steps=args.num_inference_steps,
+                          guidance_scale=args.guidance_scale,
+-                        generator=torch.Generator(device="cuda").manual_seed(args.seed),
++                        generator=torch.Generator(device="cpu").manual_seed(args.seed),
+                          # stage 1
+                          history_sizes=[16, 2, 1],
+                          num_latent_frames_per_chunk=args.num_latent_frames_per_chunk,
+@@ -519,7 +528,7 @@ def main():
+                  num_frames=args.num_frames,
+                  num_inference_steps=args.num_inference_steps,
+                  guidance_scale=args.guidance_scale,
+-                generator=torch.Generator(device="cuda").manual_seed(args.seed),
++                generator=torch.Generator(device="cpu").manual_seed(args.seed),
+                  # stage 1
+                  history_sizes=[16, 2, 1],
+                  num_latent_frames_per_chunk=args.num_latent_frames_per_chunk,
+@@ -558,7 +567,17 @@ def main():
+              )
+              export_to_video(output, output_path, fps=24)
+ 
+-    print(f"Max memory: {torch.cuda.max_memory_allocated() / 1024**3:.3f} GB")
++    if device.type == "cuda":
++        max_memory = torch.cuda.max_memory_allocated() / 1024**3
++    elif device.type == "npu" and hasattr(torch, "npu") and hasattr(torch.npu, "max_memory_allocated"):
++        max_memory = torch.npu.max_memory_allocated() / 1024**3
++    else:
++        max_memory = None
++
++    if max_memory is not None:
++        print(f"Max memory: {max_memory:.3f} GB")
++    else:
++        print(f"Max memory: unavailable on device type {device.type}")
+ 
+ 
+  if __name__ == "__main__":
