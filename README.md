@@ -111,4 +111,5 @@ If you get an error saying `AclNN_Parameter_Error(EZ1001): The self tensor canno
 
 ## Additional notes
  - Any script can be profiled by running `msprof --application="python script.py"`. However, for vLLM and SGLang inference, traces are usually insufficient or broken.
+ - `msprof` generates a file named `op_statistic_{date}.csv`. This file summarizes the operations carried out in the Ascend NPU and is useful to know which kernels take most of the time. 
  - The available NPUs can be controlled with the `ASCEND_RT_VISIBLE_DEVICES` flag. If you run `python3 -c "import torch_npu; import torch; print(torch.npu.is_available())"`, the output should be `True`.
