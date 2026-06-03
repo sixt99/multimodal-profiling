@@ -110,4 +110,5 @@ python examples/sglang/video_inference.py \
 If you get an error saying `AclNN_Parameter_Error(EZ1001): The self tensor cannot be larger than 8`, you can try passing `--disable-fast-image-processor` to the `sglang serve` command. A test video can be generated with `python examples/generate_video.py`.
 
 ## Additional notes
-The available NPUs can be controlled with the `ASCEND_RT_VISIBLE_DEVICES` flag. If you run `python3 -c "import torch_npu; import torch; print(torch.npu.is_available())"`, the output should be `True`.
+ - Any script can be profiled by running `msprof --application="python script.py"`. However, for vLLM and SGLang inference, traces are usually insufficient or broken.
+ - The available NPUs can be controlled with the `ASCEND_RT_VISIBLE_DEVICES` flag. If you run `python3 -c "import torch_npu; import torch; print(torch.npu.is_available())"`, the output should be `True`.
