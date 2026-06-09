@@ -109,7 +109,11 @@ python examples/sglang/video_inference.py \
 ```
 If you get an error saying `AclNN_Parameter_Error(EZ1001): The self tensor cannot be larger than 8`, you can try passing `--disable-fast-image-processor` to the `sglang serve` command. A test video can be generated with `python examples/generate_video.py`.
 
+## Compiling, running and profiling attention kernels
+We recommend following [this guide](https://gitcode.com/cann/ops-transformer/blob/master/docs/QUICKSTART.md). Then, the kernel can be profiled by doing `msprof --application="bash build.sh --run_example add_example eager cust --vendor_name=custom"`.
+
 ## Additional notes
  - Any script can be profiled by running `msprof --application="python script.py"`. However, for vLLM and SGLang inference, traces are usually insufficient or broken. Traces can be analysed either with https://ui.perfetto.dev/ (no installation required) or MindStudio Insight (installation required). 
- - `msprof` generates a file named `op_statistic_{date}.csv`. This file summarizes the operations carried out in the Ascend NPU and is useful to know which kernels take most of the time. 
+ - `msprof` generates a file named `op_statistic_{date}.csv`. This file summarizes the operations carried out in the Ascend NPU and is useful to know which kernels take most of the time.
+ - `msprof` generates a file named `op_summary_{date}.csv`. This file lists the operations carried out in the Ascend NPU and is useful to know their hardware utilization.
  - The available NPUs can be controlled with the `ASCEND_RT_VISIBLE_DEVICES` flag. If you run `python3 -c "import torch_npu; import torch; print(torch.npu.is_available())"`, the output should be `True`.
