@@ -122,8 +122,6 @@ We recommend following [this guide](https://gitcode.com/cann/ops-transformer/blo
             "torch_profiler_dir": os.environ["VLLM_TORCH_PROFILER_DIR"],
             "torch_profiler_with_stack": True,
             "torch_profiler_with_memory": True
-            #"profile_memory": True,
-            #"activities": ["CPU", "NPU"],
-            #"with_modules": True,
+           }
         ```
  - The available NPUs can be controlled with the `ASCEND_RT_VISIBLE_DEVICES` flag. If you run `python3 -c "import torch_npu; import torch; print(torch.npu.is_available())"`, the output should be `True`.
