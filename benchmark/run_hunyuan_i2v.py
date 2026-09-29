@@ -19,6 +19,8 @@ def main() -> int:
     if args.run_manifest:
         saved_run = json.loads(Path(args.run_manifest).read_text(encoding="utf-8"))
         saved_environment = os.environ.copy()
+        for name in saved_run.get("unset_environment", []):
+            saved_environment.pop(name, None)
         saved_environment.update(saved_run["environment"])
         os.chdir(saved_run["working_directory"])
         os.execvpe(saved_run["inference_command"][0], saved_run["inference_command"], saved_environment)
@@ -33,8 +35,12 @@ def main() -> int:
 
     environment = {
         "ASCEND_RT_VISIBLE_DEVICES": "0",
-        "VLLM_TORCH_PROFILER_DIR": str(run_dir),
     }
+    unset_environment = []
+    if args.msprof:
+        unset_environment.append("VLLM_TORCH_PROFILER_DIR")
+    else:
+        environment["VLLM_TORCH_PROFILER_DIR"] = str(run_dir)
 
     inference_command = [
         "python",
@@ -73,6 +79,7 @@ def main() -> int:
         "working_directory": str(repo_dir),
         "msprof_enabled": args.msprof,
         "environment": environment,
+        "unset_environment": unset_environment,
         "inference_command": inference_command,
         "executed_command": command,
         "output": str(output_path),
@@ -83,6 +90,8 @@ def main() -> int:
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     process_environment = os.environ.copy()
+    for name in unset_environment:
+        process_environment.pop(name, None)
     process_environment.update(environment)
 
     print(f"Run directory: {run_dir}")
