@@ -50,10 +50,11 @@ def main() -> int:
 
     command = inference_command
     if args.msprof:
+        msprof_application = subprocess.list2cmdline(inference_command)
         command = [
             "msprof",
             f"--output={run_dir}",
-            f"--application={shlex.join(inference_command)}",
+            f"--application={msprof_application}",
         ]
 
     manifest = {
