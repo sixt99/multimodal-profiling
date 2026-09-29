@@ -5,6 +5,7 @@ import json
 import os
 import shlex
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,7 +13,15 @@ from pathlib import Path
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run the HunyuanVideo 1.5 I2V benchmark.")
     parser.add_argument("--msprof", action="store_true", help="Profile the run with msprof.")
+    parser.add_argument("--run-manifest", help=argparse.SUPPRESS)
     args = parser.parse_args()
+
+    if args.run_manifest:
+        saved_run = json.loads(Path(args.run_manifest).read_text(encoding="utf-8"))
+        saved_environment = os.environ.copy()
+        saved_environment.update(saved_run["environment"])
+        os.chdir(saved_run["working_directory"])
+        os.execvpe(saved_run["inference_command"][0], saved_run["inference_command"], saved_environment)
 
     repo_dir = Path(__file__).resolve().parent.parent
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")
@@ -50,7 +59,9 @@ def main() -> int:
 
     command = inference_command
     if args.msprof:
-        msprof_application = subprocess.list2cmdline(inference_command)
+        msprof_application = subprocess.list2cmdline(
+            [sys.executable, str(Path(__file__).resolve()), "--run-manifest", str(manifest_path)]
+        )
         command = [
             "msprof",
             f"--output={run_dir}",
