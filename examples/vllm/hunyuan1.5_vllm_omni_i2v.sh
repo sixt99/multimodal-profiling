@@ -8,4 +8,5 @@ python /opt/vllm-omni/examples/offline_inference/image_to_video/image_to_video.p
     --vae-use-tiling \
     --enable-cpu-offload \
     --num-frames 121 \
-    --frame-rate 24
+    --frame-rate 24 \
+    --output results/output.mp4
