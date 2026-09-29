@@ -17,16 +17,14 @@ def main() -> int:
     repo_dir = Path(__file__).resolve().parent.parent
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")
     run_dir = repo_dir / "results" / timestamp
-    traces_dir = run_dir / "traces"
     output_path = run_dir / "output.mp4"
     manifest_path = run_dir / "run.json"
 
     run_dir.mkdir(parents=True)
-    traces_dir.mkdir()
 
     environment = {
         "ASCEND_RT_VISIBLE_DEVICES": "0",
-        "VLLM_TORCH_PROFILER_DIR": str(traces_dir / "torch"),
+        "VLLM_TORCH_PROFILER_DIR": str(run_dir),
     }
 
     inference_command = [
@@ -54,7 +52,7 @@ def main() -> int:
     if args.msprof:
         command = [
             "msprof",
-            f"--output={traces_dir / 'msprof'}",
+            f"--output={run_dir}",
             f"--application={shlex.join(inference_command)}",
         ]
 
@@ -66,7 +64,7 @@ def main() -> int:
         "inference_command": inference_command,
         "executed_command": command,
         "output": str(output_path),
-        "traces": str(traces_dir),
+        "profiler_output_directory": str(run_dir),
         "status": "running",
         "return_code": None,
     }
