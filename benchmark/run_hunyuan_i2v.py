@@ -24,9 +24,6 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     )
     parser.add_argument("--frame-rate", type=float, help="Generation frame rate.")
     parser.add_argument("--fps", type=int, help="Output video frames per second.")
-    parser.add_argument(
-        "--run-name", help="Readable result name, such as frames-121_steps-12."
-    )
     parser.add_argument("--vae-use-tiling", action="store_true")
     parser.add_argument("--enable-cpu-offload", action="store_true")
     parser.add_argument("--msprof", action="store_true", help="Profile the run with msprof.")
@@ -70,7 +67,6 @@ def main() -> int:
         "--num-inference-steps": args.num_inference_steps,
         "--frame-rate": args.frame_rate,
         "--fps": args.fps,
-        "--run-name": args.run_name,
     }
     missing = [name for name, value in required.items() if value is None]
     if missing:
@@ -80,9 +76,6 @@ def main() -> int:
         parser.error("--num-frames and --num-inference-steps must be positive")
     if args.frame_rate <= 0 or args.fps <= 0:
         parser.error("--frame-rate and --fps must be positive")
-    if not args.run_name or args.run_name in {".", ".."} or Path(args.run_name).name != args.run_name:
-        parser.error("--run-name must be a single non-empty directory name")
-
     repo_dir = Path(__file__).resolve().parent.parent
     model_path = resolve_path(args.model, repo_dir)
     runner_path = resolve_path(args.runner, repo_dir)
@@ -99,7 +92,7 @@ def main() -> int:
         return 2
 
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")
-    run_dir = repo_dir / "results" / f"{args.run_name}_{timestamp}"
+    run_dir = repo_dir / "results" / timestamp
     output_path = run_dir / "output.mp4"
     manifest_path = run_dir / "run.json"
     run_dir.mkdir(parents=True, exist_ok=False)
@@ -144,7 +137,6 @@ def main() -> int:
         command = ["msprof", f"--output={run_dir}", f"--application={msprof_application}"]
 
     manifest = {
-        "run_name": args.run_name,
         "timestamp_utc": timestamp,
         "working_directory": str(repo_dir),
         "msprof_enabled": args.msprof,

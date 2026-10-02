@@ -55,7 +55,6 @@ for num_frames in "${NUM_FRAMES[@]}"; do
             --num-inference-steps "${num_steps}"
             --frame-rate "${FRAME_RATE}"
             --fps "${FPS}"
-            --run-name "${run_name}"
         )
 
         [[ "${VAE_USE_TILING}" == true ]] && command+=(--vae-use-tiling)
