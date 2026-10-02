@@ -34,7 +34,7 @@ def main() -> int:
     run_dir.mkdir(parents=True)
 
     environment = {
-        "ASCEND_RT_VISIBLE_DEVICES": "0",
+        "ASCEND_RT_VISIBLE_DEVICES": "4",
     }
     unset_environment = []
     if args.msprof:
@@ -44,7 +44,7 @@ def main() -> int:
 
     inference_command = [
         "python",
-        "/opt/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py",
+        "/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py",
         "--model",
         "/data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled/",
         "--image",
