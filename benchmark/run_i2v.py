@@ -12,9 +12,9 @@ from pathlib import Path
 
 def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     parser = argparse.ArgumentParser(
-        description="Run one HunyuanVideo 1.5 image-to-video benchmark."
+        description="Run one image-to-video benchmark."
     )
-    parser.add_argument("--model", help="Local Hunyuan model directory.")
+    parser.add_argument("--model", help="Local image-to-video model directory.")
     parser.add_argument("--runner", help="vLLM-Omni image-to-video Python entry point.")
     parser.add_argument("--image", help="Input image path.")
     parser.add_argument("--prompt", help="Text prompt used to condition generation.")
@@ -22,7 +22,6 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     parser.add_argument(
         "--num-inference-steps", type=int, help="Number of diffusion inference steps."
     )
-    parser.add_argument("--frame-rate", type=float, help="Generation frame rate.")
     parser.add_argument("--fps", type=int, help="Output video frames per second.")
     parser.add_argument("--vae-use-tiling", action="store_true")
     parser.add_argument("--enable-cpu-offload", action="store_true")
@@ -65,7 +64,6 @@ def main() -> int:
         "--prompt": args.prompt,
         "--num-frames": args.num_frames,
         "--num-inference-steps": args.num_inference_steps,
-        "--frame-rate": args.frame_rate,
         "--fps": args.fps,
     }
     missing = [name for name, value in required.items() if value is None]
@@ -74,8 +72,8 @@ def main() -> int:
 
     if args.num_frames <= 0 or args.num_inference_steps <= 0:
         parser.error("--num-frames and --num-inference-steps must be positive")
-    if args.frame_rate <= 0 or args.fps <= 0:
-        parser.error("--frame-rate and --fps must be positive")
+    if args.fps <= 0:
+        parser.error("--fps must be positive")
     repo_dir = Path(__file__).resolve().parent.parent
     model_path = resolve_path(args.model, repo_dir)
     runner_path = resolve_path(args.runner, repo_dir)
@@ -117,8 +115,6 @@ def main() -> int:
         str(args.num_inference_steps),
         "--num-frames",
         str(args.num_frames),
-        "--frame-rate",
-        str(args.frame_rate),
         "--fps",
         str(args.fps),
         "--output",
@@ -149,7 +145,6 @@ def main() -> int:
             "prompt": args.prompt,
             "num_frames": args.num_frames,
             "num_inference_steps": args.num_inference_steps,
-            "frame_rate": args.frame_rate,
             "fps": args.fps,
             "vae_use_tiling": args.vae_use_tiling,
             "enable_cpu_offload": args.enable_cpu_offload,
