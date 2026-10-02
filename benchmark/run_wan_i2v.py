@@ -11,11 +11,11 @@ from pathlib import Path
 
 
 DEFAULT_MODEL = (
-    "/home/d00832329/weights/longliverag2-bf16/"
+    "/workspace/weights/Wan2.2-TI2V-5B-Diffusers"
     "Wan2.2-TI2V-5B-Diffusers"
 )
 DEFAULT_RUNNER = (
-    "/opt/vllm-omni/examples/offline_inference/"
+    "examples/vllm/wan/image_to_video.py"
     "image_to_video/image_to_video.py"
 )
 
