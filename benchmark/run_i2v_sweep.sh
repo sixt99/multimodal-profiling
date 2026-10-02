@@ -2,7 +2,7 @@
 set -uo pipefail
 
 # --------------------- MODIFY THIS SECTION ---------------------
-# Every possible combination of these six lists is tested.
+# Every possible combination of these seven lists is tested.
 MODELS=(
     "/workspace/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled"
 )
@@ -12,9 +12,12 @@ IMAGES=(
 PROMPTS=(
     "Show Vladimir Putin dance a traditional Russian dance"
 )
+RESOLUTIONS=("480x832" "704x1280")
 NUM_FRAMES=(49 81 121)
 INFERENCE_STEPS=(4 8 12)
 FPS_VALUES=(24)
+REPETITIONS=3
+SEED=42
 
 export ASCEND_RT_VISIBLE_DEVICES="4"
 RUNNER="/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py"
@@ -30,9 +33,11 @@ TOTAL_RUNS=$((
     ${#MODELS[@]}
     * ${#IMAGES[@]}
     * ${#PROMPTS[@]}
+    * ${#RESOLUTIONS[@]}
     * ${#NUM_FRAMES[@]}
     * ${#INFERENCE_STEPS[@]}
     * ${#FPS_VALUES[@]}
+    * REPETITIONS
 ))
 RUN_NUMBER=0
 FAILED_RUNS=0
@@ -43,9 +48,12 @@ echo "  ASCEND_RT_VISIBLE_DEVICES: ${ASCEND_RT_VISIBLE_DEVICES}"
 echo "  Models: ${#MODELS[@]}"
 echo "  Images: ${#IMAGES[@]}"
 echo "  Prompts: ${#PROMPTS[@]}"
+echo "  Resolutions: ${RESOLUTIONS[*]}"
 echo "  Frame counts: ${NUM_FRAMES[*]}"
 echo "  Inference steps: ${INFERENCE_STEPS[*]}"
 echo "  FPS values: ${FPS_VALUES[*]}"
+echo "  Repetitions: ${REPETITIONS}"
+echo "  Seed: ${SEED}"
 echo "  Total runs: ${TOTAL_RUNS}"
 echo "  msprof: ${ENABLE_MSPROF}"
 echo "-------------------"
@@ -55,35 +63,44 @@ for model in "${MODELS[@]}"; do
     for image in "${IMAGES[@]}"; do
         for prompt_index in "${!PROMPTS[@]}"; do
             prompt="${PROMPTS[$prompt_index]}"
-            for num_frames in "${NUM_FRAMES[@]}"; do
-                for num_steps in "${INFERENCE_STEPS[@]}"; do
-                    for fps in "${FPS_VALUES[@]}"; do
-                        RUN_NUMBER=$((RUN_NUMBER + 1))
-                        run_label="$(basename "${model}") | $(basename "${image}") | prompt-$((prompt_index + 1)) | frames-${num_frames} | steps-${num_steps} | fps-${fps}"
+            for resolution in "${RESOLUTIONS[@]}"; do
+                height="${resolution%%x*}"
+                width="${resolution##*x}"
+                for num_frames in "${NUM_FRAMES[@]}"; do
+                    for num_steps in "${INFERENCE_STEPS[@]}"; do
+                        for fps in "${FPS_VALUES[@]}"; do
+                            for ((repetition = 1; repetition <= REPETITIONS; repetition++)); do
+                                RUN_NUMBER=$((RUN_NUMBER + 1))
+                                run_label="$(basename "${model}") | $(basename "${image}") | prompt-$((prompt_index + 1)) | ${resolution} | frames-${num_frames} | steps-${num_steps} | fps-${fps} | repetition-${repetition}"
 
-                        command=(
-                            python "${RUNNER_SCRIPT}"
-                            --model "${model}"
-                            --runner "${RUNNER}"
-                            --image "${image}"
-                            --prompt "${prompt}"
-                            --num-frames "${num_frames}"
-                            --num-inference-steps "${num_steps}"
-                            --fps "${fps}"
-                        )
+                                command=(
+                                    python "${RUNNER_SCRIPT}"
+                                    --model "${model}"
+                                    --runner "${RUNNER}"
+                                    --image "${image}"
+                                    --prompt "${prompt}"
+                                    --height "${height}"
+                                    --width "${width}"
+                                    --num-frames "${num_frames}"
+                                    --num-inference-steps "${num_steps}"
+                                    --fps "${fps}"
+                                    --seed "${SEED}"
+                                )
 
-                        [[ "${VAE_USE_TILING}" == true ]] && command+=(--vae-use-tiling)
-                        [[ "${ENABLE_CPU_OFFLOAD}" == true ]] && command+=(--enable-cpu-offload)
-                        [[ "${ENABLE_MSPROF}" == true ]] && command+=(--msprof)
+                                [[ "${VAE_USE_TILING}" == true ]] && command+=(--vae-use-tiling)
+                                [[ "${ENABLE_CPU_OFFLOAD}" == true ]] && command+=(--enable-cpu-offload)
+                                [[ "${ENABLE_MSPROF}" == true ]] && command+=(--msprof)
 
-                        echo "[${RUN_NUMBER}/${TOTAL_RUNS}] ${run_label}"
-                        if "${command[@]}"; then
-                            echo "Completed: ${run_label}"
-                        else
-                            echo "FAILED: ${run_label}" >&2
-                            FAILED_RUNS=$((FAILED_RUNS + 1))
-                        fi
-                        echo
+                                echo "[${RUN_NUMBER}/${TOTAL_RUNS}] ${run_label}"
+                                if "${command[@]}"; then
+                                    echo "Completed: ${run_label}"
+                                else
+                                    echo "FAILED: ${run_label}" >&2
+                                    FAILED_RUNS=$((FAILED_RUNS + 1))
+                                fi
+                                echo
+                            done
+                        done
                     done
                 done
             done

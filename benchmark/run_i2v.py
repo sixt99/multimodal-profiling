@@ -21,11 +21,14 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     parser.add_argument("--runner", help="vLLM-Omni image-to-video Python entry point.")
     parser.add_argument("--image", help="Input image path.")
     parser.add_argument("--prompt", help="Text prompt used to condition generation.")
+    parser.add_argument("--height", type=int, help="Output video height.")
+    parser.add_argument("--width", type=int, help="Output video width.")
     parser.add_argument("--num-frames", type=int, help="Number of generated video frames.")
     parser.add_argument(
         "--num-inference-steps", type=int, help="Number of diffusion inference steps."
     )
     parser.add_argument("--fps", type=int, help="Output video frames per second.")
+    parser.add_argument("--seed", type=int, help="Random seed.")
     parser.add_argument("--vae-use-tiling", action="store_true")
     parser.add_argument("--enable-cpu-offload", action="store_true")
     parser.add_argument("--msprof", action="store_true", help="Profile the run with msprof.")
@@ -104,14 +107,19 @@ def main() -> int:
         "--runner": args.runner,
         "--image": args.image,
         "--prompt": args.prompt,
+        "--height": args.height,
+        "--width": args.width,
         "--num-frames": args.num_frames,
         "--num-inference-steps": args.num_inference_steps,
         "--fps": args.fps,
+        "--seed": args.seed,
     }
     missing = [name for name, value in required.items() if value is None]
     if missing:
         parser.error(f"the following arguments are required: {', '.join(missing)}")
 
+    if args.height <= 0 or args.width <= 0:
+        parser.error("--height and --width must be positive")
     if args.num_frames <= 0 or args.num_inference_steps <= 0:
         parser.error("--num-frames and --num-inference-steps must be positive")
     if args.fps <= 0:
@@ -154,12 +162,18 @@ def main() -> int:
         str(image_path),
         "--prompt",
         args.prompt,
+        "--height",
+        str(args.height),
+        "--width",
+        str(args.width),
         "--num-inference-steps",
         str(args.num_inference_steps),
         "--num-frames",
         str(args.num_frames),
         "--fps",
         str(args.fps),
+        "--seed",
+        str(args.seed),
         "--output",
         str(output_path),
     ]
@@ -187,9 +201,12 @@ def main() -> int:
             "runner": str(runner_path),
             "image": str(image_path),
             "prompt": args.prompt,
+            "height": args.height,
+            "width": args.width,
             "num_frames": args.num_frames,
             "num_inference_steps": args.num_inference_steps,
             "fps": args.fps,
+            "seed": args.seed,
             "vae_use_tiling": args.vae_use_tiling,
             "enable_cpu_offload": args.enable_cpu_offload,
         },
