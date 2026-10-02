@@ -3,7 +3,10 @@
 import argparse
 import json
 import os
+import platform
+import re
 import shlex
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -51,6 +54,46 @@ def resolve_path(path: str, repo_dir: Path) -> Path:
     return resolved.resolve()
 
 
+def collect_hardware_metadata() -> dict[str, object]:
+    metadata: dict[str, object] = {
+        "ASCEND_RT_VISIBLE_DEVICES": os.environ.get("ASCEND_RT_VISIBLE_DEVICES"),
+        "hostname": platform.node(),
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+    }
+
+    npu_smi = shutil.which("npu-smi")
+    if npu_smi is None:
+        metadata["npu_smi_error"] = "npu-smi was not found on PATH"
+        return metadata
+
+    try:
+        completed = subprocess.run(
+            [npu_smi, "info"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        metadata["npu_smi_error"] = str(error)
+        return metadata
+
+    output = completed.stdout.strip()
+    metadata["npu_smi_return_code"] = completed.returncode
+    metadata["npu_smi_info"] = output
+    if completed.stderr.strip():
+        metadata["npu_smi_stderr"] = completed.stderr.strip()
+
+    names: list[str] = []
+    for line in output.splitlines():
+        match = re.match(r"^\|\s*\d+\s+(\S+)\s+\|", line)
+        if match and not match.group(1).isdigit() and match.group(1) not in names:
+            names.append(match.group(1))
+    metadata["npu_names"] = names
+    return metadata
+
+
 def main() -> int:
     parser, args = parse_args()
 
@@ -94,6 +137,7 @@ def main() -> int:
     output_path = run_dir / "output.mp4"
     manifest_path = run_dir / "run.json"
     run_dir.mkdir(parents=True, exist_ok=False)
+    hardware = collect_hardware_metadata()
 
     environment: dict[str, str] = {}
     unset_environment: list[str] = []
@@ -136,6 +180,7 @@ def main() -> int:
         "timestamp_utc": timestamp,
         "working_directory": str(repo_dir),
         "msprof_enabled": args.msprof,
+        "hardware": hardware,
         "environment": environment,
         "unset_environment": unset_environment,
         "parameters": {
