@@ -12,11 +12,9 @@ from pathlib import Path
 
 DEFAULT_MODEL = (
     "/workspace/weights/Wan2.2-TI2V-5B-Diffusers"
-    "Wan2.2-TI2V-5B-Diffusers"
 )
 DEFAULT_RUNNER = (
     "examples/vllm/wan/image_to_video.py"
-    "image_to_video/image_to_video.py"
 )
 
 
