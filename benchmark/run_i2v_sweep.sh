@@ -18,7 +18,7 @@ FPS_VALUES=(24)
 
 export ASCEND_RT_VISIBLE_DEVICES="4"
 RUNNER="/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py"
-ENABLE_MSPROF=false
+ENABLE_MSPROF=true
 VAE_USE_TILING=true
 ENABLE_CPU_OFFLOAD=true
 
