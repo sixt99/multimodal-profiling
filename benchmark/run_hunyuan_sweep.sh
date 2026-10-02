@@ -9,10 +9,10 @@ NPU_DEVICE="4"
 NUM_FRAMES=(49 81 121)
 INFERENCE_STEPS=(4 8 12)
 
-MODEL="/data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled"
+MODEL="/workspace/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled"
 RUNNER="/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py"
 IMAGE="media/shanghai.png"
-PROMPT="Show the scene coming to life with natural, cinematic motion."
+PROMPT="Show Vladimir Putin dance a traditional Russian dance"
 FRAME_RATE="24"
 FPS="24"
 
