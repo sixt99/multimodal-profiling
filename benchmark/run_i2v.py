@@ -55,8 +55,9 @@ def resolve_path(path: str, repo_dir: Path) -> Path:
 
 
 def collect_hardware_metadata() -> dict[str, object]:
+    visible_devices = os.environ.get("ASCEND_RT_VISIBLE_DEVICES")
     metadata: dict[str, object] = {
-        "ASCEND_RT_VISIBLE_DEVICES": os.environ.get("ASCEND_RT_VISIBLE_DEVICES"),
+        "ASCEND_RT_VISIBLE_DEVICES": visible_devices,
         "hostname": platform.node(),
         "platform": platform.platform(),
         "machine": platform.machine(),
@@ -80,17 +81,15 @@ def collect_hardware_metadata() -> dict[str, object]:
         return metadata
 
     output = completed.stdout.strip()
-    metadata["npu_smi_return_code"] = completed.returncode
-    metadata["npu_smi_info"] = output
-    if completed.stderr.strip():
-        metadata["npu_smi_stderr"] = completed.stderr.strip()
+    if completed.returncode != 0:
+        error = completed.stderr.strip() or f"npu-smi exited with code {completed.returncode}"
+        metadata["npu_smi_error"] = error
+        return metadata
 
-    names: list[str] = []
-    for line in output.splitlines():
-        match = re.match(r"^\|\s*\d+\s+(\S+)\s+\|", line)
-        if match and not match.group(1).isdigit() and match.group(1) not in names:
-            names.append(match.group(1))
-    metadata["npu_names"] = names
+    version_match = re.search(r"npu-smi\s+(\S+)\s+Version:\s+(\S+)", output)
+    if version_match:
+        metadata["npu_smi_version"] = version_match.group(2)
+
     return metadata
 
 
