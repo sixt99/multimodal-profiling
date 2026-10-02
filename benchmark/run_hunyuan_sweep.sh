@@ -30,12 +30,14 @@ TOTAL_RUNS=$(( ${#NUM_FRAMES[@]} * ${#INFERENCE_STEPS[@]} ))
 RUN_NUMBER=0
 FAILED_RUNS=0
 
+echo "-------------------"
 echo "Hunyuan benchmark sweep"
 echo "  NPU device: ${NPU_DEVICE}"
 echo "  Frame counts: ${NUM_FRAMES[*]}"
 echo "  Inference steps: ${INFERENCE_STEPS[*]}"
 echo "  Total runs: ${TOTAL_RUNS}"
 echo "  msprof: ${ENABLE_MSPROF}"
+echo "-------------------"
 echo
 
 for num_frames in "${NUM_FRAMES[@]}"; do
