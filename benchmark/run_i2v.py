@@ -153,6 +153,16 @@ def main() -> int:
     else:
         environment["VLLM_TORCH_PROFILER_DIR"] = str(run_dir)
 
+    fconv_environment = {
+        name: os.environ.get(name)
+        for name in (
+            "FCONV_ENABLE",
+            "FCONV_ALLOW_DTYPE_CAST",
+            "FCONV_STRICT_SHAPES",
+            "FCONV_OPAPI_LIBRARY",
+        )
+    }
+
     inference_command = [
         sys.executable,
         str(runner_path),
@@ -194,6 +204,7 @@ def main() -> int:
         "working_directory": str(repo_dir),
         "msprof_enabled": args.msprof,
         "hardware": hardware,
+        "fconv": fconv_environment,
         "environment": environment,
         "unset_environment": unset_environment,
         "parameters": {
