@@ -14,18 +14,7 @@ except ModuleNotFoundError as error:
     ) from error
 
 
-PEAK_PERFORMANCE_TFLOPS = 280
 MARKERSIZE = 14
-PRETTY_NAMES = {
-    "tflops": "TFLOP/s (only convolution) - profiler",
-    "tflops_with_layout_overhead": "TFLOP/s (with layout overhead) - profiler",
-}
-COLS = ["tflops_with_layout_overhead"]
-PROFILER_ACCUMULATE_COLS = {
-    "tflops": "duration_us",
-    "tflops_with_layout_overhead": "duration_with_overhead_us",
-}
-SORT_BY = "tflops_with_layout_overhead"
 NATIVE_KERNEL_NAME = "Conv3DV2"
 FCONV_KERNEL_NAME = "Fconv"
 SUPPORTED_KERNELS = (NATIVE_KERNEL_NAME, FCONV_KERNEL_NAME)
@@ -35,6 +24,17 @@ KERNEL_STYLES = {
 }
 GROUP_COL = "Joined Shapes"
 KERNEL_COL = "Kernel"
+CSV_COLUMNS = {
+    "Task Duration(us)",
+    "Duration(us)",
+    "Op Name",
+    "Name",
+    "OP Type",
+    "Type",
+    "Input Formats",
+    "Input Shapes",
+    "Output Shapes",
+}
 
 
 def parse_args() -> argparse.Namespace:
@@ -116,17 +116,6 @@ def direct_conv_flops(input_shapes, output_shapes) -> int:
     return 2 * prod(outputs) * reduction_size
 
 
-def kernel_name(op_type, op_name) -> str | None:
-    """Return the supported kernel represented by a profiler row."""
-    normalized_type = str(op_type).strip().casefold()
-    normalized_name = str(op_name).strip().casefold()
-    if FCONV_KERNEL_NAME.casefold() in (normalized_type, normalized_name):
-        return FCONV_KERNEL_NAME
-    if NATIVE_KERNEL_NAME.casefold() in (normalized_type, normalized_name):
-        return NATIVE_KERNEL_NAME
-    return None
-
-
 def shape2fullshape(input_shape_str, output_shape_str) -> str:
     input_shape = integer(clean_shape_string(input_shape_str).replace(";", ",").split(","))
     output_shape = integer(clean_shape_string(output_shape_str).split(","))
@@ -171,9 +160,7 @@ def required_column(df: pd.DataFrame, alternatives: tuple[str, ...], path: Path)
     raise ValueError(f"{path} is missing one of these columns: {alternatives}")
 
 
-def add_tflops(df: pd.DataFrame, path: Path) -> pd.DataFrame:
-    """Add convolution TFLOP/s and layout-overhead columns."""
-    df = df.copy().reset_index(drop=True)
+def trace_columns(df: pd.DataFrame, path: Path) -> tuple[str, str, str]:
     duration_col = required_column(df, ("Task Duration(us)", "Duration(us)"), path)
     name_col = required_column(df, ("Op Name", "Name"), path)
     type_col = required_column(df, ("OP Type", "Type"), path)
@@ -181,166 +168,48 @@ def add_tflops(df: pd.DataFrame, path: Path) -> pd.DataFrame:
     missing = required - set(df.columns)
     if missing:
         raise ValueError(f"{path} is missing columns: {sorted(missing)}")
-
-    for column in (
-        "tflops",
-        "tflops_utilization(%)",
-        "tflops_with_layout_overhead",
-        "flops",
-        "duration_us",
-        "duration_with_overhead_us",
-    ):
-        df[column] = np.nan
-    df[KERNEL_COL] = None
-
-    for position, row in df.iterrows():
-        kernel = kernel_name(row[type_col], row[name_col])
-        input_formats = str(row["Input Formats"]).strip()
-        is_native = (
-            kernel == NATIVE_KERNEL_NAME
-            and input_formats == "NDC1HWC0:1;FRACTAL_Z_3D:1;ND"
-        )
-        is_fconv = kernel == FCONV_KERNEL_NAME and input_formats == "ND;ND"
-        if not (is_native or is_fconv):
-            continue
-
-        try:
-            flops = (
-                direct_conv_flops(row["Input Shapes"], row["Output Shapes"])
-                if is_fconv
-                else shapesconv2flops(row["Input Shapes"], row["Output Shapes"])
-            )
-            duration_us = float(row[duration_col])
-        except (TypeError, ValueError, IndexError):
-            continue
-        if duration_us <= 0:
-            continue
-
-        overhead_us = 0.0
-        if is_native:
-            neighbour_positions = [
-                pos
-                for pos in (position - 3, position - 2, position - 1, position + 1)
-                if 0 <= pos < len(df)
-            ]
-            neighbours = df.iloc[neighbour_positions]
-            layout_rows = neighbours[
-                neighbours[name_col]
-                .astype(str)
-                .str.contains("trans", case=False, na=False)
-            ]
-            overhead_us = pd.to_numeric(
-                layout_rows[duration_col], errors="coerce"
-            ).sum()
-        duration_with_overhead_us = duration_us + overhead_us
-        tflops = flops / (duration_us / 1e6) / 1e12
-
-        df.at[position, "tflops"] = tflops
-        df.at[position, "tflops_utilization(%)"] = (
-            tflops / PEAK_PERFORMANCE_TFLOPS * 100
-        )
-        df.at[position, "tflops_with_layout_overhead"] = (
-            flops / (duration_with_overhead_us / 1e6) / 1e12
-        )
-        df.at[position, "flops"] = flops
-        df.at[position, "duration_us"] = duration_us
-        df.at[position, "duration_with_overhead_us"] = duration_with_overhead_us
-        df.at[position, KERNEL_COL] = kernel
-
-    df["__duration_us__"] = pd.to_numeric(df[duration_col], errors="coerce")
-    df["__op_type__"] = df[type_col]
-    return df
+    return duration_col, name_col, type_col
 
 
-def load_and_process_profiler_trace(path: Path) -> pd.DataFrame:
-    df = add_tflops(pd.read_csv(path), path)
-    df = df[df[KERNEL_COL].isin(SUPPORTED_KERNELS)].copy()
-    df = df[df["tflops_with_layout_overhead"].notna()].copy()
-    if df.empty:
-        return df
-
-    shapes: list[str] = []
-    keep: list[bool] = []
-    for input_shape, output_shape in zip(df["Input Shapes"], df["Output Shapes"]):
-        try:
-            shapes.append(canonical_shape(input_shape, output_shape))
-            keep.append(True)
-        except (TypeError, ValueError, IndexError):
-            keep.append(False)
-    df = df[keep].copy()
-    df[GROUP_COL] = shapes
-    df["__source_path__"] = str(path)
-    return df
+def kernel_masks(
+    df: pd.DataFrame, type_col: str, name_col: str
+) -> tuple[np.ndarray, np.ndarray]:
+    op_types = df[type_col].astype(str).str.strip().str.casefold()
+    op_names = df[name_col].astype(str).str.strip().str.casefold()
+    native_name = NATIVE_KERNEL_NAME.casefold()
+    fconv_name = FCONV_KERNEL_NAME.casefold()
+    is_native = ((op_types == native_name) | (op_names == native_name)).to_numpy()
+    is_fconv = ((op_types == fconv_name) | (op_names == fconv_name)).to_numpy()
+    return is_native, is_fconv
 
 
-def build_combined_profiler_df(paths: list[Path]) -> tuple[pd.DataFrame, list[Path]]:
-    frames: list[pd.DataFrame] = []
-    used_paths: list[Path] = []
-    for path in paths:
-        try:
-            frame = load_and_process_profiler_trace(path)
-        except (OSError, ValueError, pd.errors.ParserError) as error:
-            print(f"Skipping {path}: {error}")
-            continue
-        if frame.empty:
-            supported = " or ".join(SUPPORTED_KERNELS)
-            print(f"Skipping {path}: no qualifying {supported} rows")
-            continue
-        frames.append(frame)
-        used_paths.append(path)
-
-    if not frames:
-        raise ValueError(
-            f"No qualifying {' or '.join(SUPPORTED_KERNELS)} rows found in any "
-            "discovered trace"
-        )
-    return pd.concat(frames, ignore_index=True), used_paths
-
-
-def get_sorted_shapes(df: pd.DataFrame, stat: str) -> list[str]:
-    means = df.groupby(GROUP_COL, sort=False)[stat].mean().sort_values()
-    return means.index.tolist()
-
-
-def convolution_share(path: Path, results_dir: Path) -> dict[str, object]:
-    df = pd.read_csv(path).reset_index(drop=True)
-    duration_col = required_column(df, ("Task Duration(us)", "Duration(us)"), path)
-    type_col = required_column(df, ("OP Type", "Type"), path)
-    name_col = required_column(df, ("Op Name", "Name"), path)
-    durations = pd.to_numeric(df[duration_col], errors="coerce").fillna(0).to_numpy()
+def summarize_trace(
+    path: Path,
+    results_dir: Path,
+    durations: np.ndarray,
+    is_native: np.ndarray,
+    is_fconv: np.ndarray,
+    is_trans: np.ndarray,
+) -> dict[str, object]:
     total_us = durations.sum()
-
-    kernels = np.array([
-        kernel_name(op_type, op_name)
-        for op_type, op_name in zip(df[type_col], df[name_col])
-    ])
-    is_native = kernels == NATIVE_KERNEL_NAME
-    is_fconv = kernels == FCONV_KERNEL_NAME
     is_conv = is_native | is_fconv
-    is_trans = (
-        df[name_col]
-        .astype(str)
-        .str.contains("trans", case=False, na=False)
-        .to_numpy()
-    )
-    conv_us = durations[is_conv].sum()
     native_conv_us = durations[is_native].sum()
     fconv_us = durations[is_fconv].sum()
+    conv_us = native_conv_us + fconv_us
 
     trans_positions: set[int] = set()
     for position in np.flatnonzero(is_native):
         for neighbour in (position - 3, position - 2, position - 1, position + 1):
             if (
-                0 <= neighbour < len(df)
+                0 <= neighbour < len(durations)
                 and not is_conv[neighbour]
                 and is_trans[neighbour]
             ):
                 trans_positions.add(neighbour)
-    trans_us = durations[sorted(trans_positions)].sum() if trans_positions else 0.0
+    trans_us = durations[list(trans_positions)].sum() if trans_positions else 0.0
 
-    relative_path = path.relative_to(results_dir)
     return {
-        "trace": str(relative_path),
+        "trace": str(path.relative_to(results_dir)),
         "total_ms": total_us / 1e3,
         "conv_ms": conv_us / 1e3,
         "conv_%": 100 * conv_us / total_us if total_us else 0.0,
@@ -353,9 +222,104 @@ def convolution_share(path: Path, results_dir: Path) -> dict[str, object]:
     }
 
 
-def print_convolution_share(paths: list[Path], results_dir: Path) -> pd.DataFrame:
-    rows = [convolution_share(path, results_dir) for path in paths]
-    output = pd.DataFrame(rows)
+def load_trace(
+    path: Path,
+    results_dir: Path,
+    shape_cache: dict[tuple[str, str, str], tuple[int, str]],
+) -> tuple[pd.DataFrame, dict[str, object]]:
+    df = pd.read_csv(path, usecols=lambda column: column in CSV_COLUMNS).reset_index(
+        drop=True
+    )
+    duration_col, name_col, type_col = trace_columns(df, path)
+    durations = pd.to_numeric(df[duration_col], errors="coerce").fillna(0).to_numpy()
+    is_native, is_fconv = kernel_masks(df, type_col, name_col)
+    is_trans = (
+        df[name_col]
+        .astype(str)
+        .str.contains("trans", case=False, na=False)
+        .to_numpy()
+    )
+    summary = summarize_trace(path, results_dir, durations, is_native, is_fconv, is_trans)
+
+    formats = df["Input Formats"].astype(str).str.strip().to_numpy()
+    valid_native = is_native & (formats == "NDC1HWC0:1;FRACTAL_Z_3D:1;ND")
+    valid_fconv = is_fconv & (formats == "ND;ND")
+    positions = np.flatnonzero((valid_native | valid_fconv) & (durations > 0))
+    input_shapes = df["Input Shapes"].to_numpy()
+    output_shapes = df["Output Shapes"].to_numpy()
+    records: list[dict[str, object]] = []
+
+    for position in positions:
+        kernel = FCONV_KERNEL_NAME if valid_fconv[position] else NATIVE_KERNEL_NAME
+        input_shape = input_shapes[position]
+        output_shape = output_shapes[position]
+        cache_key = (kernel, str(input_shape), str(output_shape))
+        try:
+            if cache_key not in shape_cache:
+                flops = (
+                    direct_conv_flops(input_shape, output_shape)
+                    if kernel == FCONV_KERNEL_NAME
+                    else shapesconv2flops(input_shape, output_shape)
+                )
+                shape_cache[cache_key] = (
+                    flops,
+                    canonical_shape(input_shape, output_shape),
+                )
+            flops, shape = shape_cache[cache_key]
+        except (TypeError, ValueError, IndexError):
+            continue
+
+        overhead_us = 0.0
+        if kernel == NATIVE_KERNEL_NAME:
+            neighbours = (position - 3, position - 2, position - 1, position + 1)
+            overhead_us = sum(
+                durations[neighbour]
+                for neighbour in neighbours
+                if 0 <= neighbour < len(df) and is_trans[neighbour]
+            )
+        records.append(
+            {
+                GROUP_COL: shape,
+                KERNEL_COL: kernel,
+                "flops": flops,
+                "duration_with_overhead_us": durations[position] + overhead_us,
+                "duration_us": durations[position],
+                "tflops": flops / (durations[position] + overhead_us) / 1e6,
+            }
+        )
+
+    return pd.DataFrame.from_records(records), summary
+
+
+def build_combined_profiler_df(
+    paths: list[Path], results_dir: Path
+) -> tuple[pd.DataFrame, list[dict[str, object]]]:
+    frames: list[pd.DataFrame] = []
+    summaries: list[dict[str, object]] = []
+    shape_cache: dict[tuple[str, str, str], tuple[int, str]] = {}
+    for path in paths:
+        try:
+            frame, summary = load_trace(path, results_dir, shape_cache)
+        except (OSError, ValueError, pd.errors.ParserError) as error:
+            print(f"Skipping {path}: {error}")
+            continue
+        if frame.empty:
+            supported = " or ".join(SUPPORTED_KERNELS)
+            print(f"Skipping {path}: no qualifying {supported} rows")
+            continue
+        frames.append(frame)
+        summaries.append(summary)
+
+    if not frames:
+        raise ValueError(
+            f"No qualifying {' or '.join(SUPPORTED_KERNELS)} rows found in any "
+            "discovered trace"
+        )
+    return pd.concat(frames, ignore_index=True), summaries
+
+
+def print_convolution_share(rows: list[dict[str, object]]) -> pd.DataFrame:
+    output = pd.DataFrame.from_records(rows)
     total_ms = output["total_ms"].sum()
     aggregate = {
         "trace": "ALL",
@@ -383,54 +347,62 @@ def print_convolution_share(paths: list[Path], results_dir: Path) -> pd.DataFram
 
 
 def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: Path) -> None:
-    sorted_shapes = get_sorted_shapes(combined_df, SORT_BY)
+    grouped = (
+        combined_df.groupby([GROUP_COL, KERNEL_COL], sort=False, observed=True)
+        .agg(
+            {
+                "flops": "sum",
+                "duration_with_overhead_us": "sum",
+                "duration_us": "sum",
+            }
+        )
+        .reset_index()
+    )
+    grouped["tflops"] = (
+        grouped["flops"] / grouped["duration_with_overhead_us"] / 1e6
+    )
+    sorted_shapes = (
+        combined_df.groupby(GROUP_COL, sort=False)["tflops"]
+        .mean()
+        .sort_values()
+        .index.tolist()
+    )
+    shape_positions = {shape: position for position, shape in enumerate(sorted_shapes)}
     figure, axis = plt.subplots(figsize=(30, 10))
 
-    for column in COLS:
-        duration_field = PROFILER_ACCUMULATE_COLS[column]
-        for kernel in SUPPORTED_KERNELS:
-            positions: list[int] = []
-            values: list[float] = []
-            for position, shape in enumerate(sorted_shapes):
-                rows = combined_df[
-                    (combined_df[GROUP_COL] == shape)
-                    & (combined_df[KERNEL_COL] == kernel)
-                ]
-                if rows.empty:
-                    continue
-                total_flops = rows["flops"].sum()
-                total_duration_us = rows[duration_field].sum()
-                positions.append(position)
-                values.append(total_flops / (total_duration_us / 1e6) / 1e12)
-            if not values:
-                continue
-            style = KERNEL_STYLES[kernel]
-            axis.scatter(
-                positions,
-                values,
-                s=MARKERSIZE * 3,
-                color=style["color"],
-                marker=style["marker"],
-                label=f"{kernel}: {PRETTY_NAMES.get(column, column)}",
-                zorder=5,
-            )
+    for kernel in SUPPORTED_KERNELS:
+        rows = grouped[grouped[KERNEL_COL] == kernel]
+        if rows.empty:
+            continue
+        style = KERNEL_STYLES[kernel]
+        label = (
+            "Fconv: TFLOP/s (direct ND layout)"
+            if kernel == FCONV_KERNEL_NAME
+            else "Conv3DV2: TFLOP/s (with layout overhead)"
+        )
+        axis.scatter(
+            rows[GROUP_COL].map(shape_positions),
+            rows["tflops"],
+            s=MARKERSIZE * 3,
+            color=style["color"],
+            marker=style["marker"],
+            label=label,
+            zorder=5,
+        )
 
     time_axis = axis.twinx()
     bar_width = 0.32
     for index, kernel in enumerate(SUPPORTED_KERNELS):
-        accumulated_seconds = [
-            combined_df.loc[
-                (combined_df[GROUP_COL] == shape)
-                & (combined_df[KERNEL_COL] == kernel),
-                "__duration_us__",
-            ].sum()
+        kernel_times = (
+            grouped[grouped[KERNEL_COL] == kernel]
+            .set_index(GROUP_COL)["duration_us"]
+            .reindex(sorted_shapes, fill_value=0)
             / 1e6
-            for shape in sorted_shapes
-        ]
+        )
         offset = (index - (len(SUPPORTED_KERNELS) - 1) / 2) * bar_width
         time_axis.bar(
             np.arange(len(sorted_shapes)) + offset,
-            accumulated_seconds,
+            kernel_times,
             alpha=0.15,
             color=KERNEL_STYLES[kernel]["color"],
             width=bar_width,
@@ -471,13 +443,13 @@ def main() -> int:
     for path in paths:
         print(f"  {path.relative_to(results_dir)}")
 
-    combined_df, used_paths = build_combined_profiler_df(paths)
-    summary = print_convolution_share(used_paths, results_dir)
+    combined_df, summary_rows = build_combined_profiler_df(paths, results_dir)
+    summary = print_convolution_share(summary_rows)
     summary_path = results_dir / "convolution_share.csv"
     summary.to_csv(summary_path, index=False)
     print(f"Saved summary: {summary_path}")
 
-    plot_merged_trace(combined_df, len(used_paths), output_path)
+    plot_merged_trace(combined_df, len(summary_rows), output_path)
     if args.show:
         plt.show()
     else:
