@@ -16,17 +16,33 @@ RESOLUTIONS=("480x832" "704x1280")
 NUM_FRAMES=(49 81 121)
 INFERENCE_STEPS=(4 8 12)
 FPS_VALUES=(24)
-REPETITIONS=3
-SEED=42
+REPETITIONS="${REPETITIONS:-3}"
+SEED="${SEED:-42}"
 
-export ASCEND_RT_VISIBLE_DEVICES="4"
-RUNNER="/opt/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py"
-ENABLE_MSPROF=false
-ENABLE_TORCH_PROFILER=false
-VAE_USE_TILING=true
-ENABLE_CPU_OFFLOAD=true
+export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-4}"
+RUNNER="${RUNNER:-/opt/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
+ENABLE_MSPROF="${ENABLE_MSPROF:-false}"
+ENABLE_TORCH_PROFILER="${ENABLE_TORCH_PROFILER:-false}"
+VAE_USE_TILING="${VAE_USE_TILING:-true}"
+ENABLE_CPU_OFFLOAD="${ENABLE_CPU_OFFLOAD:-true}"
 
 # --------------------- DO NOT MODIFY BELOW ---------------------
+
+for variable in ENABLE_MSPROF ENABLE_TORCH_PROFILER VAE_USE_TILING ENABLE_CPU_OFFLOAD; do
+    value="${!variable}"
+    if [[ "${value}" != true && "${value}" != false ]]; then
+        echo "${variable} must be 'true' or 'false', got: ${value}" >&2
+        exit 2
+    fi
+done
+if [[ ! "${REPETITIONS}" =~ ^[1-9][0-9]*$ ]]; then
+    echo "REPETITIONS must be a positive integer, got: ${REPETITIONS}" >&2
+    exit 2
+fi
+if [[ ! "${SEED}" =~ ^-?[0-9]+$ ]]; then
+    echo "SEED must be an integer, got: ${SEED}" >&2
+    exit 2
+fi
 
 if [[ "${ENABLE_MSPROF}" == true && "${ENABLE_TORCH_PROFILER}" == true ]]; then
     echo "ENABLE_MSPROF and ENABLE_TORCH_PROFILER cannot both be true." >&2
@@ -61,8 +77,11 @@ echo "  FPS values: ${FPS_VALUES[*]}"
 echo "  Repetitions: ${REPETITIONS}"
 echo "  Seed: ${SEED}"
 echo "  Total runs: ${TOTAL_RUNS}"
+echo "  Runner: ${RUNNER}"
 echo "  msprof: ${ENABLE_MSPROF}"
 echo "  torch profiler: ${ENABLE_TORCH_PROFILER}"
+echo "  VAE tiling: ${VAE_USE_TILING}"
+echo "  CPU offload: ${ENABLE_CPU_OFFLOAD}"
 echo "-------------------"
 echo
 
