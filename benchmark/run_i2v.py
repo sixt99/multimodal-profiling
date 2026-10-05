@@ -158,6 +158,7 @@ def main() -> int:
         for name in (
             "FCONV_ENABLE",
             "FCONV_ALLOW_DTYPE_CAST",
+            "FCONV_LOG_SHAPES",
             "FCONV_STRICT_SHAPES",
             "FCONV_OPAPI_LIBRARY",
         )
