@@ -4,7 +4,7 @@ set -uo pipefail
 # --------------------- MODIFY THIS SECTION ---------------------
 # Every possible combination of these seven lists is tested.
 MODELS=(
-    "/workspace/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled"
+    "/data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled"
 )
 IMAGES=(
     "media/shanghai.png"
@@ -20,7 +20,7 @@ REPETITIONS=3
 SEED=42
 
 export ASCEND_RT_VISIBLE_DEVICES="4"
-RUNNER="/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py"
+RUNNER="/opt/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py"
 ENABLE_MSPROF=true
 VAE_USE_TILING=true
 ENABLE_CPU_OFFLOAD=true
