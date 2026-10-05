@@ -21,11 +21,17 @@ SEED=42
 
 export ASCEND_RT_VISIBLE_DEVICES="4"
 RUNNER="/opt/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py"
-ENABLE_MSPROF=true
+ENABLE_MSPROF=false
+ENABLE_TORCH_PROFILER=false
 VAE_USE_TILING=true
 ENABLE_CPU_OFFLOAD=true
 
 # --------------------- DO NOT MODIFY BELOW ---------------------
+
+if [[ "${ENABLE_MSPROF}" == true && "${ENABLE_TORCH_PROFILER}" == true ]]; then
+    echo "ENABLE_MSPROF and ENABLE_TORCH_PROFILER cannot both be true." >&2
+    exit 2
+fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER_SCRIPT="${SCRIPT_DIR}/run_i2v.py"
@@ -56,6 +62,7 @@ echo "  Repetitions: ${REPETITIONS}"
 echo "  Seed: ${SEED}"
 echo "  Total runs: ${TOTAL_RUNS}"
 echo "  msprof: ${ENABLE_MSPROF}"
+echo "  torch profiler: ${ENABLE_TORCH_PROFILER}"
 echo "-------------------"
 echo
 
@@ -90,6 +97,7 @@ for model in "${MODELS[@]}"; do
                                 [[ "${VAE_USE_TILING}" == true ]] && command+=(--vae-use-tiling)
                                 [[ "${ENABLE_CPU_OFFLOAD}" == true ]] && command+=(--enable-cpu-offload)
                                 [[ "${ENABLE_MSPROF}" == true ]] && command+=(--msprof)
+                                [[ "${ENABLE_TORCH_PROFILER}" == true ]] && command+=(--torch-profiler)
 
                                 echo "[${RUN_NUMBER}/${TOTAL_RUNS}] ${run_label}"
                                 if "${command[@]}"; then

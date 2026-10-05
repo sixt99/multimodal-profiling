@@ -21,6 +21,11 @@ The launcher installs a Python `sitecustomize` hook which patches
 printed at process exit. A nonzero `fconv_calls` value proves that inference
 actually exercised Fconv.
 
+The launcher defaults `PYTORCH_NPU_ALLOC_CONF` to
+`expandable_segments:True` to reduce allocator fragmentation from the large,
+varying activation sizes used by video VAEs. An explicitly supplied allocator
+configuration is preserved.
+
 For validation, set `FCONV_STRICT_SHAPES=1` to reject the first unsupported
 Conv3d instead of falling back.
 
@@ -28,3 +33,7 @@ The current kernel is FP32-only. To prove replacement in BF16/FP16 models, use
 `FCONV_ALLOW_DTYPE_CAST=1`; the wrapper runs eligible convolutions through Fconv
 in FP32 and casts outputs back. This is an integration bridge, not a meaningful
 performance configuration.
+
+The image-to-video benchmark leaves both profilers disabled unless `--msprof`
+or `--torch-profiler` is explicitly selected. Profiling changes memory usage
+and should not be enabled for capacity-sensitive timing runs.

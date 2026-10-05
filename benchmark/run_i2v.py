@@ -7,8 +7,10 @@ import platform
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -31,7 +33,15 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     parser.add_argument("--seed", type=int, help="Random seed.")
     parser.add_argument("--vae-use-tiling", action="store_true")
     parser.add_argument("--enable-cpu-offload", action="store_true")
-    parser.add_argument("--msprof", action="store_true", help="Profile the run with msprof.")
+    profiler = parser.add_mutually_exclusive_group()
+    profiler.add_argument(
+        "--msprof", action="store_true", help="Profile the run with msprof."
+    )
+    profiler.add_argument(
+        "--torch-profiler",
+        action="store_true",
+        help="Enable the vLLM-Omni Torch profiler for this run.",
+    )
     parser.add_argument("--run-manifest", help=argparse.SUPPRESS)
     return parser, parser.parse_args()
 
@@ -96,6 +106,27 @@ def collect_hardware_metadata() -> dict[str, object]:
     return metadata
 
 
+def terminate_process_group(process_group: int, timeout: float = 5.0) -> None:
+    """Terminate descendants left behind after the inference command exits."""
+    try:
+        os.killpg(process_group, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            os.killpg(process_group, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+
+    try:
+        os.killpg(process_group, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
 def main() -> int:
     parser, args = parse_args()
 
@@ -147,10 +178,9 @@ def main() -> int:
     hardware = collect_hardware_metadata()
 
     environment: dict[str, str] = {}
-    unset_environment: list[str] = []
-    if args.msprof:
-        unset_environment.append("VLLM_TORCH_PROFILER_DIR")
-    else:
+    unset_environment = ["VLLM_TORCH_PROFILER_DIR"]
+    if args.torch_profiler:
+        unset_environment.clear()
         environment["VLLM_TORCH_PROFILER_DIR"] = str(run_dir)
 
     fconv_environment = {
@@ -161,6 +191,7 @@ def main() -> int:
             "FCONV_LOG_SHAPES",
             "FCONV_STRICT_SHAPES",
             "FCONV_OPAPI_LIBRARY",
+            "PYTORCH_NPU_ALLOC_CONF",
         )
     }
 
@@ -204,6 +235,7 @@ def main() -> int:
         "timestamp_utc": timestamp,
         "working_directory": str(repo_dir),
         "msprof_enabled": args.msprof,
+        "torch_profiler_enabled": args.torch_profiler,
         "hardware": hardware,
         "fconv": fconv_environment,
         "environment": environment,
@@ -238,12 +270,25 @@ def main() -> int:
 
     print(f"Run directory: {run_dir}")
     print(f"Command: {shlex.join(command)}")
-    completed = subprocess.run(command, cwd=repo_dir, env=process_environment, check=False)
+    process = subprocess.Popen(
+        command,
+        cwd=repo_dir,
+        env=process_environment,
+        start_new_session=True,
+    )
+    try:
+        return_code = process.wait()
+    except BaseException:
+        terminate_process_group(process.pid)
+        raise
+    finally:
+        if process.poll() is not None:
+            terminate_process_group(process.pid)
 
-    manifest["status"] = "completed" if completed.returncode == 0 else "failed"
-    manifest["return_code"] = completed.returncode
+    manifest["status"] = "completed" if return_code == 0 else "failed"
+    manifest["return_code"] = return_code
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    return completed.returncode
+    return return_code
 
 
 if __name__ == "__main__":
