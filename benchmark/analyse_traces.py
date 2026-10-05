@@ -14,13 +14,13 @@ except ModuleNotFoundError as error:
     ) from error
 
 
-MARKERSIZE = 14
+MARKERSIZE = 8
 NATIVE_KERNEL_NAME = "Conv3DV2"
 FCONV_KERNEL_NAME = "Fconv"
 SUPPORTED_KERNELS = (NATIVE_KERNEL_NAME, FCONV_KERNEL_NAME)
 KERNEL_STYLES = {
     NATIVE_KERNEL_NAME: {"color": "red", "marker": "o"},
-    FCONV_KERNEL_NAME: {"color": "green", "marker": "D"},
+    FCONV_KERNEL_NAME: {"color": "green", "marker": "^"},
 }
 GROUP_COL = "Joined Shapes"
 KERNEL_COL = "Kernel"
@@ -420,7 +420,7 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
     axis.set_xlim(-0.5, len(sorted_shapes) - 0.5)
     axis.set_xticklabels(sorted_shapes, rotation=90, fontsize=7)
     axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7, color="gray")
-    axis.set_title("Conv3DV2 (red circles) vs Fconv (green diamonds)")
+    axis.set_title("Conv3DV2 (red circles) vs Fconv (green triangles)")
     axis.legend(markerscale=4)
     figure.tight_layout()
 
