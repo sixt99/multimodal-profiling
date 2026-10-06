@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import re
 from pathlib import Path
 
 try:
@@ -24,6 +25,9 @@ KERNEL_STYLES = {
 }
 GROUP_COL = "Joined Shapes"
 KERNEL_COL = "Kernel"
+INTENSITY_COL = "Arithmetic Intensity"
+KERNEL_VOLUME_COL = "Kernel Volume"
+REDUCTION_SIZE_COL = "Reduction Size"
 CSV_COLUMNS = {
     "Task Duration(us)",
     "Duration(us)",
@@ -153,6 +157,26 @@ def canonical_shape(input_shape_str, output_shape_str) -> str:
     return shape2fullshape(input_shape_str, output_shape_str)
 
 
+def shape_sort_metrics(shape: str, flops: int) -> tuple[float, int, int]:
+    """Return intensity, kernel volume, and reduction size for a canonical shape."""
+    dimensions = [
+        integer(group.split(","))
+        for group in re.findall(r"\(([^()]*)\)", shape)
+    ]
+    if len(dimensions) != 3 or any(len(values) != 5 for values in dimensions):
+        raise ValueError(f"Invalid canonical convolution shape: {shape}")
+
+    inputs, weights, outputs = dimensions
+    elements_moved = prod(inputs) + prod(weights) + prod(outputs)
+    if elements_moved <= 0:
+        raise ValueError(f"Convolution shape has no tensor elements: {shape}")
+
+    kernel_volume = prod(weights[2:])
+    reduction_size = prod(weights[1:])
+    intensity = flops / elements_moved
+    return intensity, kernel_volume, reduction_size
+
+
 def required_column(df: pd.DataFrame, alternatives: tuple[str, ...], path: Path) -> str:
     for column in alternatives:
         if column in df.columns:
@@ -266,6 +290,9 @@ def load_trace(
                     canonical_shape(input_shape, output_shape),
                 )
             flops, shape = shape_cache[cache_key]
+            intensity, kernel_volume, reduction_size = shape_sort_metrics(
+                shape, flops
+            )
         except (TypeError, ValueError, IndexError):
             continue
 
@@ -285,6 +312,9 @@ def load_trace(
                 "duration_with_overhead_us": durations[position] + overhead_us,
                 "duration_us": durations[position],
                 "tflops": flops / (durations[position] + overhead_us) / 1e6,
+                INTENSITY_COL: intensity,
+                KERNEL_VOLUME_COL: kernel_volume,
+                REDUCTION_SIZE_COL: reduction_size,
             }
         )
 
@@ -362,9 +392,19 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
         grouped["flops"] / grouped["duration_with_overhead_us"] / 1e6
     )
     sorted_shapes = (
-        combined_df.groupby(GROUP_COL, sort=False)["flops"]
-        .first()
-        .sort_values(kind="stable")
+        combined_df.groupby(GROUP_COL, sort=False)
+        .agg(
+            {
+                INTENSITY_COL: "first",
+                KERNEL_VOLUME_COL: "first",
+                REDUCTION_SIZE_COL: "first",
+                "flops": "first",
+            }
+        )
+        .sort_values(
+            [INTENSITY_COL, KERNEL_VOLUME_COL, REDUCTION_SIZE_COL, "flops"],
+            kind="stable",
+        )
         .index.tolist()
     )
     shape_positions = {shape: position for position, shape in enumerate(sorted_shapes)}
@@ -454,7 +494,7 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
     speedup_axis.set_ylabel("Speedup (Fconv / Conv3DV2)")
     speedup_axis.set_xlabel(
         "Input shapes for Conv3DV2 and Fconv "
-        f"(unique across {trace_count} trace file(s))"
+        f"(sorted by arithmetic intensity; unique across {trace_count} trace file(s))"
     )
     speedup_axis.set_xticks(range(len(sorted_shapes)))
     speedup_axis.set_xlim(-0.5, len(sorted_shapes) - 0.5)
