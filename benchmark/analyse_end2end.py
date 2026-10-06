@@ -55,6 +55,11 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="CSV path (default: <results-dir>/end2end_comparison.csv).",
     )
+    parser.add_argument(
+        "--plot-output",
+        type=Path,
+        help="Plot path (default: <results-dir>/end2end_comparison.png).",
+    )
     return parser.parse_args()
 
 
@@ -249,11 +254,28 @@ def relative_paths(paths: list[Path], results_dir: Path) -> str:
     return ";".join(str(path.relative_to(results_dir)) for path in paths)
 
 
+def experiment_details(manifest: dict[str, object]) -> tuple[str, tuple[object, ...]]:
+    parameters = manifest.get("parameters")
+    if not isinstance(parameters, dict):
+        parameters = {}
+    height = parameters.get("height", "?")
+    width = parameters.get("width", "?")
+    frames = parameters.get("num_frames", "?")
+    steps = parameters.get("num_inference_steps", "?")
+    label = f"{height}x{width}\n{frames} frames | {steps} steps"
+
+    def sortable(value: object) -> tuple[int, object]:
+        return (0, value) if isinstance(value, (int, float)) else (1, str(value))
+
+    return label, tuple(sortable(value) for value in (height, width, frames, steps))
+
+
 def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, object]:
     before_traces, before_stats = summarize_run(before)
     after_traces, after_stats = summarize_run(after)
     before_total = before_stats["total_ms"]
     after_total = after_stats["total_ms"]
+    experiment_label, experiment_sort_key = experiment_details(before.manifest)
 
     row: dict[str, object] = {
         "run": str(before.directory.relative_to(results_dir)),
@@ -264,7 +286,14 @@ def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, obje
         "total_ms_change_%": (
             100 * (after_total - before_total) / before_total if before_total else 0.0
         ),
+        "conv_speedup": (
+            before_stats["conv_ms"] / after_stats["conv_ms"]
+            if after_stats["conv_ms"]
+            else 0.0
+        ),
         "end2end_speedup": before_total / after_total if after_total else 0.0,
+        "_experiment_label": experiment_label,
+        "_experiment_sort_key": experiment_sort_key,
     }
     for metric in METRICS:
         row[metric] = before_stats[metric]
@@ -303,6 +332,7 @@ def write_csv(rows: list[dict[str, object]], output_path: Path) -> None:
         "fconv_total_ms",
         "total_ms_delta",
         "total_ms_change_%",
+        "conv_speedup",
         "end2end_speedup",
     ]
     for metric in METRICS[1:]:
@@ -312,7 +342,100 @@ def write_csv(rows: list[dict[str, object]], output_path: Path) -> None:
     with output_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(
+            {field: row.get(field, "") for field in fieldnames} for row in rows
+        )
+
+
+def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
+    if not rows:
+        print("No matched pairs to plot", file=sys.stderr)
+        return
+
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ModuleNotFoundError as error:
+        raise RuntimeError(
+            f"Cannot create plot because {error.name} is not installed"
+        ) from error
+
+    ordered = sorted(
+        rows,
+        key=lambda row: (row["_experiment_sort_key"], row["run"], row["fconv_run"]),
+    )
+    base_labels = [str(row["_experiment_label"]) for row in ordered]
+    label_totals = {label: base_labels.count(label) for label in set(base_labels)}
+    label_counts: dict[str, int] = defaultdict(int)
+    labels: list[str] = []
+    for label in base_labels:
+        label_counts[label] += 1
+        if label_totals[label] > 1:
+            label = f"{label}\npair {label_counts[label]}"
+        labels.append(label)
+
+    x_positions = list(range(len(ordered)))
+    figure_width = max(14.0, min(40.0, 0.65 * len(ordered)))
+    figure, axes = plt.subplots(
+        3,
+        1,
+        figsize=(figure_width, 15),
+        sharex=True,
+        gridspec_kw={"height_ratios": [1.4, 1, 1]},
+    )
+    conv_share_axis, conv_speedup_axis, end2end_speedup_axis = axes
+
+    conv_share_axis.plot(
+        x_positions,
+        [row["conv_%"] for row in ordered],
+        marker="o",
+        label="Standard convolution",
+    )
+    conv_share_axis.plot(
+        x_positions,
+        [row["fconv_conv_%"] for row in ordered],
+        marker="^",
+        label="Fconv",
+    )
+    conv_share_axis.set_ylabel("Convolution time (%)")
+    conv_share_axis.set_title("Convolution share of total profiled time")
+    conv_share_axis.legend()
+
+    conv_speedup_axis.plot(
+        x_positions,
+        [row["conv_speedup"] for row in ordered],
+        color="tab:purple",
+        marker="o",
+    )
+    conv_speedup_axis.axhline(1.0, color="black", linestyle="--", linewidth=1)
+    conv_speedup_axis.set_ylabel("Speedup (x)")
+    conv_speedup_axis.set_title(
+        "Convolution speedup (standard conv_ms / Fconv-run conv_ms)"
+    )
+
+    end2end_speedup_axis.plot(
+        x_positions,
+        [row["end2end_speedup"] for row in ordered],
+        color="tab:green",
+        marker="o",
+    )
+    end2end_speedup_axis.axhline(1.0, color="black", linestyle="--", linewidth=1)
+    end2end_speedup_axis.set_ylabel("Speedup (x)")
+    end2end_speedup_axis.set_title(
+        "End-to-end speedup (standard total_ms / Fconv-run total_ms)"
+    )
+    end2end_speedup_axis.set_xlabel("Experiment (resolution, frames, steps)")
+    end2end_speedup_axis.set_xticks(x_positions)
+    end2end_speedup_axis.set_xticklabels(labels, rotation=90, fontsize=8)
+
+    for axis in axes:
+        axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
+    figure.tight_layout()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output_path, dpi=160, bbox_inches="tight")
+    plt.close(figure)
 
 
 def main() -> int:
@@ -326,12 +449,24 @@ def main() -> int:
         if args.output
         else results_dir / "end2end_comparison.csv"
     )
+    plot_output_path = (
+        args.plot_output.expanduser().resolve()
+        if args.plot_output
+        else results_dir / "end2end_comparison.png"
+    )
 
     runs = discover_runs(results_dir)
     rows = build_comparisons(runs, results_dir)
     write_csv(rows, output_path)
+    try:
+        plot_comparisons(rows, plot_output_path)
+    except RuntimeError as error:
+        print(error, file=sys.stderr)
+        return 2
     print(f"Matched {len(rows)} before/after run pair(s)")
     print(f"Saved CSV: {output_path}")
+    if rows:
+        print(f"Saved plot: {plot_output_path}")
     return 0
 
 
