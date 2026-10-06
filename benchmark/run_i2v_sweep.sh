@@ -15,6 +15,7 @@ PROMPTS=(
 RESOLUTIONS=("480x832" "544x960" "704x1280")
 NUM_FRAMES=(49 81 121 161)
 INFERENCE_STEPS=(4 8 12 16)
+WAN_INFERENCE_STEPS=(50)
 FPS_VALUES=(24)
 REPETITIONS="${REPETITIONS:-1}"
 SEED="${SEED:-42}"
@@ -52,16 +53,29 @@ fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER_SCRIPT="${SCRIPT_DIR}/run_i2v.py"
-TOTAL_RUNS=$((
-    ${#MODELS[@]}
-    * ${#IMAGES[@]}
+
+select_inference_steps() {
+    local model_lower="${1,,}"
+    if [[ "${model_lower}" == *wan* ]]; then
+        SELECTED_INFERENCE_STEPS=("${WAN_INFERENCE_STEPS[@]}")
+    else
+        SELECTED_INFERENCE_STEPS=("${INFERENCE_STEPS[@]}")
+    fi
+}
+
+RUNS_PER_STEP=$((
+    ${#IMAGES[@]}
     * ${#PROMPTS[@]}
     * ${#RESOLUTIONS[@]}
     * ${#NUM_FRAMES[@]}
-    * ${#INFERENCE_STEPS[@]}
     * ${#FPS_VALUES[@]}
     * REPETITIONS
 ))
+TOTAL_RUNS=0
+for model in "${MODELS[@]}"; do
+    select_inference_steps "${model}"
+    TOTAL_RUNS=$((TOTAL_RUNS + RUNS_PER_STEP * ${#SELECTED_INFERENCE_STEPS[@]}))
+done
 RUN_NUMBER=0
 FAILED_RUNS=0
 COMPLETED_RUNS=0
@@ -75,7 +89,8 @@ echo "  Images: ${#IMAGES[@]}"
 echo "  Prompts: ${#PROMPTS[@]}"
 echo "  Resolutions: ${RESOLUTIONS[*]}"
 echo "  Frame counts: ${NUM_FRAMES[*]}"
-echo "  Inference steps: ${INFERENCE_STEPS[*]}"
+echo "  Default inference steps: ${INFERENCE_STEPS[*]}"
+echo "  Wan inference steps: ${WAN_INFERENCE_STEPS[*]}"
 echo "  FPS values: ${FPS_VALUES[*]}"
 echo "  Repetitions: ${REPETITIONS}"
 echo "  Seed: ${SEED}"
@@ -90,6 +105,7 @@ echo "-------------------"
 echo
 
 for model in "${MODELS[@]}"; do
+    select_inference_steps "${model}"
     for image in "${IMAGES[@]}"; do
         for prompt_index in "${!PROMPTS[@]}"; do
             prompt="${PROMPTS[$prompt_index]}"
@@ -97,7 +113,7 @@ for model in "${MODELS[@]}"; do
                 height="${resolution%%x*}"
                 width="${resolution##*x}"
                 for num_frames in "${NUM_FRAMES[@]}"; do
-                    for num_steps in "${INFERENCE_STEPS[@]}"; do
+                    for num_steps in "${SELECTED_INFERENCE_STEPS[@]}"; do
                         for fps in "${FPS_VALUES[@]}"; do
                             for ((repetition = 1; repetition <= REPETITIONS; repetition++)); do
                                 RUN_NUMBER=$((RUN_NUMBER + 1))
