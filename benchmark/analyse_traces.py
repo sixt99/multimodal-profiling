@@ -470,9 +470,9 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
             continue
         style = KERNEL_STYLES[kernel]
         label = (
-            "Fconv: TFLOP/s (direct ND layout)"
+            f"Fconv: TFLOP/s (direct ND layout; {len(rows)} points)"
             if kernel == FCONV_KERNEL_NAME
-            else "Conv3DV2: TFLOP/s (with layout overhead)"
+            else f"Conv3DV2: TFLOP/s (with layout overhead; {len(rows)} points)"
         )
         axis.scatter(
             rows[GROUP_COL].map(shape_intensities),
@@ -515,7 +515,7 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
             s=MARKERSIZE * 3,
             color="blue",
             marker="o",
-            label="Fconv / Conv3DV2",
+            label=f"Fconv / Conv3DV2 ({len(paired)} paired points)",
             zorder=5,
         )
 
