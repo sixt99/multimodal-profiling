@@ -259,20 +259,26 @@ def relative_paths(paths: list[Path], results_dir: Path) -> str:
     return ";".join(str(path.relative_to(results_dir)) for path in paths)
 
 
-def experiment_details(manifest: dict[str, object]) -> tuple[str, tuple[object, ...]]:
+def experiment_details(
+    manifest: dict[str, object],
+) -> tuple[str, str, tuple[object, ...]]:
     parameters = manifest.get("parameters")
     if not isinstance(parameters, dict):
         parameters = {}
+    model_value = parameters.get("model", "?")
+    model = Path(str(model_value)).name if model_value != "?" else "?"
     height = parameters.get("height", "?")
     width = parameters.get("width", "?")
     frames = parameters.get("num_frames", "?")
     steps = parameters.get("num_inference_steps", "?")
-    label = f"{height}x{width}\n{frames} frames | {steps} steps"
+    label = f"{model}\n{height}x{width}\n{frames} frames | {steps} steps"
 
     def sortable(value: object) -> tuple[int, object]:
         return (0, value) if isinstance(value, (int, float)) else (1, str(value))
 
-    return label, tuple(sortable(value) for value in (height, width, frames, steps))
+    return model, label, tuple(
+        sortable(value) for value in (model, height, width, frames, steps)
+    )
 
 
 def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, object]:
@@ -280,9 +286,10 @@ def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, obje
     after_traces, after_stats = summarize_run(after)
     before_total = before_stats["total_ms"]
     after_total = after_stats["total_ms"]
-    experiment_label, experiment_sort_key = experiment_details(before.manifest)
+    model, experiment_label, experiment_sort_key = experiment_details(before.manifest)
 
     row: dict[str, object] = {
+        "model": model,
         "run": str(before.directory.relative_to(results_dir)),
         "fconv_run": str(after.directory.relative_to(results_dir)),
         "trace": relative_paths(before_traces, results_dir),
@@ -329,6 +336,7 @@ def build_comparisons(runs: list[Run], results_dir: Path) -> list[dict[str, obje
 
 def write_csv(rows: list[dict[str, object]], output_path: Path) -> None:
     fieldnames = [
+        "model",
         "run",
         "fconv_run",
         "trace",
@@ -431,7 +439,7 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
     end2end_speedup_axis.set_title(
         "End-to-end speedup (standard total_ms / Fconv-run total_ms)"
     )
-    end2end_speedup_axis.set_xlabel("Experiment (resolution, frames, steps)")
+    end2end_speedup_axis.set_xlabel("Experiment (model, resolution, frames, steps)")
     end2end_speedup_axis.set_xticks(x_positions)
     end2end_speedup_axis.set_xticklabels(labels, rotation=90, fontsize=8)
 
