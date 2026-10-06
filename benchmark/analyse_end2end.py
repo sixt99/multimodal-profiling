@@ -256,10 +256,10 @@ def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, obje
     after_total = after_stats["total_ms"]
 
     row: dict[str, object] = {
-        "before_run": str(before.directory.relative_to(results_dir)),
-        "after_run": str(after.directory.relative_to(results_dir)),
-        "before_trace": relative_paths(before_traces, results_dir),
-        "after_trace": relative_paths(after_traces, results_dir),
+        "run": str(before.directory.relative_to(results_dir)),
+        "fconv_run": str(after.directory.relative_to(results_dir)),
+        "trace": relative_paths(before_traces, results_dir),
+        "fconv_trace": relative_paths(after_traces, results_dir),
         "total_ms_delta": after_total - before_total,
         "total_ms_change_%": (
             100 * (after_total - before_total) / before_total if before_total else 0.0
@@ -267,8 +267,8 @@ def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, obje
         "end2end_speedup": before_total / after_total if after_total else 0.0,
     }
     for metric in METRICS:
-        row[f"before_{metric}"] = before_stats[metric]
-        row[f"after_{metric}"] = after_stats[metric]
+        row[metric] = before_stats[metric]
+        row[f"fconv_{metric}"] = after_stats[metric]
     return row
 
 
@@ -295,18 +295,18 @@ def build_comparisons(runs: list[Run], results_dir: Path) -> list[dict[str, obje
 
 def write_csv(rows: list[dict[str, object]], output_path: Path) -> None:
     fieldnames = [
-        "before_run",
-        "after_run",
-        "before_trace",
-        "after_trace",
-        "before_total_ms",
-        "after_total_ms",
+        "run",
+        "fconv_run",
+        "trace",
+        "fconv_trace",
+        "total_ms",
+        "fconv_total_ms",
         "total_ms_delta",
         "total_ms_change_%",
         "end2end_speedup",
     ]
     for metric in METRICS[1:]:
-        fieldnames.extend((f"before_{metric}", f"after_{metric}"))
+        fieldnames.extend((metric, f"fconv_{metric}"))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", newline="", encoding="utf-8") as handle:
