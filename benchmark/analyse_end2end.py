@@ -63,10 +63,10 @@ def fconv_setting(manifest: dict[str, object]) -> int | None:
     if not isinstance(fconv, dict):
         return None
     value = fconv.get("FCONV_ENABLE")
-    normalized = str(value).strip() if value is not None else ""
-    if normalized == "0":
+    normalized = str(value).strip().casefold() if value is not None else ""
+    if normalized in {"", "0", "false", "no", "off"}:
         return 0
-    if normalized == "1":
+    if normalized in {"1", "true", "yes", "on"}:
         return 1
     return None
 
@@ -129,7 +129,7 @@ def discover_runs(results_dir: Path) -> list[Run]:
         enabled = fconv_setting(manifest)
         if enabled is None:
             print(
-                f"Skipping {directory}: FCONV_ENABLE is not exactly 0 or 1",
+                f"Skipping {directory}: unrecognized FCONV_ENABLE value",
                 file=sys.stderr,
             )
             continue
