@@ -571,12 +571,17 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
     )
     speedup_axis.set_ylabel("Speedup (Fconv / Conv3DV2)")
     speedup_axis.set_xlabel(
-        "Input shapes for Conv3DV2 and Fconv "
-        f"(sorted by arithmetic intensity; unique across {trace_count} trace file(s))"
+        "Arithmetic intensity "
+        f"(one point per shape; unique across {trace_count} trace file(s))"
     )
     speedup_axis.set_xticks(range(len(sorted_shapes)))
     speedup_axis.set_xlim(-0.5, len(sorted_shapes) - 0.5)
-    speedup_axis.set_xticklabels(sorted_shapes, rotation=90, fontsize=7)
+    intensity_labels = shape_order[INTENSITY_COL].reindex(sorted_shapes)
+    speedup_axis.set_xticklabels(
+        [f"{value:.4g}" for value in intensity_labels],
+        rotation=90,
+        fontsize=7,
+    )
     speedup_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7, color="gray")
     speedup_axis.legend()
     figure.tight_layout()
