@@ -484,13 +484,11 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
     sorted_shapes = (
         shape_order.sort_values(
             [
-                IMPORTANCE_COL,
                 INTENSITY_COL,
                 KERNEL_VOLUME_COL,
                 REDUCTION_SIZE_COL,
                 "flops",
             ],
-            ascending=[False, True, True, True, True],
             kind="stable",
         )
         .index.tolist()
@@ -574,8 +572,7 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
     speedup_axis.set_ylabel("Speedup (Fconv / Conv3DV2)")
     speedup_axis.set_xlabel(
         "Input shapes for Conv3DV2 and Fconv "
-        f"(sorted by mean native convolution-time share; "
-        f"unique across {trace_count} trace file(s))"
+        f"(sorted by arithmetic intensity; unique across {trace_count} trace file(s))"
     )
     speedup_axis.set_xticks(range(len(sorted_shapes)))
     speedup_axis.set_xlim(-0.5, len(sorted_shapes) - 0.5)
