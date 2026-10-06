@@ -207,30 +207,45 @@ def kernel_masks(
     return is_native, is_fconv
 
 
+def native_layout_overhead_positions(
+    is_native: np.ndarray, is_layout_overhead: np.ndarray
+) -> set[int]:
+    """Return layout-overhead rows belonging to native convolutions.
+
+    A native convolution may have up to three layout conversions immediately before
+    it and one immediately after it.  Rows in those slots only count as overhead
+    when their composite profiler name contains ``TransData``; this includes the
+    associated ``MemSet`` operation.
+    """
+    positions: set[int] = set()
+    for position in np.flatnonzero(is_native):
+        for neighbour in (position - 3, position - 2, position - 1, position + 1):
+            if (
+                0 <= neighbour < len(is_layout_overhead)
+                and is_layout_overhead[neighbour]
+            ):
+                positions.add(neighbour)
+    return positions
+
+
 def summarize_trace(
     path: Path,
     results_dir: Path,
     durations: np.ndarray,
     is_native: np.ndarray,
     is_fconv: np.ndarray,
-    is_trans: np.ndarray,
+    is_layout_overhead: np.ndarray,
 ) -> dict[str, object]:
     total_us = durations.sum()
-    is_conv = is_native | is_fconv
-    native_conv_us = durations[is_native].sum()
+    overhead_positions = native_layout_overhead_positions(
+        is_native, is_layout_overhead
+    )
+    overhead_us = (
+        durations[list(overhead_positions)].sum() if overhead_positions else 0.0
+    )
+    native_conv_us = durations[is_native].sum() + overhead_us
     fconv_us = durations[is_fconv].sum()
     conv_us = native_conv_us + fconv_us
-
-    trans_positions: set[int] = set()
-    for position in np.flatnonzero(is_native):
-        for neighbour in (position - 3, position - 2, position - 1, position + 1):
-            if (
-                0 <= neighbour < len(durations)
-                and not is_conv[neighbour]
-                and is_trans[neighbour]
-            ):
-                trans_positions.add(neighbour)
-    trans_us = durations[list(trans_positions)].sum() if trans_positions else 0.0
 
     return {
         "trace": str(path.relative_to(results_dir)),
@@ -241,8 +256,6 @@ def summarize_trace(
         "native_conv_%": 100 * native_conv_us / total_us if total_us else 0.0,
         "fconv_ms": fconv_us / 1e3,
         "fconv_%": 100 * fconv_us / total_us if total_us else 0.0,
-        "trans_%": 100 * trans_us / total_us if total_us else 0.0,
-        "conv+trans_%": 100 * (conv_us + trans_us) / total_us if total_us else 0.0,
     }
 
 
@@ -257,13 +270,13 @@ def load_trace(
     duration_col, name_col, type_col = trace_columns(df, path)
     durations = pd.to_numeric(df[duration_col], errors="coerce").fillna(0).to_numpy()
     is_native, is_fconv = kernel_masks(df, type_col, name_col)
-    is_trans = (
-        df[name_col]
-        .astype(str)
-        .str.contains("trans", case=False, na=False)
-        .to_numpy()
+    op_names = df[name_col].astype(str).str.strip().str.casefold()
+    is_layout_overhead = op_names.str.contains(
+        "TransData".casefold(), regex=False, na=False
+    ).to_numpy()
+    summary = summarize_trace(
+        path, results_dir, durations, is_native, is_fconv, is_layout_overhead
     )
-    summary = summarize_trace(path, results_dir, durations, is_native, is_fconv, is_trans)
 
     formats = df["Input Formats"].astype(str).str.strip().to_numpy()
     valid_native = is_native & (formats == "NDC1HWC0:1;FRACTAL_Z_3D:1;ND")
@@ -302,7 +315,7 @@ def load_trace(
             overhead_us = sum(
                 durations[neighbour]
                 for neighbour in neighbours
-                if 0 <= neighbour < len(df) and is_trans[neighbour]
+                if 0 <= neighbour < len(df) and is_layout_overhead[neighbour]
             )
         records.append(
             {
@@ -362,14 +375,6 @@ def print_convolution_share(rows: list[dict[str, object]]) -> pd.DataFrame:
         else 0.0,
         "fconv_ms": output["fconv_ms"].sum(),
         "fconv_%": 100 * output["fconv_ms"].sum() / total_ms if total_ms else 0.0,
-        "trans_%": (output["trans_%"] * output["total_ms"]).sum() / total_ms
-        if total_ms
-        else 0.0,
-        "conv+trans_%": (
-            (output["conv+trans_%"] * output["total_ms"]).sum() / total_ms
-            if total_ms
-            else 0.0
-        ),
     }
     output = pd.concat([output, pd.DataFrame([aggregate])], ignore_index=True)
     print(output.to_string(index=False, float_format=lambda value: f"{value:.2f}"))
