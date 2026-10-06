@@ -493,7 +493,7 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
         )
         .index.tolist()
     )
-    shape_positions = {shape: position for position, shape in enumerate(sorted_shapes)}
+    shape_intensities = shape_order[INTENSITY_COL].to_dict()
     figure, (axis, speedup_axis) = plt.subplots(
         2,
         1,
@@ -513,7 +513,7 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
             else "Conv3DV2: TFLOP/s (with layout overhead)"
         )
         axis.scatter(
-            rows[GROUP_COL].map(shape_positions),
+            rows[GROUP_COL].map(shape_intensities),
             rows["tflops"],
             s=MARKERSIZE * 3,
             color=style["color"],
@@ -524,19 +524,36 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
 
     importance_axis = axis.twinx()
     importance_values = importance.reindex(sorted_shapes, fill_value=0.0)
+    intensity_values = np.array(
+        [shape_intensities[shape] for shape in sorted_shapes], dtype=float
+    )
+    unique_intensities = np.unique(intensity_values)
+    if len(unique_intensities) > 1:
+        bar_width = 0.65 * np.min(np.diff(unique_intensities))
+    else:
+        bar_width = max(abs(unique_intensities[0]) * 0.05, 0.1)
     importance_axis.bar(
-        np.arange(len(sorted_shapes)),
+        intensity_values,
         importance_values,
         alpha=0.18,
         color="steelblue",
-        width=0.7,
+        width=bar_width,
         zorder=0,
     )
     importance_axis.set_ylabel(IMPORTANCE_COL)
 
     axis.set_zorder(importance_axis.get_zorder() + 1)
     axis.patch.set_visible(False)
-    axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7, color="gray")
+    axis.grid(
+        True,
+        which="major",
+        axis="both",
+        linestyle=":",
+        linewidth=0.5,
+        alpha=0.4,
+        color="gray",
+    )
+    axis.minorticks_off()
     axis.set_title("Conv3DV2 (red circles) vs Fconv (green triangles)")
     axis.legend(markerscale=4)
 
@@ -552,7 +569,7 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
             paired[FCONV_KERNEL_NAME] / paired[NATIVE_KERNEL_NAME]
         )
         speedup_axis.scatter(
-            paired.index.map(shape_positions),
+            paired.index.map(shape_intensities),
             paired["speedup"],
             s=MARKERSIZE * 3,
             color="blue",
@@ -574,15 +591,17 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
         "Arithmetic intensity "
         f"(one point per shape; unique across {trace_count} trace file(s))"
     )
-    speedup_axis.set_xticks(range(len(sorted_shapes)))
-    speedup_axis.set_xlim(-0.5, len(sorted_shapes) - 0.5)
-    intensity_labels = shape_order[INTENSITY_COL].reindex(sorted_shapes)
-    speedup_axis.set_xticklabels(
-        [f"{value:.4g}" for value in intensity_labels],
-        rotation=90,
-        fontsize=7,
+    speedup_axis.margins(x=0.03)
+    speedup_axis.grid(
+        True,
+        which="major",
+        axis="both",
+        linestyle=":",
+        linewidth=0.5,
+        alpha=0.4,
+        color="gray",
     )
-    speedup_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7, color="gray")
+    speedup_axis.minorticks_off()
     speedup_axis.legend()
     figure.tight_layout()
 
