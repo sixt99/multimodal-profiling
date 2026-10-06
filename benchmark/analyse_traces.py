@@ -368,7 +368,13 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
         .index.tolist()
     )
     shape_positions = {shape: position for position, shape in enumerate(sorted_shapes)}
-    figure, axis = plt.subplots(figsize=(30, 10))
+    figure, (axis, speedup_axis) = plt.subplots(
+        2,
+        1,
+        figsize=(30, 14),
+        sharex=True,
+        gridspec_kw={"height_ratios": [3, 1]},
+    )
 
     for kernel in SUPPORTED_KERNELS:
         rows = grouped[grouped[KERNEL_COL] == kernel]
@@ -412,16 +418,49 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
 
     axis.set_zorder(time_axis.get_zorder() + 1)
     axis.patch.set_visible(False)
-    axis.set_xlabel(
-        "Input shapes for Conv3DV2 and Fconv "
-        f"(unique across {trace_count} trace file(s))"
-    )
-    axis.set_xticks(range(len(sorted_shapes)))
-    axis.set_xlim(-0.5, len(sorted_shapes) - 0.5)
-    axis.set_xticklabels(sorted_shapes, rotation=90, fontsize=7)
     axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7, color="gray")
     axis.set_title("Conv3DV2 (red circles) vs Fconv (green triangles)")
     axis.legend(markerscale=4)
+
+    throughput_by_kernel = grouped.pivot(
+        index=GROUP_COL,
+        columns=KERNEL_COL,
+        values="tflops",
+    )
+    if all(kernel in throughput_by_kernel.columns for kernel in SUPPORTED_KERNELS):
+        paired = throughput_by_kernel.dropna(subset=list(SUPPORTED_KERNELS))
+        paired = paired[paired[NATIVE_KERNEL_NAME] > 0].copy()
+        paired["speedup"] = (
+            paired[FCONV_KERNEL_NAME] / paired[NATIVE_KERNEL_NAME]
+        )
+        speedup_axis.scatter(
+            paired.index.map(shape_positions),
+            paired["speedup"],
+            s=MARKERSIZE * 3,
+            color="blue",
+            marker="o",
+            label="Fconv / Conv3DV2",
+            zorder=5,
+        )
+
+    speedup_axis.axhline(
+        1.0,
+        color="red",
+        linestyle=":",
+        linewidth=1.5,
+        label="Break-even (1x)",
+        zorder=4,
+    )
+    speedup_axis.set_ylabel("Speedup (Fconv / Conv3DV2)")
+    speedup_axis.set_xlabel(
+        "Input shapes for Conv3DV2 and Fconv "
+        f"(unique across {trace_count} trace file(s))"
+    )
+    speedup_axis.set_xticks(range(len(sorted_shapes)))
+    speedup_axis.set_xlim(-0.5, len(sorted_shapes) - 0.5)
+    speedup_axis.set_xticklabels(sorted_shapes, rotation=90, fontsize=7)
+    speedup_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7, color="gray")
+    speedup_axis.legend()
     figure.tight_layout()
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
