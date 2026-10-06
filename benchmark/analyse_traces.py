@@ -8,7 +8,7 @@ try:
     import matplotlib.pyplot as plt
     import numpy as np
     import pandas as pd
-    from matplotlib.ticker import LogFormatterSciNotation, LogLocator
+    from matplotlib.ticker import FixedLocator, FuncFormatter
 except ModuleNotFoundError as error:
     raise SystemExit(
         f"Missing analysis dependency: {error.name}. "
@@ -176,6 +176,40 @@ def shape_sort_metrics(shape: str, flops: int) -> tuple[float, int, int]:
     reduction_size = prod(weights[1:])
     intensity = flops / elements_moved
     return intensity, kernel_volume, reduction_size
+
+
+def logarithmic_ticks(values: np.ndarray) -> tuple[list[float], float, float]:
+    """Create labeled 1-2-5 logarithmic divisions covering positive values."""
+    positive = values[np.isfinite(values) & (values > 0)]
+    if len(positive) == 0:
+        raise ValueError("Arithmetic intensity contains no positive finite values")
+
+    minimum = float(positive.min())
+    maximum = float(positive.max())
+    first_decade = int(np.floor(np.log10(minimum))) - 1
+    last_decade = int(np.ceil(np.log10(maximum))) + 1
+    candidates = sorted(
+        factor * 10.0**decade
+        for decade in range(first_decade, last_decade + 1)
+        for factor in (1.0, 2.0, 5.0)
+    )
+    lower_index = max(
+        index for index, candidate in enumerate(candidates) if candidate <= minimum
+    )
+    upper_index = min(
+        index for index, candidate in enumerate(candidates) if candidate >= maximum
+    )
+    if lower_index == upper_index:
+        lower_index = max(0, lower_index - 1)
+        upper_index = min(len(candidates) - 1, upper_index + 1)
+    ticks = candidates[lower_index : upper_index + 1]
+    return ticks, ticks[0], ticks[-1]
+
+
+def format_logarithmic_tick(value: float, _position: int) -> str:
+    if value >= 10_000 or value < 0.001:
+        return f"{value:.0e}"
+    return f"{value:g}"
 
 
 def required_column(df: pd.DataFrame, alternatives: tuple[str, ...], path: Path) -> str:
@@ -420,6 +454,8 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
         .index.tolist()
     )
     shape_intensities = shape_order[INTENSITY_COL].to_dict()
+    intensity_values = np.asarray(list(shape_intensities.values()), dtype=float)
+    x_ticks, x_minimum, x_maximum = logarithmic_ticks(intensity_values)
     figure, (axis, speedup_axis) = plt.subplots(
         2,
         1,
@@ -497,13 +533,9 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
         f"(one point per shape; unique across {trace_count} trace file(s))"
     )
     speedup_axis.set_xscale("log")
-    speedup_axis.xaxis.set_major_locator(
-        LogLocator(base=10, subs=(1.0, 2.0, 5.0), numticks=20)
-    )
-    speedup_axis.xaxis.set_major_formatter(
-        LogFormatterSciNotation(base=10, labelOnlyBase=False)
-    )
-    speedup_axis.margins(x=0.03)
+    speedup_axis.set_xlim(x_minimum, x_maximum)
+    speedup_axis.xaxis.set_major_locator(FixedLocator(x_ticks))
+    speedup_axis.xaxis.set_major_formatter(FuncFormatter(format_logarithmic_tick))
     speedup_axis.grid(
         True,
         which="major",
