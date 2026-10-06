@@ -13,6 +13,7 @@ import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,11 @@ MODELS = (
 )
 
 
+def env_flag(name: str) -> bool:
+    """Return True when an environment variable contains a common true value."""
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Download Wan2.2 I2V, LTX-2, and HunyuanVideo I2V checkpoints."
@@ -86,6 +92,28 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Print the selected repositories and destinations without downloading.",
     )
+    parser.add_argument(
+        "--endpoint",
+        default=os.environ.get("HF_ENDPOINT"),
+        help="Alternate Hugging Face Hub endpoint (default: HF_ENDPOINT or the official Hub).",
+    )
+    parser.add_argument(
+        "--proxy",
+        default=os.environ.get("HF_DOWNLOAD_PROXY"),
+        help="Force HTTP and HTTPS downloads through this proxy (default: HF_DOWNLOAD_PROXY).",
+    )
+    parser.add_argument(
+        "--insecure",
+        action="store_true",
+        default=env_flag("HF_DOWNLOAD_INSECURE"),
+        help="Disable TLS certificate verification for this process only (unsafe).",
+    )
+    parser.add_argument(
+        "--disable-xet",
+        action="store_true",
+        default=env_flag("HF_HUB_DISABLE_XET"),
+        help="Use the Python HTTP download path instead of the Xet transfer backend.",
+    )
     args = parser.parse_args()
     if args.max_workers < 1:
         parser.error("--max-workers must be at least 1")
@@ -97,8 +125,47 @@ def selected_models(names: list[str]) -> list[ModelSpec]:
     return [model for model in MODELS if model.name in requested]
 
 
+def configure_download_network(args: argparse.Namespace) -> None:
+    """Apply endpoint, proxy, and TLS settings before importing huggingface_hub."""
+    if args.endpoint:
+        os.environ["HF_ENDPOINT"] = args.endpoint
+    if args.disable_xet:
+        os.environ["HF_HUB_DISABLE_XET"] = "1"
+
+    if not args.proxy and not args.insecure:
+        return
+
+    import requests
+
+    original_request = requests.Session.request
+
+    def configured_request(
+        session: requests.Session, *request_args: Any, **request_kwargs: Any
+    ) -> requests.Response:
+        if args.insecure:
+            request_kwargs["verify"] = False
+        if args.proxy:
+            request_kwargs["proxies"] = {
+                "http": args.proxy,
+                "https": args.proxy,
+            }
+        return original_request(session, *request_args, **request_kwargs)
+
+    requests.Session.request = configured_request  # type: ignore[method-assign]
+
+    if args.insecure:
+        import urllib3
+
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+        print(
+            "WARNING: TLS certificate verification is disabled for this download process.",
+            file=sys.stderr,
+        )
+
+
 def main() -> int:
     args = parse_args()
+    configure_download_network(args)
     output_dir = args.output_dir.expanduser().resolve()
     models = selected_models(args.models)
 
