@@ -83,6 +83,11 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
     normalized = copy.deepcopy(manifest)
     normalized.pop("timestamp_utc", None)
 
+    parameters = normalized.get("parameters")
+    if isinstance(parameters, dict):
+        # Older run manifests predate the explicit sweep repetition index.
+        parameters.setdefault("repetition", 1)
+
     hardware = normalized.get("hardware")
     if isinstance(hardware, dict):
         hardware.pop("ASCEND_RT_VISIBLE_DEVICES", None)

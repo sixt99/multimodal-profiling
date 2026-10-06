@@ -18,6 +18,7 @@ INFERENCE_STEPS=(4 8 12 16)
 FPS_VALUES=(24)
 REPETITIONS="${REPETITIONS:-1}"
 SEED="${SEED:-42}"
+SKIP_EXISTING="${SKIP_EXISTING:-true}"
 
 export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-7}"
 RUNNER="${RUNNER:-/opt/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
@@ -28,7 +29,7 @@ ENABLE_CPU_OFFLOAD="${ENABLE_CPU_OFFLOAD:-true}"
 
 # --------------------- DO NOT MODIFY BELOW ---------------------
 
-for variable in ENABLE_MSPROF ENABLE_TORCH_PROFILER VAE_USE_TILING ENABLE_CPU_OFFLOAD; do
+for variable in ENABLE_MSPROF ENABLE_TORCH_PROFILER VAE_USE_TILING ENABLE_CPU_OFFLOAD SKIP_EXISTING; do
     value="${!variable}"
     if [[ "${value}" != true && "${value}" != false ]]; then
         echo "${variable} must be 'true' or 'false', got: ${value}" >&2
@@ -63,6 +64,8 @@ TOTAL_RUNS=$((
 ))
 RUN_NUMBER=0
 FAILED_RUNS=0
+COMPLETED_RUNS=0
+SKIPPED_RUNS=0
 
 echo "-------------------"
 echo "Image-to-video benchmark sweep"
@@ -82,6 +85,7 @@ echo "  msprof: ${ENABLE_MSPROF}"
 echo "  torch profiler: ${ENABLE_TORCH_PROFILER}"
 echo "  VAE tiling: ${VAE_USE_TILING}"
 echo "  CPU offload: ${ENABLE_CPU_OFFLOAD}"
+echo "  Skip existing completed runs: ${SKIP_EXISTING}"
 echo "-------------------"
 echo
 
@@ -111,20 +115,32 @@ for model in "${MODELS[@]}"; do
                                     --num-inference-steps "${num_steps}"
                                     --fps "${fps}"
                                     --seed "${SEED}"
+                                    --repetition "${repetition}"
                                 )
 
                                 [[ "${VAE_USE_TILING}" == true ]] && command+=(--vae-use-tiling)
                                 [[ "${ENABLE_CPU_OFFLOAD}" == true ]] && command+=(--enable-cpu-offload)
                                 [[ "${ENABLE_MSPROF}" == true ]] && command+=(--msprof)
                                 [[ "${ENABLE_TORCH_PROFILER}" == true ]] && command+=(--torch-profiler)
+                                [[ "${SKIP_EXISTING}" == true ]] && command+=(--skip-existing)
 
                                 echo "[${RUN_NUMBER}/${TOTAL_RUNS}] ${run_label}"
-                                if "${command[@]}"; then
-                                    echo "Completed: ${run_label}"
-                                else
-                                    echo "FAILED: ${run_label}" >&2
-                                    FAILED_RUNS=$((FAILED_RUNS + 1))
-                                fi
+                                "${command[@]}"
+                                return_code=$?
+                                case "${return_code}" in
+                                    0)
+                                        COMPLETED_RUNS=$((COMPLETED_RUNS + 1))
+                                        echo "Completed: ${run_label}"
+                                        ;;
+                                    3)
+                                        SKIPPED_RUNS=$((SKIPPED_RUNS + 1))
+                                        echo "Skipped: ${run_label}"
+                                        ;;
+                                    *)
+                                        echo "FAILED: ${run_label}" >&2
+                                        FAILED_RUNS=$((FAILED_RUNS + 1))
+                                        ;;
+                                esac
                                 echo
                             done
                         done
@@ -136,8 +152,8 @@ for model in "${MODELS[@]}"; do
 done
 
 if (( FAILED_RUNS > 0 )); then
-    echo "Sweep finished with ${FAILED_RUNS}/${TOTAL_RUNS} failed runs." >&2
+    echo "Sweep finished: ${COMPLETED_RUNS} completed, ${SKIPPED_RUNS} skipped, ${FAILED_RUNS} failed (${TOTAL_RUNS} total)." >&2
     exit 1
 fi
 
-echo "Sweep completed successfully: ${TOTAL_RUNS}/${TOTAL_RUNS} runs."
+echo "Sweep completed successfully: ${COMPLETED_RUNS} completed, ${SKIPPED_RUNS} skipped (${TOTAL_RUNS} total)."

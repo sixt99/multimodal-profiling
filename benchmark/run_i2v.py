@@ -15,6 +15,32 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+SKIPPED_EXISTING_RETURN_CODE = 3
+FCONV_ENVIRONMENT_NAMES = (
+    "FCONV_ENABLE",
+    "FCONV_ALLOW_DTYPE_CAST",
+    "FCONV_LOG_SHAPES",
+    "FCONV_STRICT_SHAPES",
+    "FCONV_OPAPI_LIBRARY",
+    "PYTORCH_NPU_ALLOC_CONF",
+)
+IDENTITY_PARAMETER_NAMES = (
+    "model",
+    "runner",
+    "image",
+    "prompt",
+    "height",
+    "width",
+    "num_frames",
+    "num_inference_steps",
+    "fps",
+    "seed",
+    "vae_use_tiling",
+    "enable_cpu_offload",
+    "repetition",
+)
+
+
 def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     parser = argparse.ArgumentParser(
         description="Run one image-to-video benchmark."
@@ -42,6 +68,17 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
         action="store_true",
         help="Enable the vLLM-Omni Torch profiler for this run.",
     )
+    parser.add_argument(
+        "--repetition",
+        type=int,
+        default=1,
+        help="One-based repetition index used to distinguish repeated experiments.",
+    )
+    parser.add_argument(
+        "--skip-existing",
+        action="store_true",
+        help="Skip when an equivalent completed run.json already exists.",
+    )
     parser.add_argument("--run-manifest", help=argparse.SUPPRESS)
     return parser, parser.parse_args()
 
@@ -65,6 +102,70 @@ def resolve_path(path: str, repo_dir: Path) -> Path:
     if not resolved.is_absolute():
         resolved = repo_dir / resolved
     return resolved.resolve()
+
+
+def normalize_fconv_environment(fconv: object) -> dict[str, object]:
+    values = fconv if isinstance(fconv, dict) else {}
+    normalized = {name: values.get(name) for name in FCONV_ENVIRONMENT_NAMES}
+
+    # An unset FCONV_ENABLE and an explicit false value select the same native path.
+    enabled = normalized["FCONV_ENABLE"]
+    enabled_text = str(enabled).strip().casefold() if enabled is not None else ""
+    if enabled_text in {"", "0", "false", "no", "off"}:
+        normalized["FCONV_ENABLE"] = "0"
+    elif enabled_text in {"1", "true", "yes", "on"}:
+        normalized["FCONV_ENABLE"] = "1"
+    else:
+        normalized["FCONV_ENABLE"] = enabled
+    return normalized
+
+
+def experiment_identity(
+    *,
+    parameters: dict[str, object],
+    msprof_enabled: bool,
+    torch_profiler_enabled: bool,
+    fconv_environment: object,
+) -> dict[str, object]:
+    identity_parameters = {
+        name: parameters.get(name) for name in IDENTITY_PARAMETER_NAMES
+    }
+    # Manifests created before repetition was recorded represent repetition 1.
+    if identity_parameters["repetition"] is None:
+        identity_parameters["repetition"] = 1
+    return {
+        "parameters": identity_parameters,
+        "msprof_enabled": bool(msprof_enabled),
+        "torch_profiler_enabled": bool(torch_profiler_enabled),
+        "fconv": normalize_fconv_environment(fconv_environment),
+    }
+
+
+def find_completed_run(
+    results_dir: Path, identity: dict[str, object]
+) -> Path | None:
+    if not results_dir.is_dir():
+        return None
+
+    for manifest_path in sorted(results_dir.rglob("run.json")):
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(manifest, dict) or manifest.get("status") != "completed":
+            continue
+        parameters = manifest.get("parameters")
+        if not isinstance(parameters, dict):
+            continue
+        existing_identity = experiment_identity(
+            parameters=parameters,
+            msprof_enabled=bool(manifest.get("msprof_enabled")),
+            torch_profiler_enabled=bool(manifest.get("torch_profiler_enabled")),
+            fconv_environment=manifest.get("fconv"),
+        )
+        if existing_identity == identity:
+            return manifest_path
+    return None
 
 
 def collect_hardware_metadata() -> dict[str, object]:
@@ -155,6 +256,8 @@ def main() -> int:
         parser.error("--num-frames and --num-inference-steps must be positive")
     if args.fps <= 0:
         parser.error("--fps must be positive")
+    if args.repetition <= 0:
+        parser.error("--repetition must be positive")
     repo_dir = Path(__file__).resolve().parent.parent
     model_path = resolve_path(args.model, repo_dir)
     runner_path = resolve_path(args.runner, repo_dir)
@@ -170,6 +273,37 @@ def main() -> int:
         print("\n".join(errors), file=sys.stderr)
         return 2
 
+    fconv_environment = {
+        name: os.environ.get(name) for name in FCONV_ENVIRONMENT_NAMES
+    }
+
+    parameters: dict[str, object] = {
+        "model": str(model_path),
+        "runner": str(runner_path),
+        "image": str(image_path),
+        "prompt": args.prompt,
+        "height": args.height,
+        "width": args.width,
+        "num_frames": args.num_frames,
+        "num_inference_steps": args.num_inference_steps,
+        "fps": args.fps,
+        "seed": args.seed,
+        "vae_use_tiling": args.vae_use_tiling,
+        "enable_cpu_offload": args.enable_cpu_offload,
+        "repetition": args.repetition,
+    }
+    identity = experiment_identity(
+        parameters=parameters,
+        msprof_enabled=args.msprof,
+        torch_profiler_enabled=args.torch_profiler,
+        fconv_environment=fconv_environment,
+    )
+    if args.skip_existing:
+        existing_manifest = find_completed_run(repo_dir / "results", identity)
+        if existing_manifest is not None:
+            print(f"Skipping existing completed experiment: {existing_manifest.parent}")
+            return SKIPPED_EXISTING_RETURN_CODE
+
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")
     run_dir = repo_dir / "results" / timestamp
     output_path = run_dir / "output.mp4"
@@ -182,18 +316,6 @@ def main() -> int:
     if args.torch_profiler:
         unset_environment.clear()
         environment["VLLM_TORCH_PROFILER_DIR"] = str(run_dir)
-
-    fconv_environment = {
-        name: os.environ.get(name)
-        for name in (
-            "FCONV_ENABLE",
-            "FCONV_ALLOW_DTYPE_CAST",
-            "FCONV_LOG_SHAPES",
-            "FCONV_STRICT_SHAPES",
-            "FCONV_OPAPI_LIBRARY",
-            "PYTORCH_NPU_ALLOC_CONF",
-        )
-    }
 
     inference_command = [
         sys.executable,
@@ -240,20 +362,7 @@ def main() -> int:
         "fconv": fconv_environment,
         "environment": environment,
         "unset_environment": unset_environment,
-        "parameters": {
-            "model": str(model_path),
-            "runner": str(runner_path),
-            "image": str(image_path),
-            "prompt": args.prompt,
-            "height": args.height,
-            "width": args.width,
-            "num_frames": args.num_frames,
-            "num_inference_steps": args.num_inference_steps,
-            "fps": args.fps,
-            "seed": args.seed,
-            "vae_use_tiling": args.vae_use_tiling,
-            "enable_cpu_offload": args.enable_cpu_offload,
-        },
+        "parameters": parameters,
         "inference_command": inference_command,
         "executed_command": command,
         "output": str(output_path),
