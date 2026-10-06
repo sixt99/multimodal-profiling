@@ -8,6 +8,7 @@ try:
     import matplotlib.pyplot as plt
     import numpy as np
     import pandas as pd
+    from matplotlib.ticker import LogFormatterSciNotation, LogLocator
 except ModuleNotFoundError as error:
     raise SystemExit(
         f"Missing analysis dependency: {error.name}. "
@@ -459,7 +460,7 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
     )
     axis.minorticks_off()
     axis.set_title("Conv3DV2 (red circles) vs Fconv (green triangles)")
-    axis.legend(markerscale=4)
+    axis.legend(loc="upper left", markerscale=4)
 
     throughput_by_kernel = grouped.pivot(
         index=GROUP_COL,
@@ -496,6 +497,12 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
         f"(one point per shape; unique across {trace_count} trace file(s))"
     )
     speedup_axis.set_xscale("log")
+    speedup_axis.xaxis.set_major_locator(
+        LogLocator(base=10, subs=(1.0, 2.0, 5.0), numticks=20)
+    )
+    speedup_axis.xaxis.set_major_formatter(
+        LogFormatterSciNotation(base=10, labelOnlyBase=False)
+    )
     speedup_axis.margins(x=0.03)
     speedup_axis.grid(
         True,
@@ -507,7 +514,7 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
         color="gray",
     )
     speedup_axis.minorticks_off()
-    speedup_axis.legend()
+    speedup_axis.legend(loc="upper left")
     figure.tight_layout()
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
