@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+
+import argparse
+from pathlib import Path
+
+import analyse_traces as traces
+
+
+DEFAULT_BINS = 30
+
+
+def parse_args() -> argparse.Namespace:
+    repo_dir = Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(
+        description=(
+            "Plot histograms of combined per-shape convolution throughput and "
+            "paired-shape Fconv speedup."
+        )
+    )
+    parser.add_argument(
+        "--results-dir",
+        type=Path,
+        default=repo_dir / "results",
+        help="Directory searched recursively for op_summary*.csv files.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="Plot path (default: <results-dir>/trace_histograms.png).",
+    )
+    parser.add_argument(
+        "--bins",
+        type=int,
+        default=DEFAULT_BINS,
+        help=f"Number of histogram bins (default: {DEFAULT_BINS}).",
+    )
+    parser.add_argument(
+        "--show",
+        action="store_true",
+        help="Open the plot interactively after saving it.",
+    )
+    args = parser.parse_args()
+    if args.bins <= 0:
+        parser.error("--bins must be a positive integer")
+    return args
+
+
+def aggregate_shape_throughput(combined_df):
+    grouped = (
+        combined_df.groupby(
+            [traces.GROUP_COL, traces.KERNEL_COL],
+            sort=False,
+            observed=True,
+        )
+        .agg(
+            {
+                "flops": "sum",
+                "duration_with_overhead_us": "sum",
+            }
+        )
+        .reset_index()
+    )
+    grouped["tflops"] = (
+        grouped["flops"] / grouped["duration_with_overhead_us"] / 1e6
+    )
+    return grouped
+
+
+def paired_speedups(grouped):
+    throughput_by_kernel = grouped.pivot(
+        index=traces.GROUP_COL,
+        columns=traces.KERNEL_COL,
+        values="tflops",
+    )
+    if not all(
+        kernel in throughput_by_kernel.columns for kernel in traces.SUPPORTED_KERNELS
+    ):
+        return traces.pd.Series(dtype=float)
+
+    paired = throughput_by_kernel.dropna(subset=list(traces.SUPPORTED_KERNELS))
+    paired = paired[paired[traces.NATIVE_KERNEL_NAME] > 0]
+    return paired[traces.FCONV_KERNEL_NAME] / paired[traces.NATIVE_KERNEL_NAME]
+
+
+def plot_histograms(grouped, output_path: Path, bins: int) -> None:
+    figure, (throughput_axis, speedup_axis) = traces.plt.subplots(
+        2,
+        1,
+        figsize=(14, 10),
+    )
+
+    finite_throughput = grouped.loc[
+        traces.np.isfinite(grouped["tflops"]), "tflops"
+    ]
+    throughput_bins = traces.np.histogram_bin_edges(finite_throughput, bins=bins)
+    for kernel in traces.SUPPORTED_KERNELS:
+        values = grouped.loc[
+            (grouped[traces.KERNEL_COL] == kernel)
+            & traces.np.isfinite(grouped["tflops"]),
+            "tflops",
+        ]
+        if values.empty:
+            continue
+        throughput_axis.hist(
+            values,
+            bins=throughput_bins,
+            alpha=0.5,
+            color=traces.KERNEL_STYLES[kernel]["color"],
+            label=kernel,
+        )
+
+    throughput_axis.set_title("Combined per-shape throughput distribution")
+    throughput_axis.set_xlabel("Combined throughput (TFLOP/s)")
+    throughput_axis.set_ylabel("Shape/kernel points")
+    throughput_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
+    throughput_axis.legend()
+
+    speedups = paired_speedups(grouped)
+    speedups = speedups[traces.np.isfinite(speedups)]
+    if speedups.empty:
+        speedup_axis.text(
+            0.5,
+            0.5,
+            "No shapes contain both Conv3DV2 and Fconv measurements",
+            ha="center",
+            va="center",
+            transform=speedup_axis.transAxes,
+        )
+    else:
+        speedup_axis.hist(
+            speedups,
+            bins=bins,
+            alpha=0.75,
+            color="blue",
+            label="Fconv / Conv3DV2",
+        )
+
+    speedup_axis.axvline(
+        1.0,
+        color="red",
+        linestyle=":",
+        linewidth=1.5,
+        label="Break-even (1x)",
+    )
+    speedup_axis.set_title("Paired-shape speedup distribution")
+    speedup_axis.set_xlabel("Speedup (Fconv / Conv3DV2)")
+    speedup_axis.set_ylabel("Paired shapes")
+    speedup_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
+    speedup_axis.legend()
+
+    figure.tight_layout()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output_path, dpi=160, bbox_inches="tight")
+    print(f"Saved plot: {output_path}")
+
+
+def main() -> int:
+    args = parse_args()
+    results_dir = args.results_dir.expanduser().resolve()
+    output_path = (
+        args.output.expanduser().resolve()
+        if args.output
+        else results_dir / "trace_histograms.png"
+    )
+
+    paths = traces.discover_trace_paths(results_dir)
+    print(f"Discovered {len(paths)} op_summary file(s) below {results_dir}")
+    combined_df, summaries = traces.build_combined_profiler_df(paths, results_dir)
+    print(f"Loaded {len(summaries)} qualifying trace file(s)")
+    grouped = aggregate_shape_throughput(combined_df)
+    plot_histograms(grouped, output_path, args.bins)
+
+    if args.show:
+        traces.plt.show()
+    else:
+        traces.plt.close("all")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
