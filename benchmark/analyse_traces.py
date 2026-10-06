@@ -28,6 +28,12 @@ KERNEL_COL = "Kernel"
 INTENSITY_COL = "Arithmetic Intensity"
 KERNEL_VOLUME_COL = "Kernel Volume"
 REDUCTION_SIZE_COL = "Reduction Size"
+TRACE_COL = "Trace"
+RUN_COL = "Run"
+TRACE_NATIVE_CONV_US_COL = "Trace Native Convolution Time (us)"
+TRACE_HAS_FCONV_COL = "Trace Has Fconv"
+IMPORTANCE_COL = "Mean Native Convolution Share (%)"
+RUN_DIRECTORY_RE = re.compile(r"\d{8}_\d{6}_\d{6}Z")
 CSV_COLUMNS = {
     "Task Duration(us)",
     "Duration(us)",
@@ -77,6 +83,16 @@ def discover_trace_paths(results_dir: Path) -> list[Path]:
             "Check that the runs used --msprof and that msprof exported its CSV output."
         )
     return paths
+
+
+def run_identifier(path: Path, results_dir: Path) -> str:
+    """Return the timestamped inference-run directory containing a trace."""
+    for parent in path.parents:
+        if RUN_DIRECTORY_RE.fullmatch(parent.name):
+            return str(parent.relative_to(results_dir))
+        if parent == results_dir:
+            break
+    return str(path.relative_to(results_dir))
 
 
 def integer(values) -> list[int]:
@@ -284,6 +300,10 @@ def load_trace(
     positions = np.flatnonzero((valid_native | valid_fconv) & (durations > 0))
     input_shapes = df["Input Shapes"].to_numpy()
     output_shapes = df["Output Shapes"].to_numpy()
+    trace = str(path.relative_to(results_dir))
+    run = run_identifier(path, results_dir)
+    trace_native_conv_us = float(summary["native_conv_ms"]) * 1e3
+    trace_has_fconv = bool(is_fconv.any())
     records: list[dict[str, object]] = []
 
     for position in positions:
@@ -319,6 +339,10 @@ def load_trace(
             )
         records.append(
             {
+                TRACE_COL: trace,
+                RUN_COL: run,
+                TRACE_NATIVE_CONV_US_COL: trace_native_conv_us,
+                TRACE_HAS_FCONV_COL: trace_has_fconv,
                 GROUP_COL: shape,
                 KERNEL_COL: kernel,
                 "flops": flops,
@@ -381,6 +405,49 @@ def print_convolution_share(rows: list[dict[str, object]]) -> pd.DataFrame:
     return output
 
 
+def calculate_shape_importance(combined_df: pd.DataFrame) -> pd.Series:
+    """Average each shape's native-convolution time share across containing runs."""
+    trace_metadata = combined_df[
+        [RUN_COL, TRACE_COL, TRACE_NATIVE_CONV_US_COL, TRACE_HAS_FCONV_COL]
+    ].drop_duplicates(subset=[TRACE_COL])
+    run_metadata = trace_metadata.groupby(RUN_COL, sort=False).agg(
+        native_conv_us=(TRACE_NATIVE_CONV_US_COL, "sum"),
+        has_fconv=(TRACE_HAS_FCONV_COL, "any"),
+    )
+    standard_runs = run_metadata.index[~run_metadata["has_fconv"]]
+    native_rows = combined_df[
+        (combined_df[KERNEL_COL] == NATIVE_KERNEL_NAME)
+        & combined_df[RUN_COL].isin(standard_runs)
+    ]
+    if native_rows.empty:
+        return pd.Series(dtype=float, name=IMPORTANCE_COL)
+
+    shape_time_per_run = (
+        native_rows.groupby([RUN_COL, GROUP_COL], sort=False, observed=True)[
+            "duration_with_overhead_us"
+        ]
+        .sum()
+        .rename("shape_us")
+        .reset_index()
+    )
+    shape_time_per_run = shape_time_per_run.join(
+        run_metadata["native_conv_us"], on=RUN_COL
+    )
+    shape_time_per_run = shape_time_per_run[
+        shape_time_per_run["native_conv_us"] > 0
+    ]
+    shape_time_per_run["share"] = (
+        100
+        * shape_time_per_run["shape_us"]
+        / shape_time_per_run["native_conv_us"]
+    )
+    return (
+        shape_time_per_run.groupby(GROUP_COL, sort=False, observed=True)["share"]
+        .mean()
+        .rename(IMPORTANCE_COL)
+    )
+
+
 def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: Path) -> None:
     grouped = (
         combined_df.groupby([GROUP_COL, KERNEL_COL], sort=False, observed=True)
@@ -396,7 +463,12 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
     grouped["tflops"] = (
         grouped["flops"] / grouped["duration_with_overhead_us"] / 1e6
     )
-    sorted_shapes = (
+    importance = calculate_shape_importance(combined_df)
+    if importance.empty:
+        print(
+            "Warning: no standard/native runs were available for shape importance"
+        )
+    shape_order = (
         combined_df.groupby(GROUP_COL, sort=False)
         .agg(
             {
@@ -406,8 +478,19 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
                 "flops": "first",
             }
         )
-        .sort_values(
-            [INTENSITY_COL, KERNEL_VOLUME_COL, REDUCTION_SIZE_COL, "flops"],
+        .join(importance)
+    )
+    shape_order[IMPORTANCE_COL] = shape_order[IMPORTANCE_COL].fillna(0.0)
+    sorted_shapes = (
+        shape_order.sort_values(
+            [
+                IMPORTANCE_COL,
+                INTENSITY_COL,
+                KERNEL_VOLUME_COL,
+                REDUCTION_SIZE_COL,
+                "flops",
+            ],
+            ascending=[False, True, True, True, True],
             kind="stable",
         )
         .index.tolist()
@@ -441,27 +524,19 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
             zorder=5,
         )
 
-    time_axis = axis.twinx()
-    bar_width = 0.32
-    for index, kernel in enumerate(SUPPORTED_KERNELS):
-        kernel_times = (
-            grouped[grouped[KERNEL_COL] == kernel]
-            .set_index(GROUP_COL)["duration_us"]
-            .reindex(sorted_shapes, fill_value=0)
-            / 1e6
-        )
-        offset = (index - (len(SUPPORTED_KERNELS) - 1) / 2) * bar_width
-        time_axis.bar(
-            np.arange(len(sorted_shapes)) + offset,
-            kernel_times,
-            alpha=0.15,
-            color=KERNEL_STYLES[kernel]["color"],
-            width=bar_width,
-            zorder=0,
-        )
-    time_axis.set_ylabel("Time (s) - accumulated across all traces")
+    importance_axis = axis.twinx()
+    importance_values = importance.reindex(sorted_shapes, fill_value=0.0)
+    importance_axis.bar(
+        np.arange(len(sorted_shapes)),
+        importance_values,
+        alpha=0.18,
+        color="steelblue",
+        width=0.7,
+        zorder=0,
+    )
+    importance_axis.set_ylabel(IMPORTANCE_COL)
 
-    axis.set_zorder(time_axis.get_zorder() + 1)
+    axis.set_zorder(importance_axis.get_zorder() + 1)
     axis.patch.set_visible(False)
     axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7, color="gray")
     axis.set_title("Conv3DV2 (red circles) vs Fconv (green triangles)")
@@ -499,7 +574,8 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
     speedup_axis.set_ylabel("Speedup (Fconv / Conv3DV2)")
     speedup_axis.set_xlabel(
         "Input shapes for Conv3DV2 and Fconv "
-        f"(sorted by arithmetic intensity; unique across {trace_count} trace file(s))"
+        f"(sorted by mean native convolution-time share; "
+        f"unique across {trace_count} trace file(s))"
     )
     speedup_axis.set_xticks(range(len(sorted_shapes)))
     speedup_axis.set_xlim(-0.5, len(sorted_shapes) - 0.5)
