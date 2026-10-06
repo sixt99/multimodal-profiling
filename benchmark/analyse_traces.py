@@ -362,9 +362,9 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
         grouped["flops"] / grouped["duration_with_overhead_us"] / 1e6
     )
     sorted_shapes = (
-        combined_df.groupby(GROUP_COL, sort=False)["tflops"]
-        .mean()
-        .sort_values()
+        combined_df.groupby(GROUP_COL, sort=False)["flops"]
+        .first()
+        .sort_values(kind="stable")
         .index.tolist()
     )
     shape_positions = {shape: position for position, shape in enumerate(sorted_shapes)}
