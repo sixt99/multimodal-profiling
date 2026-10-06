@@ -78,6 +78,10 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
     normalized = copy.deepcopy(manifest)
     normalized.pop("timestamp_utc", None)
 
+    hardware = normalized.get("hardware")
+    if isinstance(hardware, dict):
+        hardware.pop("ASCEND_RT_VISIBLE_DEVICES", None)
+
     fconv = normalized.get("fconv")
     if isinstance(fconv, dict):
         fconv.pop("FCONV_ENABLE", None)
