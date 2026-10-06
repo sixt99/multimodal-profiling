@@ -60,6 +60,8 @@ def parse_args() -> argparse.Namespace:
 
 def fconv_setting(manifest: dict[str, object]) -> int | None:
     fconv = manifest.get("fconv")
+    if fconv is None:
+        return 0
     if not isinstance(fconv, dict):
         return None
     value = fconv.get("FCONV_ENABLE")
@@ -79,6 +81,11 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
     fconv = normalized.get("fconv")
     if isinstance(fconv, dict):
         fconv.pop("FCONV_ENABLE", None)
+        fconv = {key: value for key, value in fconv.items() if value is not None}
+        if fconv:
+            normalized["fconv"] = fconv
+        else:
+            normalized.pop("fconv", None)
 
     run_paths = {str(run_dir), str(run_dir.resolve())}
 
