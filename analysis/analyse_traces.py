@@ -31,6 +31,11 @@ MARKERSIZE = 8
 NATIVE_KERNEL_NAME = "Conv3DV2"
 FCONV_KERNEL_NAME = "Fconv"
 SUPPORTED_KERNELS = (NATIVE_KERNEL_NAME, FCONV_KERNEL_NAME)
+NATIVE_INPUT_FORMATS = {
+    "NDC1HWC0:1;FRACTAL_Z_3D:1;ND",
+    "NCDHW;NCDHW",
+    "NCDHW;NCDHW;ND",
+}
 KERNEL_STYLES = {
     NATIVE_KERNEL_NAME: {"color": "red", "marker": "o"},
     FCONV_KERNEL_NAME: {"color": "green", "marker": "^"},
@@ -48,7 +53,13 @@ CSV_COLUMNS = {
     "OP Type",
     "Type",
     "Input Formats",
+    "Input Data Types",
+    "Input Dtypes",
+    "Input DTypes",
     "Input Shapes",
+    "Output Data Types",
+    "Output Dtypes",
+    "Output DTypes",
     "Output Shapes",
 }
 
@@ -56,7 +67,10 @@ CSV_COLUMNS = {
 def parse_args() -> argparse.Namespace:
     repo_dir = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
-        description="Analyse paired Conv3DV2/Fconv shapes from msprof traces."
+        description=(
+            "Analyse FP32 Conv3DV2 and Fconv shapes from msprof traces, plotting "
+            "each kernel independently and computing speedup only for paired shapes."
+        )
     )
     parser.add_argument(
         "--results-dir",
@@ -114,7 +128,7 @@ def shapesconv2flops(input_shapes, output_shapes) -> int:
 def direct_conv_flops(input_shapes, output_shapes) -> int:
     """Calculate FLOPs for direct NCDHW and OIDHW profiler shapes."""
     input_parts = clean_shape_string(input_shapes).split(";")
-    if len(input_parts) != 2:
+    if len(input_parts) < 2:
         raise ValueError(f"Invalid direct convolution input shapes: {input_shapes}")
 
     inputs = integer(input_parts[0].split(","))
@@ -190,7 +204,9 @@ def required_column(df: pd.DataFrame, alternatives: tuple[str, ...], path: Path)
     raise ValueError(f"{path} is missing one of these columns: {alternatives}")
 
 
-def trace_columns(df: pd.DataFrame, path: Path) -> tuple[str, str, str]:
+def trace_columns(
+    df: pd.DataFrame, path: Path
+) -> tuple[str, str, str, str, str]:
     duration_col = required_column(df, ("Task Duration(us)", "Duration(us)"), path)
     name_col = required_column(df, ("Op Name", "Name"), path)
     type_col = required_column(df, ("OP Type", "Type"), path)
@@ -198,7 +214,23 @@ def trace_columns(df: pd.DataFrame, path: Path) -> tuple[str, str, str]:
     missing = required - set(df.columns)
     if missing:
         raise ValueError(f"{path} is missing columns: {sorted(missing)}")
-    return duration_col, name_col, type_col
+    input_dtypes_col = required_column(
+        df,
+        ("Input Data Types", "Input Dtypes", "Input DTypes"),
+        path,
+    )
+    output_dtypes_col = required_column(
+        df,
+        ("Output Data Types", "Output Dtypes", "Output DTypes"),
+        path,
+    )
+    return duration_col, name_col, type_col, input_dtypes_col, output_dtypes_col
+
+
+def all_float_dtypes(value: object) -> bool:
+    """Return whether every semicolon-separated profiler dtype is FP32."""
+    dtypes = [part.strip().upper() for part in str(value).split(";")]
+    return bool(dtypes) and all(dtype in {"FLOAT", "DT_FLOAT"} for dtype in dtypes)
 
 
 def kernel_masks(
@@ -273,7 +305,13 @@ def load_trace(
     df = pd.read_csv(path, usecols=lambda column: column in CSV_COLUMNS).reset_index(
         drop=True
     )
-    duration_col, name_col, type_col = trace_columns(df, path)
+    (
+        duration_col,
+        name_col,
+        type_col,
+        input_dtypes_col,
+        output_dtypes_col,
+    ) = trace_columns(df, path)
     durations = pd.to_numeric(df[duration_col], errors="coerce").fillna(0).to_numpy()
     is_native, is_fconv = kernel_masks(df, type_col, name_col)
     op_names = df[name_col].astype(str).str.strip().str.casefold()
@@ -285,7 +323,13 @@ def load_trace(
     )
 
     formats = df["Input Formats"].astype(str).str.strip().to_numpy()
-    valid_native = is_native & (formats == "NDC1HWC0:1;FRACTAL_Z_3D:1;ND")
+    native_is_float = (
+        df[input_dtypes_col].map(all_float_dtypes)
+        & df[output_dtypes_col].map(all_float_dtypes)
+    ).to_numpy()
+    valid_native = is_native & native_is_float & np.isin(
+        formats, list(NATIVE_INPUT_FORMATS)
+    )
     valid_fconv = is_fconv & (formats == "ND;ND")
     positions = np.flatnonzero((valid_native | valid_fconv) & (durations > 0))
     input_shapes = df["Input Shapes"].to_numpy()
@@ -299,9 +343,15 @@ def load_trace(
         cache_key = (kernel, str(input_shape), str(output_shape))
         try:
             if cache_key not in shape_cache:
+                shape_parts = clean_shape_string(input_shape).split(";")
+                is_direct_shape = (
+                    len(shape_parts) >= 2
+                    and len(integer(shape_parts[0].split(","))) == 5
+                    and len(integer(shape_parts[1].split(","))) == 5
+                )
                 flops = (
                     direct_conv_flops(input_shape, output_shape)
-                    if kernel == FCONV_KERNEL_NAME
+                    if is_direct_shape
                     else shapesconv2flops(input_shape, output_shape)
                 )
                 shape_cache[cache_key] = (
@@ -366,11 +416,6 @@ def build_combined_profiler_df(
             "discovered trace"
         )
     combined = pd.concat(frames, ignore_index=True)
-    kernels_per_shape = combined.groupby(GROUP_COL)[KERNEL_COL].nunique()
-    paired_shapes = kernels_per_shape[kernels_per_shape == len(SUPPORTED_KERNELS)].index
-    combined = combined[combined[GROUP_COL].isin(paired_shapes)].copy()
-    if combined.empty:
-        raise ValueError("No shapes contain both native Conv3DV2 and Fconv rows")
 
     for summary in summaries:
         rows = combined[combined["trace"] == summary["trace"]]
@@ -423,19 +468,23 @@ def print_convolution_share(rows: list[dict[str, object]]) -> pd.DataFrame:
     return output
 
 
+def harmonic_mean(values: pd.Series) -> float:
+    """Return the harmonic mean of positive per-occurrence throughput values."""
+    samples = pd.to_numeric(values, errors="coerce").to_numpy(dtype=float)
+    samples = samples[np.isfinite(samples) & (samples > 0)]
+    if len(samples) == 0:
+        return float("nan")
+    return float(len(samples) / np.reciprocal(samples).sum())
+
+
 def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: Path) -> None:
     grouped = (
         combined_df.groupby([GROUP_COL, KERNEL_COL], sort=False, observed=True)
         .agg(
-            {
-                "flops": "sum",
-                "duration_with_overhead_us": "sum",
-            }
+            tflops=("tflops", harmonic_mean),
+            occurrences=("tflops", "size"),
         )
         .reset_index()
-    )
-    grouped["tflops"] = (
-        grouped["flops"] / grouped["duration_with_overhead_us"] / 1e6
     )
     shape_order = (
         combined_df.groupby(GROUP_COL, sort=False)
@@ -502,7 +551,10 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
         color="gray",
     )
     axis.minorticks_off()
-    axis.set_title("Conv3DV2 (red circles) vs Fconv (green triangles)")
+    axis.set_title(
+        "FP32 Conv3DV2 (red circles) and Fconv (green triangles); "
+        "independent shape sets"
+    )
     axis.legend(loc="upper left", markerscale=4)
 
     throughput_by_kernel = grouped.pivot(
