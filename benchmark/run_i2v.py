@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
 import argparse
+import errno
+import fnmatch
 import json
 import os
 import platform
@@ -228,6 +230,47 @@ def terminate_process_group(process_group: int, timeout: float = 5.0) -> None:
         pass
 
 
+def clean_msprof_output(run_dir: Path) -> tuple[int, int]:
+    """Keep only op_summary CSVs below every PROF_* directory in a run."""
+    deleted = 0
+    preserved = 0
+
+    for profiler_dir in sorted(run_dir.glob("PROF_*")):
+        if not profiler_dir.is_dir():
+            continue
+
+        for current_dir, directory_names, file_names in os.walk(
+            profiler_dir, topdown=False, followlinks=False
+        ):
+            current_path = Path(current_dir)
+            for file_name in file_names:
+                path = current_path / file_name
+                if (
+                    not path.is_symlink()
+                    and path.is_file()
+                    and fnmatch.fnmatchcase(file_name, "op_summary_*.csv")
+                ):
+                    preserved += 1
+                    continue
+                path.unlink()
+                deleted += 1
+
+            for directory_name in directory_names:
+                path = current_path / directory_name
+                if path.is_symlink():
+                    path.unlink()
+                    deleted += 1
+                    continue
+                try:
+                    path.rmdir()
+                    deleted += 1
+                except OSError as error:
+                    if error.errno not in {errno.ENOTEMPTY, errno.EEXIST}:
+                        raise
+
+    return deleted, preserved
+
+
 def main() -> int:
     parser, args = parse_args()
 
@@ -393,6 +436,13 @@ def main() -> int:
     finally:
         if process.poll() is not None:
             terminate_process_group(process.pid)
+
+    if args.msprof:
+        deleted, preserved = clean_msprof_output(run_dir)
+        print(
+            "Cleaned msprof output: "
+            f"deleted {deleted} entries; preserved {preserved} op_summary CSV(s)."
+        )
 
     manifest["status"] = "completed" if return_code == 0 else "failed"
     manifest["return_code"] = return_code
