@@ -325,7 +325,13 @@ def build_comparisons(runs: list[Run], results_dir: Path) -> list[dict[str, obje
         variants = grouped[match_key]
         for before, after in product(variants[0], variants[1]):
             try:
-                rows.append(comparison_row(before, after, results_dir))
+                row = comparison_row(before, after, results_dir)
+                rows.append(row)
+                print(
+                    f"Matched pair {len(rows)}: native={row['run']} "
+                    f"Fconv={row['fconv_run']}",
+                    flush=True,
+                )
             except (OSError, ValueError, csv.Error) as error:
                 print(
                     f"Skipping pair {before.directory} -> {after.directory}: {error}",
@@ -477,11 +483,6 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 2
     print(f"Matched {len(rows)} before/after run pair(s)")
-    if rows:
-        print("Matched run pairs:")
-        for index, row in enumerate(rows, start=1):
-            print(f"  {index}. native: {row['run']}")
-            print(f"     Fconv: {row['fconv_run']}")
     print(f"Saved CSV: {output_path}")
     if rows:
         print(f"Saved plot: {plot_output_path}")
