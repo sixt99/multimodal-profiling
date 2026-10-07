@@ -35,6 +35,10 @@ IDENTITY_PARAMETER_NAMES = (
     "width",
     "num_frames",
     "num_inference_steps",
+    "guidance_scale",
+    "guidance_scale_high",
+    "flow_shift",
+    "boundary_ratio",
     "fps",
     "seed",
     "vae_use_tiling",
@@ -56,6 +60,18 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     parser.add_argument("--num-frames", type=int, help="Number of generated video frames.")
     parser.add_argument(
         "--num-inference-steps", type=int, help="Number of diffusion inference steps."
+    )
+    parser.add_argument("--guidance-scale", type=float, help="CFG guidance scale.")
+    parser.add_argument(
+        "--guidance-scale-high",
+        type=float,
+        help="High-noise CFG guidance scale for two-stage MoE models.",
+    )
+    parser.add_argument("--flow-shift", type=float, help="Flow-matching scheduler shift.")
+    parser.add_argument(
+        "--boundary-ratio",
+        type=float,
+        help="Noise-stage boundary ratio for two-stage MoE models.",
     )
     parser.add_argument("--fps", type=int, help="Output video frames per second.")
     parser.add_argument("--seed", type=int, help="Random seed.")
@@ -329,6 +345,10 @@ def main() -> int:
         "width": args.width,
         "num_frames": args.num_frames,
         "num_inference_steps": args.num_inference_steps,
+        "guidance_scale": args.guidance_scale,
+        "guidance_scale_high": args.guidance_scale_high,
+        "flow_shift": args.flow_shift,
+        "boundary_ratio": args.boundary_ratio,
         "fps": args.fps,
         "seed": args.seed,
         "vae_use_tiling": args.vae_use_tiling,
@@ -384,6 +404,16 @@ def main() -> int:
         "--output",
         str(output_path),
     ]
+    if args.guidance_scale is not None:
+        inference_command.extend(["--guidance-scale", str(args.guidance_scale)])
+    if args.guidance_scale_high is not None:
+        inference_command.extend(
+            ["--guidance-scale-high", str(args.guidance_scale_high)]
+        )
+    if args.flow_shift is not None:
+        inference_command.extend(["--flow-shift", str(args.flow_shift)])
+    if args.boundary_ratio is not None:
+        inference_command.extend(["--boundary-ratio", str(args.boundary_ratio)])
     if args.vae_use_tiling:
         inference_command.append("--vae-use-tiling")
     if args.enable_cpu_offload:

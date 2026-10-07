@@ -2,7 +2,7 @@
 set -uo pipefail
 
 # --------------------- MODIFY THIS SECTION ---------------------
-# Every possible combination of these seven lists is tested.
+# Every possible combination of each model's selected parameter lists is tested.
 MODELS=(
     "/data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled"
 )
@@ -10,13 +10,63 @@ IMAGES=(
     "media/shanghai.png"
 )
 PROMPTS=(
-    "Show Vladimir Putin dance a traditional Russian dance"
+    "At midnight, Shanghai's skyscrapers come alive and dance flamenco."
 )
-RESOLUTIONS=("480x832" "544x960" "704x1280")
-NUM_FRAMES=(49 81 121 161)
-INFERENCE_STEPS=(4 8 12 16)
-WAN_INFERENCE_STEPS=(20 30 40 50)
-FPS_VALUES=(24)
+
+configure_model() {
+    # Shared approximately-480p landscape, portrait, 3:2, 4:3, 3:4, and
+    # square geometries. Every dimension is divisible by 16.
+    MODEL_RESOLUTIONS=(
+        "480x832" "832x480"
+        "512x768"
+        "576x768" "768x576"
+        "640x640"
+    )
+    MODEL_NUM_FRAMES=(33 49 81 121)
+
+    # Defaults prevent values from a previous model leaking into the next one.
+    MODEL_PROFILE="default"
+    MODEL_INFERENCE_STEPS=(30 40 50)
+    MODEL_GUIDANCE_SCALE=""
+    MODEL_GUIDANCE_SCALE_HIGH=""
+    MODEL_FLOW_SHIFT=""
+    MODEL_BOUNDARY_RATIO=""
+    MODEL_FPS_VALUES=(24)
+
+    local model_lower="${1,,}"
+    case "${model_lower}" in
+        *hunyuanvideo-1.5-diffusers-480p_i2v_step_distilled*)
+            MODEL_PROFILE="HunyuanVideo-1.5 480p I2V step-distilled"
+            MODEL_INFERENCE_STEPS=(4 8 12)
+            MODEL_GUIDANCE_SCALE="1.0"
+            MODEL_FLOW_SHIFT="7.0"
+            MODEL_FPS_VALUES=(24)
+            ;;
+        *wan*)
+            MODEL_PROFILE="Wan2.2 I2V A14B"
+            MODEL_INFERENCE_STEPS=(30 40 50)
+            MODEL_GUIDANCE_SCALE="5.0"
+            MODEL_GUIDANCE_SCALE_HIGH="6.0"
+            MODEL_FLOW_SHIFT="12.0"
+            MODEL_BOUNDARY_RATIO="0.875"
+            MODEL_FPS_VALUES=(16)
+            ;;
+    esac
+}
+
+print_model_configuration() {
+    echo "  $(basename "$1")"
+    echo "    Profile: ${MODEL_PROFILE}"
+    echo "    Resolutions: ${MODEL_RESOLUTIONS[*]}"
+    echo "    Frame counts: ${MODEL_NUM_FRAMES[*]}"
+    echo "    Inference steps: ${MODEL_INFERENCE_STEPS[*]}"
+    echo "    Guidance scale: ${MODEL_GUIDANCE_SCALE:-runner default}"
+    echo "    High-noise guidance scale: ${MODEL_GUIDANCE_SCALE_HIGH:-not set}"
+    echo "    Flow shift: ${MODEL_FLOW_SHIFT:-runner default}"
+    echo "    Boundary ratio: ${MODEL_BOUNDARY_RATIO:-not set}"
+    echo "    FPS: ${MODEL_FPS_VALUES[*]}"
+}
+
 REPETITIONS="${REPETITIONS:-1}"
 SEED="${SEED:-42}"
 SKIP_EXISTING="${SKIP_EXISTING:-true}"
@@ -37,44 +87,23 @@ for variable in ENABLE_MSPROF ENABLE_TORCH_PROFILER VAE_USE_TILING ENABLE_CPU_OF
         exit 2
     fi
 done
-if [[ ! "${REPETITIONS}" =~ ^[1-9][0-9]*$ ]]; then
-    echo "REPETITIONS must be a positive integer, got: ${REPETITIONS}" >&2
-    exit 2
-fi
-if [[ ! "${SEED}" =~ ^-?[0-9]+$ ]]; then
-    echo "SEED must be an integer, got: ${SEED}" >&2
-    exit 2
-fi
-
-if [[ "${ENABLE_MSPROF}" == true && "${ENABLE_TORCH_PROFILER}" == true ]]; then
-    echo "ENABLE_MSPROF and ENABLE_TORCH_PROFILER cannot both be true." >&2
-    exit 2
-fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER_SCRIPT="${SCRIPT_DIR}/run_i2v.py"
 
-select_inference_steps() {
-    local model_lower="${1,,}"
-    if [[ "${model_lower}" == *wan* ]]; then
-        SELECTED_INFERENCE_STEPS=("${WAN_INFERENCE_STEPS[@]}")
-    else
-        SELECTED_INFERENCE_STEPS=("${INFERENCE_STEPS[@]}")
-    fi
-}
-
-RUNS_PER_STEP=$((
-    ${#IMAGES[@]}
-    * ${#PROMPTS[@]}
-    * ${#RESOLUTIONS[@]}
-    * ${#NUM_FRAMES[@]}
-    * ${#FPS_VALUES[@]}
-    * REPETITIONS
-))
 TOTAL_RUNS=0
 for model in "${MODELS[@]}"; do
-    select_inference_steps "${model}"
-    TOTAL_RUNS=$((TOTAL_RUNS + RUNS_PER_STEP * ${#SELECTED_INFERENCE_STEPS[@]}))
+    configure_model "${model}"
+    TOTAL_RUNS=$((
+        TOTAL_RUNS
+        + ${#IMAGES[@]}
+        * ${#PROMPTS[@]}
+        * ${#MODEL_RESOLUTIONS[@]}
+        * ${#MODEL_NUM_FRAMES[@]}
+        * ${#MODEL_INFERENCE_STEPS[@]}
+        * ${#MODEL_FPS_VALUES[@]}
+        * REPETITIONS
+    ))
 done
 RUN_NUMBER=0
 FAILED_RUNS=0
@@ -87,11 +116,11 @@ echo "  ASCEND_RT_VISIBLE_DEVICES: ${ASCEND_RT_VISIBLE_DEVICES}"
 echo "  Models: ${#MODELS[@]}"
 echo "  Images: ${#IMAGES[@]}"
 echo "  Prompts: ${#PROMPTS[@]}"
-echo "  Resolutions: ${RESOLUTIONS[*]}"
-echo "  Frame counts: ${NUM_FRAMES[*]}"
-echo "  Default inference steps: ${INFERENCE_STEPS[*]}"
-echo "  Wan inference steps: ${WAN_INFERENCE_STEPS[*]}"
-echo "  FPS values: ${FPS_VALUES[*]}"
+echo "  Model configurations:"
+for model in "${MODELS[@]}"; do
+    configure_model "${model}"
+    print_model_configuration "${model}"
+done
 echo "  Repetitions: ${REPETITIONS}"
 echo "  Seed: ${SEED}"
 echo "  Total runs: ${TOTAL_RUNS}"
@@ -105,16 +134,16 @@ echo "-------------------"
 echo
 
 for model in "${MODELS[@]}"; do
-    select_inference_steps "${model}"
+    configure_model "${model}"
     for image in "${IMAGES[@]}"; do
         for prompt_index in "${!PROMPTS[@]}"; do
             prompt="${PROMPTS[$prompt_index]}"
-            for resolution in "${RESOLUTIONS[@]}"; do
+            for resolution in "${MODEL_RESOLUTIONS[@]}"; do
                 height="${resolution%%x*}"
                 width="${resolution##*x}"
-                for num_frames in "${NUM_FRAMES[@]}"; do
-                    for num_steps in "${SELECTED_INFERENCE_STEPS[@]}"; do
-                        for fps in "${FPS_VALUES[@]}"; do
+                for num_frames in "${MODEL_NUM_FRAMES[@]}"; do
+                    for num_steps in "${MODEL_INFERENCE_STEPS[@]}"; do
+                        for fps in "${MODEL_FPS_VALUES[@]}"; do
                             for ((repetition = 1; repetition <= REPETITIONS; repetition++)); do
                                 RUN_NUMBER=$((RUN_NUMBER + 1))
                                 run_label="$(basename "${model}") | $(basename "${image}") | prompt-$((prompt_index + 1)) | ${resolution} | frames-${num_frames} | steps-${num_steps} | fps-${fps} | repetition-${repetition}"
@@ -134,6 +163,10 @@ for model in "${MODELS[@]}"; do
                                     --repetition "${repetition}"
                                 )
 
+                                [[ -n "${MODEL_GUIDANCE_SCALE}" ]] && command+=(--guidance-scale "${MODEL_GUIDANCE_SCALE}")
+                                [[ -n "${MODEL_GUIDANCE_SCALE_HIGH}" ]] && command+=(--guidance-scale-high "${MODEL_GUIDANCE_SCALE_HIGH}")
+                                [[ -n "${MODEL_FLOW_SHIFT}" ]] && command+=(--flow-shift "${MODEL_FLOW_SHIFT}")
+                                [[ -n "${MODEL_BOUNDARY_RATIO}" ]] && command+=(--boundary-ratio "${MODEL_BOUNDARY_RATIO}")
                                 [[ "${VAE_USE_TILING}" == true ]] && command+=(--vae-use-tiling)
                                 [[ "${ENABLE_CPU_OFFLOAD}" == true ]] && command+=(--enable-cpu-offload)
                                 [[ "${ENABLE_MSPROF}" == true ]] && command+=(--msprof)

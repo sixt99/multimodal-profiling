@@ -11,6 +11,15 @@ from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
 
+try:
+    from trace_shapes import (
+        canonical_convolution_shape,
+    )
+except ModuleNotFoundError:
+    from .trace_shapes import (
+        canonical_convolution_shape,
+    )
+
 
 RUN_DIRECTORY_RE = re.compile(r"\d{8}_\d{6}_\d{6}Z")
 PROFILER_DIRECTORY_RE = re.compile(r"PROF_.+")
@@ -146,7 +155,6 @@ def discover_runs(results_dir: Path) -> list[Run]:
         if not isinstance(manifest, dict):
             print(f"Skipping {directory}: run.json is not an object", file=sys.stderr)
             continue
-
         enabled = fconv_setting(manifest)
         if enabled is None:
             print(
@@ -255,86 +263,86 @@ def summarize_run(run: Run) -> tuple[list[Path], dict[str, float]]:
     }
 
 
-def clean_shape_string(value: object) -> str:
-    return str(value).strip().strip('()"')
-
-
-def shape_integers(value: str) -> list[int]:
-    return [int(item.strip()) for item in value.split(",")]
-
-
-def canonical_convolution_shape(input_shapes: object, output_shapes: object) -> str:
-    """Normalize direct and blocked profiler shapes to Fconv's valid-conv view."""
-    input_shape_text = clean_shape_string(input_shapes)
-    output_shape_text = clean_shape_string(output_shapes)
-    input_parts = [clean_shape_string(part) for part in input_shape_text.split(";")]
-    inputs = shape_integers(input_parts[0])
-    weights = shape_integers(input_parts[1]) if len(input_parts) >= 2 else []
-    outputs = shape_integers(output_shape_text)
-
-    if len(inputs) == 5:
-        if len(weights) != 5 or len(outputs) != 5:
-            raise ValueError(f"invalid direct convolution shape: {input_shape_text}")
-    elif len(inputs) == 6:
-        if len(weights) != 4 or len(outputs) != 6:
-            raise ValueError(f"invalid blocked convolution shape: {input_shape_text}")
-        n, _depth, c1, _height, _width, c0 = inputs
-        out_n, out_depth, out_c1, out_height, out_width, out_c0 = outputs
-        channels = c1 * c0
-        out_channels = out_c1 * out_c0
-        kernel_volume = weights[0] // c1
-        kernel = round(kernel_volume ** (1 / 3))
-        if kernel**3 != kernel_volume:
-            raise ValueError(
-                f"cannot decode non-cubic Conv3D weight shape: {weights}"
-            )
-
-        # Native Conv3DV2 keeps padding as an operator attribute, whereas the
-        # adapter materializes it with F.pad before dispatching valid-only Fconv.
-        # Express both sides using the padded input seen by the Fconv kernel.
-        inputs = [
-            n,
-            channels,
-            out_depth + kernel - 1,
-            out_height + kernel - 1,
-            out_width + kernel - 1,
-        ]
-        weights = [out_channels, channels, kernel, kernel, kernel]
-        outputs = [out_n, out_channels, out_depth, out_height, out_width]
-    else:
-        raise ValueError(f"unsupported convolution input shape: {inputs}")
-
-    return " ".join(
-        f"({','.join(map(str, dimensions))})"
-        for dimensions in (inputs, weights, outputs)
-    )
-
-
-def convolution_shapes(trace_paths: list[Path]) -> set[str]:
-    """Return unique canonical Conv3DV2 and Fconv shapes from profiler CSVs."""
-    shapes: set[str] = set()
-    kernel_names = {NATIVE_KERNEL_NAME.casefold(), FCONV_KERNEL_NAME.casefold()}
-
+def convolution_durations(trace_paths: list[Path]) -> dict[str, dict[str, float]]:
+    """Return milliseconds grouped by kernel and canonical convolution shape."""
+    result: dict[str, dict[str, float]] = {
+        NATIVE_KERNEL_NAME: defaultdict(float),
+        FCONV_KERNEL_NAME: defaultdict(float),
+    }
     for path in trace_paths:
         with path.open(newline="", encoding="utf-8-sig") as handle:
             reader = csv.DictReader(handle)
             fieldnames = reader.fieldnames or []
+            duration_col = find_column(
+                fieldnames, ("Task Duration(us)", "Duration(us)"), path
+            )
             name_col = find_column(fieldnames, ("Op Name", "Name"), path)
             type_col = find_column(fieldnames, ("OP Type", "Type"), path)
             input_shapes_col = find_column(fieldnames, ("Input Shapes",), path)
             output_shapes_col = find_column(fieldnames, ("Output Shapes",), path)
-            for row in reader:
-                op_name = str(row.get(name_col) or "").strip().casefold()
-                op_type = str(row.get(type_col) or "").strip().casefold()
-                if op_name not in kernel_names and op_type not in kernel_names:
-                    continue
-                shapes.add(
-                    canonical_convolution_shape(
-                        row.get(input_shapes_col), row.get(output_shapes_col)
-                    )
-                )
+            rows = list(reader)
 
-    return shapes
+        durations: list[float] = []
+        layout_overhead: list[bool] = []
+        for row in rows:
+            try:
+                durations.append(float(row.get(duration_col) or 0.0))
+            except ValueError:
+                durations.append(0.0)
+            op_name = str(row.get(name_col) or "").strip().casefold()
+            layout_overhead.append("transdata" in op_name)
+
+        for position, row in enumerate(rows):
+            names = {
+                str(row.get(name_col) or "").strip().casefold(),
+                str(row.get(type_col) or "").strip().casefold(),
+            }
+            if NATIVE_KERNEL_NAME.casefold() in names:
+                kernel = NATIVE_KERNEL_NAME
+            elif FCONV_KERNEL_NAME.casefold() in names:
+                kernel = FCONV_KERNEL_NAME
+            else:
+                continue
+
+            try:
+                shape = canonical_convolution_shape(
+                    row.get(input_shapes_col), row.get(output_shapes_col)
+                )
+            except ValueError:
+                continue
+            duration_us = durations[position]
+            if kernel == NATIVE_KERNEL_NAME:
+                duration_us += sum(
+                    durations[neighbour]
+                    for neighbour in (
+                        position - 3,
+                        position - 2,
+                        position - 1,
+                        position + 1,
+                    )
+                    if 0 <= neighbour < len(rows) and layout_overhead[neighbour]
+                )
+            result[kernel][shape] += duration_us / 1e3
+
+    return result
+
+
+def restrict_to_eligible_convolutions(
+    stats: dict[str, float], native_ms: float, fconv_ms: float
+) -> None:
+    """Keep convolution metrics only for shapes run by both implementations."""
+    conv_ms = native_ms + fconv_ms
+    total_ms = stats["total_ms"]
+    stats.update(
+        {
+            "conv_ms": conv_ms,
+            "conv_%": 100 * conv_ms / total_ms if total_ms else 0.0,
+            "native_conv_ms": native_ms,
+            "native_conv_%": 100 * native_ms / total_ms if total_ms else 0.0,
+            "fconv_ms": fconv_ms,
+            "fconv_%": 100 * fconv_ms / total_ms if total_ms else 0.0,
+        }
+    )
 
 
 def relative_paths(paths: list[Path], results_dir: Path) -> str:
@@ -366,9 +374,22 @@ def experiment_details(
 def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, object]:
     before_traces, before_stats = summarize_run(before)
     after_traces, after_stats = summarize_run(after)
-    before_shapes = convolution_shapes(before_traces)
-    after_shapes = convolution_shapes(after_traces)
+    before_durations = convolution_durations(before_traces)
+    after_durations = convolution_durations(after_traces)
+    before_shapes = set(before_durations[NATIVE_KERNEL_NAME])
+    after_shapes = set(after_durations[FCONV_KERNEL_NAME])
+    eligible_shapes = before_shapes & after_shapes
+    if not eligible_shapes:
+        raise ValueError("pair has no shapes executed by both Conv3DV2 and Fconv")
     after_only_shapes = after_shapes - before_shapes
+    before_eligible_ms = sum(
+        before_durations[NATIVE_KERNEL_NAME][shape] for shape in eligible_shapes
+    )
+    after_eligible_ms = sum(
+        after_durations[FCONV_KERNEL_NAME][shape] for shape in eligible_shapes
+    )
+    restrict_to_eligible_convolutions(before_stats, before_eligible_ms, 0.0)
+    restrict_to_eligible_convolutions(after_stats, 0.0, after_eligible_ms)
     before_total = before_stats["total_ms"]
     after_total = after_stats["total_ms"]
     model, experiment_label, experiment_sort_key = experiment_details(before.manifest)
@@ -379,8 +400,8 @@ def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, obje
         "fconv_run": str(after.directory.relative_to(results_dir)),
         "trace": relative_paths(before_traces, results_dir),
         "fconv_trace": relative_paths(after_traces, results_dir),
-        "unique_conv_shapes": len(before_shapes),
-        "fconv_unique_conv_shapes": len(after_shapes),
+        "unique_conv_shapes": len(eligible_shapes),
+        "fconv_unique_conv_shapes": len(eligible_shapes),
         "fconv_only_unique_conv_shapes": len(after_only_shapes),
         "total_ms_delta": after_total - before_total,
         "total_ms_change_%": (
@@ -509,16 +530,16 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
         x_positions,
         [row["conv_%"] for row in ordered],
         marker="o",
-        label="Standard convolution",
+        label="Native paired shapes",
     )
     conv_share_axis.plot(
         x_positions,
         [row["fconv_conv_%"] for row in ordered],
         marker="^",
-        label="Fconv",
+        label="Fconv paired shapes",
     )
-    conv_share_axis.set_ylabel("Convolution time (%)")
-    conv_share_axis.set_title("Convolution share of total profiled time")
+    conv_share_axis.set_ylabel("Paired convolution time (%)")
+    conv_share_axis.set_title("Paired convolution share of total profiled time")
     conv_share_axis.legend()
 
     conv_speedup_axis.plot(
@@ -530,7 +551,7 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
     conv_speedup_axis.axhline(1.0, color="black", linestyle="--", linewidth=1)
     conv_speedup_axis.set_ylabel("Speedup (x)")
     conv_speedup_axis.set_title(
-        "Convolution speedup (standard conv_ms / Fconv-run conv_ms)"
+        "Paired convolution speedup (native conv_ms / Fconv conv_ms)"
     )
 
     end2end_speedup_axis.plot(
@@ -542,7 +563,8 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
     end2end_speedup_axis.axhline(1.0, color="black", linestyle="--", linewidth=1)
     end2end_speedup_axis.set_ylabel("Speedup (x)")
     end2end_speedup_axis.set_title(
-        "End-to-end speedup (standard total_ms / Fconv-run total_ms)"
+        "Total profiled operation-time speedup "
+        "(standard total_ms / Fconv-run total_ms)"
     )
     end2end_speedup_axis.set_xlabel("Experiment (model, resolution, frames, steps)")
     end2end_speedup_axis.set_xticks(x_positions)

@@ -51,6 +51,11 @@ MODELS = (
         repo_id="hunyuanvideo-community/HunyuanVideo-I2V-33ch",
         directory_name="HunyuanVideo-I2V-33ch",
     ),
+    ModelSpec(
+        name="sana-480p",
+        repo_id="Efficient-Large-Model/SANA-Video_2B_480p_diffusers",
+        directory_name="SANA-Video_2B_480p_diffusers",
+    ),
 )
 
 
@@ -61,7 +66,10 @@ def env_flag(name: str) -> bool:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Download Wan2.2 I2V, LTX-2, and HunyuanVideo I2V checkpoints."
+        description=(
+            "Download Wan2.2 I2V, LTX-2, HunyuanVideo I2V, and "
+            "SANA-Video I2V checkpoints."
+        )
     )
     parser.add_argument(
         "--output-dir",

@@ -5,6 +5,17 @@ import re
 from pathlib import Path
 
 try:
+    from trace_shapes import (
+        canonical_convolution_shape,
+        clean_shape_string,
+    )
+except ModuleNotFoundError:
+    from .trace_shapes import (
+        canonical_convolution_shape,
+        clean_shape_string,
+    )
+
+try:
     import matplotlib.pyplot as plt
     import numpy as np
     import pandas as pd
@@ -45,7 +56,7 @@ CSV_COLUMNS = {
 def parse_args() -> argparse.Namespace:
     repo_dir = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
-        description="Analyse every msprof op_summary CSV below a results directory."
+        description="Analyse paired Conv3DV2/Fconv shapes from msprof traces."
     )
     parser.add_argument(
         "--results-dir",
@@ -71,11 +82,12 @@ def discover_trace_paths(results_dir: Path) -> list[Path]:
     if not results_dir.is_dir():
         raise FileNotFoundError(f"Results directory does not exist: {results_dir}")
 
-    paths = sorted(path for path in results_dir.rglob("op_summary*.csv") if path.is_file())
+    paths = sorted(
+        path for path in results_dir.rglob("op_summary*.csv") if path.is_file()
+    )
     if not paths:
         raise FileNotFoundError(
-            f"No op_summary*.csv files found below {results_dir}. "
-            "Check that the runs used --msprof and that msprof exported its CSV output."
+            f"No op_summary*.csv files found below {results_dir}."
         )
     return paths
 
@@ -89,10 +101,6 @@ def prod(values) -> int:
     for value in values:
         result *= value
     return result
-
-
-def clean_shape_string(value) -> str:
-    return str(value).strip().strip('()"')
 
 
 def shapesconv2flops(input_shapes, output_shapes) -> int:
@@ -119,43 +127,6 @@ def direct_conv_flops(input_shapes, output_shapes) -> int:
 
     reduction_size = prod(weights[1:])
     return 2 * prod(outputs) * reduction_size
-
-
-def shape2fullshape(input_shape_str, output_shape_str) -> str:
-    input_shape = integer(clean_shape_string(input_shape_str).replace(";", ",").split(","))
-    output_shape = integer(clean_shape_string(output_shape_str).split(","))
-
-    cin = input_shape[2] * input_shape[5]
-    din, hin, win = input_shape[1], input_shape[3], input_shape[4]
-    cout = input_shape[7] * input_shape[8]
-    dout, hout, wout = output_shape[1], output_shape[3], output_shape[4]
-    kd, kh, kw = din - dout + 1, hin - hout + 1, win - wout + 1
-
-    inputs = ",".join(str(x) for x in [1, cin, din, hin, win])
-    weights = ",".join(str(x) for x in [cout, cin, kd, kh, kw])
-    output = ",".join(str(x) for x in [1, cout, dout, hout, wout])
-    return f"({inputs}) ({weights}) -> ({output})"
-
-
-def canonical_shape(input_shape_str, output_shape_str) -> str:
-    """Convert blocked profiler shapes to a readable NCDHW representation."""
-    input_shape_str = clean_shape_string(input_shape_str)
-    output_shape_str = clean_shape_string(output_shape_str)
-    input_parts = [clean_shape_string(part) for part in input_shape_str.split(";")]
-
-    if len(input_parts) == 2:
-        inputs = integer(input_parts[0].split(","))
-        weights = integer(input_parts[1].split(","))
-        output = integer(output_shape_str.split(","))
-        if len(inputs) != 5 or len(weights) != 5 or len(output) != 5:
-            raise ValueError(f"Invalid direct convolution shape: {input_shape_str}")
-        return (
-            f"({','.join(map(str, inputs))}) "
-            f"({','.join(map(str, weights))}) -> "
-            f"({','.join(map(str, output))})"
-        )
-
-    return shape2fullshape(input_shape_str, output_shape_str)
 
 
 def shape_sort_metrics(shape: str, flops: int) -> tuple[float, int, int]:
@@ -335,7 +306,7 @@ def load_trace(
                 )
                 shape_cache[cache_key] = (
                     flops,
-                    canonical_shape(input_shape, output_shape),
+                    canonical_convolution_shape(input_shape, output_shape),
                 )
             flops, shape = shape_cache[cache_key]
             intensity, kernel_volume, reduction_size = shape_sort_metrics(
@@ -354,6 +325,7 @@ def load_trace(
             )
         records.append(
             {
+                "trace": str(path.relative_to(results_dir)),
                 GROUP_COL: shape,
                 KERNEL_COL: kernel,
                 "flops": flops,
@@ -393,7 +365,42 @@ def build_combined_profiler_df(
             f"No qualifying {' or '.join(SUPPORTED_KERNELS)} rows found in any "
             "discovered trace"
         )
-    return pd.concat(frames, ignore_index=True), summaries
+    combined = pd.concat(frames, ignore_index=True)
+    kernels_per_shape = combined.groupby(GROUP_COL)[KERNEL_COL].nunique()
+    paired_shapes = kernels_per_shape[kernels_per_shape == len(SUPPORTED_KERNELS)].index
+    combined = combined[combined[GROUP_COL].isin(paired_shapes)].copy()
+    if combined.empty:
+        raise ValueError("No shapes contain both native Conv3DV2 and Fconv rows")
+
+    for summary in summaries:
+        rows = combined[combined["trace"] == summary["trace"]]
+        native_ms = (
+            rows.loc[
+                rows[KERNEL_COL] == NATIVE_KERNEL_NAME,
+                "duration_with_overhead_us",
+            ].sum()
+            / 1e3
+        )
+        fconv_ms = (
+            rows.loc[
+                rows[KERNEL_COL] == FCONV_KERNEL_NAME,
+                "duration_with_overhead_us",
+            ].sum()
+            / 1e3
+        )
+        conv_ms = native_ms + fconv_ms
+        total_ms = summary["total_ms"]
+        summary.update(
+            {
+                "conv_ms": conv_ms,
+                "conv_%": 100 * conv_ms / total_ms if total_ms else 0.0,
+                "native_conv_ms": native_ms,
+                "native_conv_%": 100 * native_ms / total_ms if total_ms else 0.0,
+                "fconv_ms": fconv_ms,
+                "fconv_%": 100 * fconv_ms / total_ms if total_ms else 0.0,
+            }
+        )
+    return combined, summaries
 
 
 def print_convolution_share(rows: list[dict[str, object]]) -> pd.DataFrame:

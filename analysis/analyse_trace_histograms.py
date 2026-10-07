@@ -3,7 +3,10 @@
 import argparse
 from pathlib import Path
 
-import analyse_traces as traces
+try:
+    import analyse_traces as traces
+except ModuleNotFoundError:
+    from . import analyse_traces as traces
 
 
 DEFAULT_BINS = 50
