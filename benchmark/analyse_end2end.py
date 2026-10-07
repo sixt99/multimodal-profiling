@@ -255,6 +255,73 @@ def summarize_run(run: Run) -> tuple[list[Path], dict[str, float]]:
     }
 
 
+def clean_shape_string(value: object) -> str:
+    return str(value).strip().strip('()"')
+
+
+def shape_integers(value: str) -> list[int]:
+    return [int(item.strip()) for item in value.split(",")]
+
+
+def canonical_convolution_shape(input_shapes: object, output_shapes: object) -> str:
+    """Normalize direct and blocked profiler shapes to NCDHW/OIDHW/NCDHW."""
+    input_shape_text = clean_shape_string(input_shapes)
+    output_shape_text = clean_shape_string(output_shapes)
+    input_parts = [clean_shape_string(part) for part in input_shape_text.split(";")]
+
+    if len(input_parts) == 2:
+        inputs = shape_integers(input_parts[0])
+        weights = shape_integers(input_parts[1])
+        outputs = shape_integers(output_shape_text)
+        if len(inputs) != 5 or len(weights) != 5 or len(outputs) != 5:
+            raise ValueError(f"invalid direct convolution shape: {input_shape_text}")
+    else:
+        flattened_inputs = shape_integers(input_shape_text.replace(";", ","))
+        blocked_outputs = shape_integers(output_shape_text)
+        if len(flattened_inputs) < 9 or len(blocked_outputs) < 5:
+            raise ValueError(f"invalid blocked convolution shape: {input_shape_text}")
+        cin = flattened_inputs[2] * flattened_inputs[5]
+        din, hin, win = flattened_inputs[1], flattened_inputs[3], flattened_inputs[4]
+        cout = flattened_inputs[7] * flattened_inputs[8]
+        dout, hout, wout = blocked_outputs[1], blocked_outputs[3], blocked_outputs[4]
+        kd, kh, kw = din - dout + 1, hin - hout + 1, win - wout + 1
+        inputs = [1, cin, din, hin, win]
+        weights = [cout, cin, kd, kh, kw]
+        outputs = [1, cout, dout, hout, wout]
+
+    return " ".join(
+        f"({','.join(map(str, dimensions))})"
+        for dimensions in (inputs, weights, outputs)
+    )
+
+
+def convolution_shapes(trace_paths: list[Path]) -> set[str]:
+    """Return unique canonical Conv3DV2 and Fconv shapes from profiler CSVs."""
+    shapes: set[str] = set()
+    kernel_names = {NATIVE_KERNEL_NAME.casefold(), FCONV_KERNEL_NAME.casefold()}
+
+    for path in trace_paths:
+        with path.open(newline="", encoding="utf-8-sig") as handle:
+            reader = csv.DictReader(handle)
+            fieldnames = reader.fieldnames or []
+            name_col = find_column(fieldnames, ("Op Name", "Name"), path)
+            type_col = find_column(fieldnames, ("OP Type", "Type"), path)
+            input_shapes_col = find_column(fieldnames, ("Input Shapes",), path)
+            output_shapes_col = find_column(fieldnames, ("Output Shapes",), path)
+            for row in reader:
+                op_name = str(row.get(name_col) or "").strip().casefold()
+                op_type = str(row.get(type_col) or "").strip().casefold()
+                if op_name not in kernel_names and op_type not in kernel_names:
+                    continue
+                shapes.add(
+                    canonical_convolution_shape(
+                        row.get(input_shapes_col), row.get(output_shapes_col)
+                    )
+                )
+
+    return shapes
+
+
 def relative_paths(paths: list[Path], results_dir: Path) -> str:
     return ";".join(str(path.relative_to(results_dir)) for path in paths)
 
@@ -284,6 +351,9 @@ def experiment_details(
 def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, object]:
     before_traces, before_stats = summarize_run(before)
     after_traces, after_stats = summarize_run(after)
+    before_shapes = convolution_shapes(before_traces)
+    after_shapes = convolution_shapes(after_traces)
+    after_only_shapes = after_shapes - before_shapes
     before_total = before_stats["total_ms"]
     after_total = after_stats["total_ms"]
     model, experiment_label, experiment_sort_key = experiment_details(before.manifest)
@@ -294,6 +364,9 @@ def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, obje
         "fconv_run": str(after.directory.relative_to(results_dir)),
         "trace": relative_paths(before_traces, results_dir),
         "fconv_trace": relative_paths(after_traces, results_dir),
+        "unique_conv_shapes": len(before_shapes),
+        "fconv_unique_conv_shapes": len(after_shapes),
+        "fconv_only_unique_conv_shapes": len(after_only_shapes),
         "total_ms_delta": after_total - before_total,
         "total_ms_change_%": (
             100 * (after_total - before_total) / before_total if before_total else 0.0
@@ -332,6 +405,14 @@ def build_comparisons(runs: list[Run], results_dir: Path) -> list[dict[str, obje
                     f"Fconv={row['fconv_run']}",
                     flush=True,
                 )
+                print(
+                    "  Unique convolution shapes: "
+                    f"native={row['unique_conv_shapes']}, "
+                    f"Fconv run={row['fconv_unique_conv_shapes']}, "
+                    "present only in Fconv run="
+                    f"{row['fconv_only_unique_conv_shapes']}",
+                    flush=True,
+                )
             except (OSError, ValueError, csv.Error) as error:
                 print(
                     f"Skipping pair {before.directory} -> {after.directory}: {error}",
@@ -347,6 +428,9 @@ def write_csv(rows: list[dict[str, object]], output_path: Path) -> None:
         "fconv_run",
         "trace",
         "fconv_trace",
+        "unique_conv_shapes",
+        "fconv_unique_conv_shapes",
+        "fconv_only_unique_conv_shapes",
         "total_ms",
         "fconv_total_ms",
         "total_ms_delta",
