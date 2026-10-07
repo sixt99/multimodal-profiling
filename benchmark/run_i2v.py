@@ -28,9 +28,12 @@ FCONV_ENVIRONMENT_NAMES = (
 )
 IDENTITY_PARAMETER_NAMES = (
     "model",
+    "model_class_name",
     "runner",
     "image",
     "prompt",
+    "negative_prompt",
+    "extra_body",
     "height",
     "width",
     "num_frames",
@@ -52,9 +55,18 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
         description="Run one image-to-video benchmark."
     )
     parser.add_argument("--model", help="Local image-to-video model directory.")
+    parser.add_argument(
+        "--model-class-name",
+        help="Explicit vLLM-Omni diffusion pipeline class for this model.",
+    )
     parser.add_argument("--runner", help="vLLM-Omni image-to-video Python entry point.")
     parser.add_argument("--image", help="Input image path.")
     parser.add_argument("--prompt", help="Text prompt used to condition generation.")
+    parser.add_argument("--negative-prompt", help="Optional negative prompt.")
+    parser.add_argument(
+        "--extra-body",
+        help="Optional JSON object with model-specific generation parameters.",
+    )
     parser.add_argument("--height", type=int, help="Output video height.")
     parser.add_argument("--width", type=int, help="Output video width.")
     parser.add_argument("--num-frames", type=int, help="Number of generated video frames.")
@@ -338,9 +350,12 @@ def main() -> int:
 
     parameters: dict[str, object] = {
         "model": str(model_path),
+        "model_class_name": args.model_class_name,
         "runner": str(runner_path),
         "image": str(image_path),
         "prompt": args.prompt,
+        "negative_prompt": args.negative_prompt,
+        "extra_body": args.extra_body,
         "height": args.height,
         "width": args.width,
         "num_frames": args.num_frames,
@@ -406,6 +421,12 @@ def main() -> int:
     ]
     if args.guidance_scale is not None:
         inference_command.extend(["--guidance-scale", str(args.guidance_scale)])
+    if args.model_class_name is not None:
+        inference_command.extend(["--model-class-name", args.model_class_name])
+    if args.negative_prompt is not None:
+        inference_command.extend(["--negative-prompt", args.negative_prompt])
+    if args.extra_body is not None:
+        inference_command.extend(["--extra-body", args.extra_body])
     if args.guidance_scale_high is not None:
         inference_command.extend(
             ["--guidance-scale-high", str(args.guidance_scale_high)]

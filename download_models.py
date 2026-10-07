@@ -143,23 +143,53 @@ def configure_download_network(args: argparse.Namespace) -> None:
     if not args.proxy and not args.insecure:
         return
 
-    import requests
+    # huggingface_hub 1.x uses httpx. Configure its supported client factory
+    # before snapshot_download creates the shared Hub client.
+    try:
+        from huggingface_hub import set_client_factory
+        try:
+            import httpx
+        except ModuleNotFoundError:
+            import httpx2 as httpx  # type: ignore[no-redef]
+    except ImportError:
+        pass
+    else:
 
-    original_request = requests.Session.request
-
-    def configured_request(
-        session: requests.Session, *request_args: Any, **request_kwargs: Any
-    ) -> requests.Response:
-        if args.insecure:
-            request_kwargs["verify"] = False
-        if args.proxy:
-            request_kwargs["proxies"] = {
-                "http": args.proxy,
-                "https": args.proxy,
+        def httpx_client_factory() -> httpx.Client:
+            client_kwargs: dict[str, Any] = {
+                "follow_redirects": True,
+                "timeout": httpx.Timeout(60.0, read=None),
             }
-        return original_request(session, *request_args, **request_kwargs)
+            if args.proxy:
+                client_kwargs["proxy"] = args.proxy
+            if args.insecure:
+                client_kwargs["verify"] = False
+            return httpx.Client(**client_kwargs)
 
-    requests.Session.request = configured_request  # type: ignore[method-assign]
+        set_client_factory(httpx_client_factory)
+
+    # huggingface_hub versions before 1.x use requests. Keep this fallback so
+    # the same command line works with both generations of the library.
+    try:
+        import requests
+    except ModuleNotFoundError:
+        pass
+    else:
+        original_request = requests.Session.request
+
+        def configured_request(
+            session: requests.Session, *request_args: Any, **request_kwargs: Any
+        ) -> requests.Response:
+            if args.insecure:
+                request_kwargs["verify"] = False
+            if args.proxy:
+                request_kwargs["proxies"] = {
+                    "http": args.proxy,
+                    "https": args.proxy,
+                }
+            return original_request(session, *request_args, **request_kwargs)
+
+        requests.Session.request = configured_request  # type: ignore[method-assign]
 
     if args.insecure:
         import urllib3

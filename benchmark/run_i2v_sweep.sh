@@ -5,6 +5,7 @@ set -uo pipefail
 # Every possible combination of each model's selected parameter lists is tested.
 MODELS=(
     "/data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled"
+    "/data/weights/SANA-Video_2B_480p_diffusers"
 )
 IMAGES=(
     "media/shanghai.png"
@@ -26,6 +27,9 @@ configure_model() {
 
     # Defaults prevent values from a previous model leaking into the next one.
     MODEL_PROFILE="default"
+    MODEL_CLASS_NAME=""
+    MODEL_NEGATIVE_PROMPT=""
+    MODEL_EXTRA_BODY=""
     MODEL_INFERENCE_STEPS=(30 40 50)
     MODEL_GUIDANCE_SCALE=""
     MODEL_GUIDANCE_SCALE_HIGH=""
@@ -51,12 +55,26 @@ configure_model() {
             MODEL_BOUNDARY_RATIO="0.875"
             MODEL_FPS_VALUES=(16)
             ;;
+        *sana-video_2b_480p_diffusers*)
+            MODEL_PROFILE="SANA-Video 2B 480p I2V"
+            # SANA is trained with multi-scale 480p geometry. Keep the shared
+            # geometry matrix, but limit temporal/step combinations to a short
+            # profiling case and the official 81-frame, 50-step reference.
+            MODEL_NUM_FRAMES=(33 81)
+            MODEL_INFERENCE_STEPS=(30 50)
+            MODEL_GUIDANCE_SCALE="6.0"
+            MODEL_FPS_VALUES=(16)
+            MODEL_CLASS_NAME="SanaImageToVideoPipeline"
+            MODEL_NEGATIVE_PROMPT="blurry, low quality, temporal artifacts"
+            MODEL_EXTRA_BODY='{"motion_score": 30}'
+            ;;
     esac
 }
 
 print_model_configuration() {
     echo "  $(basename "$1")"
     echo "    Profile: ${MODEL_PROFILE}"
+    echo "    Pipeline class: ${MODEL_CLASS_NAME:-checkpoint default}"
     echo "    Resolutions: ${MODEL_RESOLUTIONS[*]}"
     echo "    Frame counts: ${MODEL_NUM_FRAMES[*]}"
     echo "    Inference steps: ${MODEL_INFERENCE_STEPS[*]}"
@@ -65,6 +83,7 @@ print_model_configuration() {
     echo "    Flow shift: ${MODEL_FLOW_SHIFT:-runner default}"
     echo "    Boundary ratio: ${MODEL_BOUNDARY_RATIO:-not set}"
     echo "    FPS: ${MODEL_FPS_VALUES[*]}"
+    echo "    Extra body: ${MODEL_EXTRA_BODY:-not set}"
 }
 
 REPETITIONS="${REPETITIONS:-1}"
@@ -164,6 +183,9 @@ for model in "${MODELS[@]}"; do
                                 )
 
                                 [[ -n "${MODEL_GUIDANCE_SCALE}" ]] && command+=(--guidance-scale "${MODEL_GUIDANCE_SCALE}")
+                                [[ -n "${MODEL_CLASS_NAME}" ]] && command+=(--model-class-name "${MODEL_CLASS_NAME}")
+                                [[ -n "${MODEL_NEGATIVE_PROMPT}" ]] && command+=(--negative-prompt "${MODEL_NEGATIVE_PROMPT}")
+                                [[ -n "${MODEL_EXTRA_BODY}" ]] && command+=(--extra-body "${MODEL_EXTRA_BODY}")
                                 [[ -n "${MODEL_GUIDANCE_SCALE_HIGH}" ]] && command+=(--guidance-scale-high "${MODEL_GUIDANCE_SCALE_HIGH}")
                                 [[ -n "${MODEL_FLOW_SHIFT}" ]] && command+=(--flow-shift "${MODEL_FLOW_SHIFT}")
                                 [[ -n "${MODEL_BOUNDARY_RATIO}" ]] && command+=(--boundary-ratio "${MODEL_BOUNDARY_RATIO}")
