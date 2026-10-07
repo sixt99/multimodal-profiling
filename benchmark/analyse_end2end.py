@@ -264,30 +264,45 @@ def shape_integers(value: str) -> list[int]:
 
 
 def canonical_convolution_shape(input_shapes: object, output_shapes: object) -> str:
-    """Normalize direct and blocked profiler shapes to NCDHW/OIDHW/NCDHW."""
+    """Normalize direct and blocked profiler shapes to Fconv's valid-conv view."""
     input_shape_text = clean_shape_string(input_shapes)
     output_shape_text = clean_shape_string(output_shapes)
     input_parts = [clean_shape_string(part) for part in input_shape_text.split(";")]
+    inputs = shape_integers(input_parts[0])
+    weights = shape_integers(input_parts[1]) if len(input_parts) >= 2 else []
+    outputs = shape_integers(output_shape_text)
 
-    if len(input_parts) == 2:
-        inputs = shape_integers(input_parts[0])
-        weights = shape_integers(input_parts[1])
-        outputs = shape_integers(output_shape_text)
-        if len(inputs) != 5 or len(weights) != 5 or len(outputs) != 5:
+    if len(inputs) == 5:
+        if len(weights) != 5 or len(outputs) != 5:
             raise ValueError(f"invalid direct convolution shape: {input_shape_text}")
-    else:
-        flattened_inputs = shape_integers(input_shape_text.replace(";", ","))
-        blocked_outputs = shape_integers(output_shape_text)
-        if len(flattened_inputs) < 9 or len(blocked_outputs) < 5:
+    elif len(inputs) == 6:
+        if len(weights) != 4 or len(outputs) != 6:
             raise ValueError(f"invalid blocked convolution shape: {input_shape_text}")
-        cin = flattened_inputs[2] * flattened_inputs[5]
-        din, hin, win = flattened_inputs[1], flattened_inputs[3], flattened_inputs[4]
-        cout = flattened_inputs[7] * flattened_inputs[8]
-        dout, hout, wout = blocked_outputs[1], blocked_outputs[3], blocked_outputs[4]
-        kd, kh, kw = din - dout + 1, hin - hout + 1, win - wout + 1
-        inputs = [1, cin, din, hin, win]
-        weights = [cout, cin, kd, kh, kw]
-        outputs = [1, cout, dout, hout, wout]
+        n, _depth, c1, _height, _width, c0 = inputs
+        out_n, out_depth, out_c1, out_height, out_width, out_c0 = outputs
+        channels = c1 * c0
+        out_channels = out_c1 * out_c0
+        kernel_volume = weights[0] // c1
+        kernel = round(kernel_volume ** (1 / 3))
+        if kernel**3 != kernel_volume:
+            raise ValueError(
+                f"cannot decode non-cubic Conv3D weight shape: {weights}"
+            )
+
+        # Native Conv3DV2 keeps padding as an operator attribute, whereas the
+        # adapter materializes it with F.pad before dispatching valid-only Fconv.
+        # Express both sides using the padded input seen by the Fconv kernel.
+        inputs = [
+            n,
+            channels,
+            out_depth + kernel - 1,
+            out_height + kernel - 1,
+            out_width + kernel - 1,
+        ]
+        weights = [out_channels, channels, kernel, kernel, kernel]
+        outputs = [out_n, out_channels, out_depth, out_height, out_width]
+    else:
+        raise ValueError(f"unsupported convolution input shape: {inputs}")
 
     return " ".join(
         f"({','.join(map(str, dimensions))})"
