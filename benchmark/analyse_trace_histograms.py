@@ -26,7 +26,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        help="Plot path (default: <results-dir>/trace_histograms.png).",
+        help="Plot path (default: <repo-dir>/analysis/trace_histograms.png).",
     )
     parser.add_argument(
         "--bins",
@@ -160,7 +160,9 @@ def main() -> int:
     output_path = (
         args.output.expanduser().resolve()
         if args.output
-        else results_dir / "trace_histograms.png"
+        else Path(__file__).resolve().parent.parent
+        / "analysis"
+        / "trace_histograms.png"
     )
 
     paths = traces.discover_trace_paths(results_dir)

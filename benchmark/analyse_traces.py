@@ -56,7 +56,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        help="Plot path (default: <results-dir>/trace_analysis.png).",
+        help="Plot path (default: <repo-dir>/analysis/trace_analysis.png).",
     )
     parser.add_argument(
         "--show",
@@ -560,7 +560,7 @@ def main() -> int:
     output_path = (
         args.output.expanduser().resolve()
         if args.output
-        else results_dir / "trace_analysis.png"
+        else Path(__file__).resolve().parent.parent / "analysis" / "trace_analysis.png"
     )
 
     paths = discover_trace_paths(results_dir)
@@ -570,7 +570,10 @@ def main() -> int:
 
     combined_df, summary_rows = build_combined_profiler_df(paths, results_dir)
     summary = print_convolution_share(summary_rows)
-    summary_path = results_dir / "convolution_share.csv"
+    summary_path = (
+        Path(__file__).resolve().parent.parent / "analysis" / "convolution_share.csv"
+    )
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary.to_csv(summary_path, index=False)
     print(f"Saved summary: {summary_path}")
 

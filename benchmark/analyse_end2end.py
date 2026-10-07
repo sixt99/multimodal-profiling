@@ -53,12 +53,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        help="CSV path (default: <results-dir>/end2end_comparison.csv).",
+        help="CSV path (default: <repo-dir>/analysis/end2end_comparison.csv).",
     )
     parser.add_argument(
         "--plot-output",
         type=Path,
-        help="Plot path (default: <results-dir>/end2end_comparison.png).",
+        help="Plot path (default: <repo-dir>/analysis/end2end_comparison.png).",
     )
     return parser.parse_args()
 
@@ -565,12 +565,16 @@ def main() -> int:
     output_path = (
         args.output.expanduser().resolve()
         if args.output
-        else results_dir / "end2end_comparison.csv"
+        else Path(__file__).resolve().parent.parent
+        / "analysis"
+        / "end2end_comparison.csv"
     )
     plot_output_path = (
         args.plot_output.expanduser().resolve()
         if args.plot_output
-        else results_dir / "end2end_comparison.png"
+        else Path(__file__).resolve().parent.parent
+        / "analysis"
+        / "end2end_comparison.png"
     )
 
     runs = discover_runs(results_dir)
