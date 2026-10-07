@@ -3,9 +3,10 @@ set -uo pipefail
 
 # --------------------- MODIFY THIS SECTION ---------------------
 # Every possible combination of each model's selected parameter lists is tested.
+# /data/weights/Wan2.2-TI2V-5B-Diffusers
+# /data/weights/SANA-Video_2B_480p_diffusers
 MODELS=(
     "/data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled"
-    "/data/weights/SANA-Video_2B_480p_diffusers"
 )
 IMAGES=(
     "media/shanghai.png"
@@ -91,7 +92,7 @@ SEED="${SEED:-42}"
 SKIP_EXISTING="${SKIP_EXISTING:-true}"
 
 export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-7}"
-RUNNER="${RUNNER:-/opt/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
+RUNNER="${RUNNER:-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
 ENABLE_MSPROF="${ENABLE_MSPROF:-false}"
 ENABLE_TORCH_PROFILER="${ENABLE_TORCH_PROFILER:-false}"
 VAE_USE_TILING="${VAE_USE_TILING:-true}"
