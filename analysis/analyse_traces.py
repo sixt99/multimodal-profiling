@@ -591,7 +591,6 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
         "Arithmetic intensity "
         f"(one point per shape; unique across {trace_count} trace file(s))"
     )
-    speedup_axis.set_yscale("log")
     speedup_axis.set_xscale("log")
     speedup_axis.set_xlim(x_minimum, x_maximum)
     speedup_axis.xaxis.set_major_locator(FixedLocator(x_ticks))
