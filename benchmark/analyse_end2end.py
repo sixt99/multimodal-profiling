@@ -477,6 +477,11 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 2
     print(f"Matched {len(rows)} before/after run pair(s)")
+    if rows:
+        print("Matched run pairs:")
+        for index, row in enumerate(rows, start=1):
+            print(f"  {index}. native: {row['run']}")
+            print(f"     Fconv: {row['fconv_run']}")
     print(f"Saved CSV: {output_path}")
     if rows:
         print(f"Saved plot: {plot_output_path}")
