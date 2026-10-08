@@ -254,10 +254,24 @@ def all_float_dtypes(value: object) -> bool:
     return profiler_dtype(value) == "FLOAT"
 
 
+def primary_profiler_dtype(value: object) -> str | None:
+    """Return the dtype of the primary tensor in a profiler dtype list."""
+    primary = str(value).split(";", 1)[0].strip().upper()
+    for dtype, aliases in DTYPE_ALIASES.items():
+        if primary in aliases:
+            return dtype
+    return None
+
+
 def row_dtype(input_dtypes: object, output_dtypes: object) -> str | None:
-    """Return a row dtype only when all inputs and outputs use the same dtype."""
-    input_dtype = profiler_dtype(input_dtypes)
-    output_dtype = profiler_dtype(output_dtypes)
+    """Return the common primary input/output dtype for a profiler row.
+
+    Profiler input lists include auxiliary convolution operands, whose dtype may
+    differ from the activation dtype (for example, an FP32 bias in a BF16
+    Conv3DV2 row).  Those auxiliary dtypes must not hide the convolution point.
+    """
+    input_dtype = primary_profiler_dtype(input_dtypes)
+    output_dtype = primary_profiler_dtype(output_dtypes)
     return input_dtype if input_dtype == output_dtype else None
 
 
