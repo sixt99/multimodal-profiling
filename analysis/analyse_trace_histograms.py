@@ -29,7 +29,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        help="Plot path (default: <repo-dir>/analysis/trace_histograms.png).",
+        help=(
+            "Base plot path; the dtype is appended to its stem "
+            "(default: <repo-dir>/analysis/trace_histograms_<DTYPE>.png)."
+        ),
     )
     parser.add_argument(
         "--bins",
@@ -91,7 +94,7 @@ def max_normalized_weights(values, bins):
     return traces.np.full(values.size, 1.0 / max_count)
 
 
-def plot_histograms(grouped, output_path: Path, bins: int) -> None:
+def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
     figure, (throughput_axis, speedup_axis) = traces.plt.subplots(
         2,
         1,
@@ -119,7 +122,7 @@ def plot_histograms(grouped, output_path: Path, bins: int) -> None:
             label=kernel,
         )
 
-    throughput_axis.set_title("Combined per-shape throughput distribution")
+    throughput_axis.set_title(f"{dtype} combined per-shape throughput distribution")
     throughput_axis.set_xlabel("Combined throughput (TFLOP/s)")
     throughput_axis.set_ylabel("Normalized occurrence (maximum = 1)")
     throughput_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
@@ -153,7 +156,7 @@ def plot_histograms(grouped, output_path: Path, bins: int) -> None:
         linewidth=1.5,
         label="Break-even (1x)",
     )
-    speedup_axis.set_title("Paired-shape speedup distribution")
+    speedup_axis.set_title(f"{dtype} paired-shape speedup distribution")
     speedup_axis.set_xlabel("Speedup (Fconv / Conv3DV2)")
     speedup_axis.set_ylabel("Normalized occurrence (maximum = 1)")
     speedup_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
@@ -168,7 +171,7 @@ def plot_histograms(grouped, output_path: Path, bins: int) -> None:
 def main() -> int:
     args = parse_args()
     results_dir = args.results_dir.expanduser().resolve()
-    output_path = (
+    output_base_path = (
         args.output.expanduser().resolve()
         if args.output
         else Path(__file__).resolve().parent.parent
@@ -180,8 +183,17 @@ def main() -> int:
     print(f"Discovered {len(paths)} op_summary file(s) below {results_dir}")
     combined_df, summaries = traces.build_combined_profiler_df(paths, results_dir)
     print(f"Loaded {len(summaries)} qualifying trace file(s)")
-    grouped = aggregate_shape_throughput(combined_df)
-    plot_histograms(grouped, output_path, args.bins)
+    for dtype in traces.SUPPORTED_DTYPES:
+        dtype_df = combined_df[combined_df[traces.DTYPE_COL] == dtype]
+        if dtype_df.empty:
+            print(
+                f"Skipping {dtype}: no qualifying "
+                f"{' or '.join(traces.SUPPORTED_KERNELS)} rows"
+            )
+            continue
+        grouped = aggregate_shape_throughput(dtype_df)
+        output_path = traces.dtype_output_path(output_base_path, dtype)
+        plot_histograms(grouped, output_path, args.bins, dtype)
 
     if args.show:
         traces.plt.show()

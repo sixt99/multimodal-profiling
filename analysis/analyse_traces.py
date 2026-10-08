@@ -31,6 +31,12 @@ MARKERSIZE = 8
 NATIVE_KERNEL_NAME = "Conv3DV2"
 FCONV_KERNEL_NAME = "Fconv"
 SUPPORTED_KERNELS = (NATIVE_KERNEL_NAME, FCONV_KERNEL_NAME)
+SUPPORTED_DTYPES = ("FLOAT", "BF16", "FP16")
+DTYPE_ALIASES = {
+    "FLOAT": {"FLOAT", "DT_FLOAT", "FLOAT32", "FP32"},
+    "BF16": {"BF16", "DT_BF16", "BFLOAT16", "DT_BFLOAT16"},
+    "FP16": {"FP16", "DT_FP16", "FLOAT16", "DT_FLOAT16", "HALF", "DT_HALF"},
+}
 NATIVE_INPUT_FORMATS = {
     "NDC1HWC0:1;FRACTAL_Z_3D:1;ND",
     "NCDHW;NCDHW",
@@ -42,6 +48,7 @@ KERNEL_STYLES = {
 }
 GROUP_COL = "Joined Shapes"
 KERNEL_COL = "Kernel"
+DTYPE_COL = "Dtype"
 INTENSITY_COL = "Arithmetic Intensity"
 KERNEL_VOLUME_COL = "Kernel Volume"
 REDUCTION_SIZE_COL = "Reduction Size"
@@ -68,8 +75,9 @@ def parse_args() -> argparse.Namespace:
     repo_dir = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
         description=(
-            "Analyse FP32 Conv3DV2 and Fconv shapes from msprof traces, plotting "
-            "each kernel independently and computing speedup only for paired shapes."
+            "Analyse FLOAT, BF16, and FP16 Conv3DV2 and Fconv shapes from msprof "
+            "traces, plotting each dtype independently and computing speedup only "
+            "for paired shapes."
         )
     )
     parser.add_argument(
@@ -81,7 +89,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        help="Plot path (default: <repo-dir>/analysis/trace_analysis.png).",
+        help=(
+            "Base plot path; the dtype is appended to its stem "
+            "(default: <repo-dir>/analysis/trace_analysis_<DTYPE>.png)."
+        ),
     )
     parser.add_argument(
         "--show",
@@ -227,10 +238,32 @@ def trace_columns(
     return duration_col, name_col, type_col, input_dtypes_col, output_dtypes_col
 
 
-def all_float_dtypes(value: object) -> bool:
-    """Return whether every semicolon-separated profiler dtype is FP32."""
+def profiler_dtype(value: object) -> str | None:
+    """Return the common supported dtype in a profiler dtype list, if any."""
     dtypes = [part.strip().upper() for part in str(value).split(";")]
-    return bool(dtypes) and all(dtype in {"FLOAT", "DT_FLOAT"} for dtype in dtypes)
+    if not dtypes:
+        return None
+    for dtype, aliases in DTYPE_ALIASES.items():
+        if all(item in aliases for item in dtypes):
+            return dtype
+    return None
+
+
+def all_float_dtypes(value: object) -> bool:
+    """Return whether every semicolon-separated profiler dtype is FLOAT."""
+    return profiler_dtype(value) == "FLOAT"
+
+
+def row_dtype(input_dtypes: object, output_dtypes: object) -> str | None:
+    """Return a row dtype only when all inputs and outputs use the same dtype."""
+    input_dtype = profiler_dtype(input_dtypes)
+    output_dtype = profiler_dtype(output_dtypes)
+    return input_dtype if input_dtype == output_dtype else None
+
+
+def dtype_output_path(base_path: Path, dtype: str) -> Path:
+    """Append a dtype to a plot or table filename before its extension."""
+    return base_path.with_name(f"{base_path.stem}_{dtype}{base_path.suffix}")
 
 
 def kernel_masks(
@@ -323,14 +356,20 @@ def load_trace(
     )
 
     formats = df["Input Formats"].astype(str).str.strip().to_numpy()
-    native_is_float = (
-        df[input_dtypes_col].map(all_float_dtypes)
-        & df[output_dtypes_col].map(all_float_dtypes)
-    ).to_numpy()
-    valid_native = is_native & native_is_float & np.isin(
+    row_dtypes = np.asarray(
+        [
+            row_dtype(input_dtype, output_dtype)
+            for input_dtype, output_dtype in zip(
+                df[input_dtypes_col], df[output_dtypes_col]
+            )
+        ],
+        dtype=object,
+    )
+    has_supported_dtype = np.isin(row_dtypes, SUPPORTED_DTYPES)
+    valid_native = is_native & has_supported_dtype & np.isin(
         formats, list(NATIVE_INPUT_FORMATS)
     )
-    valid_fconv = is_fconv & (formats == "ND;ND")
+    valid_fconv = is_fconv & has_supported_dtype & (formats == "ND;ND")
     positions = np.flatnonzero((valid_native | valid_fconv) & (durations > 0))
     input_shapes = df["Input Shapes"].to_numpy()
     output_shapes = df["Output Shapes"].to_numpy()
@@ -378,6 +417,7 @@ def load_trace(
                 "trace": str(path.relative_to(results_dir)),
                 GROUP_COL: shape,
                 KERNEL_COL: kernel,
+                DTYPE_COL: row_dtypes[position],
                 "flops": flops,
                 "duration_with_overhead_us": durations[position] + overhead_us,
                 "duration_us": durations[position],
@@ -448,6 +488,52 @@ def build_combined_profiler_df(
     return combined, summaries
 
 
+def summaries_for_dtype(
+    combined_df: pd.DataFrame,
+    summaries: list[dict[str, object]],
+    dtype: str,
+) -> list[dict[str, object]]:
+    """Return per-trace convolution summaries restricted to one dtype."""
+    dtype_df = combined_df[combined_df[DTYPE_COL] == dtype]
+    trace_names = set(dtype_df["trace"].unique())
+    dtype_summaries: list[dict[str, object]] = []
+
+    for original_summary in summaries:
+        if original_summary["trace"] not in trace_names:
+            continue
+        summary = dict(original_summary)
+        rows = dtype_df[dtype_df["trace"] == summary["trace"]]
+        native_ms = (
+            rows.loc[
+                rows[KERNEL_COL] == NATIVE_KERNEL_NAME,
+                "duration_with_overhead_us",
+            ].sum()
+            / 1e3
+        )
+        fconv_ms = (
+            rows.loc[
+                rows[KERNEL_COL] == FCONV_KERNEL_NAME,
+                "duration_with_overhead_us",
+            ].sum()
+            / 1e3
+        )
+        conv_ms = native_ms + fconv_ms
+        total_ms = summary["total_ms"]
+        summary.update(
+            {
+                "conv_ms": conv_ms,
+                "conv_%": 100 * conv_ms / total_ms if total_ms else 0.0,
+                "native_conv_ms": native_ms,
+                "native_conv_%": 100 * native_ms / total_ms if total_ms else 0.0,
+                "fconv_ms": fconv_ms,
+                "fconv_%": 100 * fconv_ms / total_ms if total_ms else 0.0,
+            }
+        )
+        dtype_summaries.append(summary)
+
+    return dtype_summaries
+
+
 def print_convolution_share(rows: list[dict[str, object]]) -> pd.DataFrame:
     output = pd.DataFrame.from_records(rows)
     total_ms = output["total_ms"].sum()
@@ -477,7 +563,12 @@ def harmonic_mean(values: pd.Series) -> float:
     return float(len(samples) / np.reciprocal(samples).sum())
 
 
-def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: Path) -> None:
+def plot_merged_trace(
+    combined_df: pd.DataFrame,
+    trace_count: int,
+    output_path: Path,
+    dtype: str,
+) -> None:
     grouped = (
         combined_df.groupby([GROUP_COL, KERNEL_COL], sort=False, observed=True)
         .agg(
@@ -496,18 +587,6 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
                 "flops": "first",
             }
         )
-    )
-    sorted_shapes = (
-        shape_order.sort_values(
-            [
-                INTENSITY_COL,
-                KERNEL_VOLUME_COL,
-                REDUCTION_SIZE_COL,
-                "flops",
-            ],
-            kind="stable",
-        )
-        .index.tolist()
     )
     shape_intensities = shape_order[INTENSITY_COL].to_dict()
     intensity_values = np.asarray(list(shape_intensities.values()), dtype=float)
@@ -552,7 +631,7 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
     )
     axis.minorticks_off()
     axis.set_title(
-        "FP32 Conv3DV2 (red circles) and Fconv (green triangles); "
+        f"{dtype} Conv3DV2 (red circles) and Fconv (green triangles); "
         "independent shape sets"
     )
     axis.legend(loc="upper left", markerscale=4)
@@ -616,7 +695,7 @@ def plot_merged_trace(combined_df: pd.DataFrame, trace_count: int, output_path: 
 def main() -> int:
     args = parse_args()
     results_dir = args.results_dir.expanduser().resolve()
-    output_path = (
+    output_base_path = (
         args.output.expanduser().resolve()
         if args.output
         else Path(__file__).resolve().parent.parent / "analysis" / "trace_analysis.png"
@@ -627,16 +706,27 @@ def main() -> int:
     for path in paths:
         print(f"  {path.relative_to(results_dir)}")
 
-    combined_df, summary_rows = build_combined_profiler_df(paths, results_dir)
-    summary = print_convolution_share(summary_rows)
-    summary_path = (
+    combined_df, all_summary_rows = build_combined_profiler_df(paths, results_dir)
+    summary_base_path = (
         Path(__file__).resolve().parent.parent / "analysis" / "convolution_share.csv"
     )
-    summary_path.parent.mkdir(parents=True, exist_ok=True)
-    summary.to_csv(summary_path, index=False)
-    print(f"Saved summary: {summary_path}")
 
-    plot_merged_trace(combined_df, len(summary_rows), output_path)
+    for dtype in SUPPORTED_DTYPES:
+        dtype_df = combined_df[combined_df[DTYPE_COL] == dtype]
+        if dtype_df.empty:
+            print(f"Skipping {dtype}: no qualifying {' or '.join(SUPPORTED_KERNELS)} rows")
+            continue
+
+        trace_names = set(dtype_df["trace"].unique())
+        summary_rows = summaries_for_dtype(combined_df, all_summary_rows, dtype)
+        summary = print_convolution_share(summary_rows)
+        summary_path = dtype_output_path(summary_base_path, dtype)
+        summary_path.parent.mkdir(parents=True, exist_ok=True)
+        summary.to_csv(summary_path, index=False)
+        print(f"Saved summary: {summary_path}")
+
+        output_path = dtype_output_path(output_base_path, dtype)
+        plot_merged_trace(dtype_df, len(trace_names), output_path, dtype)
     if args.show:
         plt.show()
     else:
