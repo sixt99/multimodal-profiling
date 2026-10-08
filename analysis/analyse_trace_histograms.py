@@ -85,6 +85,12 @@ def paired_speedups(grouped):
     return paired[traces.FCONV_KERNEL_NAME] / paired[traces.NATIVE_KERNEL_NAME]
 
 
+def max_normalized_weights(values, bins):
+    counts, _ = traces.np.histogram(values, bins=bins)
+    max_count = counts.max()
+    return traces.np.full(values.size, 1.0 / max_count)
+
+
 def plot_histograms(grouped, output_path: Path, bins: int) -> None:
     figure, (throughput_axis, speedup_axis) = traces.plt.subplots(
         2,
@@ -107,6 +113,7 @@ def plot_histograms(grouped, output_path: Path, bins: int) -> None:
         throughput_axis.hist(
             values,
             bins=throughput_bins,
+            weights=max_normalized_weights(values, throughput_bins),
             alpha=0.5,
             color=traces.KERNEL_STYLES[kernel]["color"],
             label=kernel,
@@ -114,7 +121,7 @@ def plot_histograms(grouped, output_path: Path, bins: int) -> None:
 
     throughput_axis.set_title("Combined per-shape throughput distribution")
     throughput_axis.set_xlabel("Combined throughput (TFLOP/s)")
-    throughput_axis.set_ylabel("Shape/kernel points")
+    throughput_axis.set_ylabel("Normalized occurrence (maximum = 1)")
     throughput_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
     throughput_axis.legend()
 
@@ -133,6 +140,7 @@ def plot_histograms(grouped, output_path: Path, bins: int) -> None:
         speedup_axis.hist(
             speedups,
             bins=bins,
+            weights=max_normalized_weights(speedups, bins),
             alpha=0.75,
             color="blue",
             label="Fconv / Conv3DV2",
@@ -147,7 +155,7 @@ def plot_histograms(grouped, output_path: Path, bins: int) -> None:
     )
     speedup_axis.set_title("Paired-shape speedup distribution")
     speedup_axis.set_xlabel("Speedup (Fconv / Conv3DV2)")
-    speedup_axis.set_ylabel("Paired shapes")
+    speedup_axis.set_ylabel("Normalized occurrence (maximum = 1)")
     speedup_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
     speedup_axis.legend()
 
