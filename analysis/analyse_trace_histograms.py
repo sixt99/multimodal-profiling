@@ -9,7 +9,7 @@ except ModuleNotFoundError:
     from . import analyse_traces as traces
 
 
-DEFAULT_BINS = 50
+DEFAULT_BINS = 150
 
 
 def parse_args() -> argparse.Namespace:
