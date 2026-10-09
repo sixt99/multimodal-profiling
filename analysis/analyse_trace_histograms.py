@@ -35,6 +35,15 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--dtype",
+        type=str.upper,
+        choices=tuple(traces.CLI_DTYPE_TO_PROFILER_DTYPE),
+        help=(
+            "Generate output only for this dtype. If omitted, generate FP32, "
+            "BF16, and FP16 outputs."
+        ),
+    )
+    parser.add_argument(
         "--bins",
         type=int,
         default=DEFAULT_BINS,
@@ -95,6 +104,7 @@ def max_normalized_weights(values, bins):
 
 
 def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
+    dtype_label = traces.dtype_display_name(dtype)
     figure, (throughput_axis, speedup_axis) = traces.plt.subplots(
         2,
         1,
@@ -122,7 +132,9 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
             label=kernel,
         )
 
-    throughput_axis.set_title(f"{dtype} combined per-shape throughput distribution")
+    throughput_axis.set_title(
+        f"{dtype_label} combined per-shape throughput distribution"
+    )
     throughput_axis.set_xlabel("Combined throughput (TFLOP/s)")
     throughput_axis.set_ylabel("Normalized occurrence (maximum = 1)")
     throughput_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
@@ -156,7 +168,7 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
         linewidth=1.5,
         label="Break-even (1x)",
     )
-    speedup_axis.set_title(f"{dtype} paired-shape speedup distribution")
+    speedup_axis.set_title(f"{dtype_label} paired-shape speedup distribution")
     speedup_axis.set_xlabel("Speedup (Fconv / Conv3DV2)")
     speedup_axis.set_ylabel("Normalized occurrence (maximum = 1)")
     speedup_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
@@ -183,11 +195,11 @@ def main() -> int:
     print(f"Discovered {len(paths)} op_summary file(s) below {results_dir}")
     combined_df, summaries = traces.build_combined_profiler_df(paths, results_dir)
     print(f"Loaded {len(summaries)} qualifying trace file(s)")
-    for dtype in traces.SUPPORTED_DTYPES:
+    for dtype in traces.selected_dtypes(args.dtype):
         dtype_df = combined_df[combined_df[traces.DTYPE_COL] == dtype]
         if dtype_df.empty:
             print(
-                f"Skipping {dtype}: no qualifying "
+                f"Skipping {traces.dtype_display_name(dtype)}: no qualifying "
                 f"{' or '.join(traces.SUPPORTED_KERNELS)} rows"
             )
             continue

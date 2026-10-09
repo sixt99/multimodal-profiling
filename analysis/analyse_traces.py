@@ -32,6 +32,16 @@ NATIVE_KERNEL_NAME = "Conv3DV2"
 FCONV_KERNEL_NAME = "Fconv"
 SUPPORTED_KERNELS = (NATIVE_KERNEL_NAME, FCONV_KERNEL_NAME)
 SUPPORTED_DTYPES = ("FLOAT", "BF16", "FP16")
+CLI_DTYPE_TO_PROFILER_DTYPE = {
+    "FP32": "FLOAT",
+    "BF16": "BF16",
+    "FP16": "FP16",
+}
+PROFILER_DTYPE_DISPLAY_NAMES = {
+    "FLOAT": "FP32",
+    "BF16": "BF16",
+    "FP16": "FP16",
+}
 DTYPE_ALIASES = {
     "FLOAT": {"FLOAT", "DT_FLOAT", "FLOAT32", "FP32"},
     "BF16": {"BF16", "DT_BF16", "BFLOAT16", "DT_BFLOAT16"},
@@ -95,11 +105,32 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--dtype",
+        type=str.upper,
+        choices=tuple(CLI_DTYPE_TO_PROFILER_DTYPE),
+        help=(
+            "Generate output only for this dtype. If omitted, generate FP32, "
+            "BF16, and FP16 outputs."
+        ),
+    )
+    parser.add_argument(
         "--show",
         action="store_true",
         help="Open the plot interactively after saving it.",
     )
     return parser.parse_args()
+
+
+def selected_dtypes(dtype: str | None) -> tuple[str, ...]:
+    """Return profiler dtype names selected by the command-line option."""
+    if dtype is None:
+        return SUPPORTED_DTYPES
+    return (CLI_DTYPE_TO_PROFILER_DTYPE[dtype],)
+
+
+def dtype_display_name(dtype: str) -> str:
+    """Return the user-facing name for a profiler dtype."""
+    return PROFILER_DTYPE_DISPLAY_NAMES[dtype]
 
 
 def discover_trace_paths(results_dir: Path) -> list[Path]:
@@ -277,7 +308,8 @@ def row_dtype(input_dtypes: object, output_dtypes: object) -> str | None:
 
 def dtype_output_path(base_path: Path, dtype: str) -> Path:
     """Append a dtype to a plot or table filename before its extension."""
-    return base_path.with_name(f"{base_path.stem}_{dtype}{base_path.suffix}")
+    label = dtype_display_name(dtype)
+    return base_path.with_name(f"{base_path.stem}_{label}{base_path.suffix}")
 
 
 def kernel_masks(
@@ -644,8 +676,9 @@ def plot_merged_trace(
         color="gray",
     )
     axis.minorticks_off()
+    dtype_label = dtype_display_name(dtype)
     axis.set_title(
-        f"{dtype} Conv3DV2 (red circles) and Fconv (green triangles); "
+        f"{dtype_label} Conv3DV2 (red circles) and Fconv (green triangles); "
         "independent shape sets"
     )
     axis.legend(loc="upper left", markerscale=4)
@@ -725,10 +758,13 @@ def main() -> int:
         Path(__file__).resolve().parent.parent / "analysis" / "convolution_share.csv"
     )
 
-    for dtype in SUPPORTED_DTYPES:
+    for dtype in selected_dtypes(args.dtype):
         dtype_df = combined_df[combined_df[DTYPE_COL] == dtype]
         if dtype_df.empty:
-            print(f"Skipping {dtype}: no qualifying {' or '.join(SUPPORTED_KERNELS)} rows")
+            print(
+                f"Skipping {dtype_display_name(dtype)}: no qualifying "
+                f"{' or '.join(SUPPORTED_KERNELS)} rows"
+            )
             continue
 
         trace_names = set(dtype_df["trace"].unique())
