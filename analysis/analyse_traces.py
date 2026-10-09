@@ -114,6 +114,19 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--paired-shapes-csv",
+        "--print-shapes",
+        "--print_shapes",
+        nargs="?",
+        type=Path,
+        const=repo_dir / "analysis" / "paired_shapes.csv",
+        help=(
+            "Write one CSV row per shape represented in the speedup plot. "
+            "The dtype is appended to the filename. If PATH is omitted, use "
+            "<repo-dir>/analysis/paired_shapes_<DTYPE>.csv."
+        ),
+    )
+    parser.add_argument(
         "--show",
         action="store_true",
         help="Open the plot interactively after saving it.",
@@ -625,13 +638,9 @@ def harmonic_mean(values: pd.Series) -> float:
     return float(len(samples) / np.reciprocal(samples).sum())
 
 
-def plot_merged_trace(
-    combined_df: pd.DataFrame,
-    trace_count: int,
-    output_path: Path,
-    dtype: str,
-) -> None:
-    grouped = (
+def grouped_throughput(combined_df: pd.DataFrame) -> pd.DataFrame:
+    """Return the per-shape throughput values used by the plot."""
+    return (
         combined_df.groupby([GROUP_COL, KERNEL_COL], sort=False, observed=True)
         .agg(
             tflops=("tflops", harmonic_mean),
@@ -639,6 +648,47 @@ def plot_merged_trace(
         )
         .reset_index()
     )
+
+
+def paired_shape_performance(grouped: pd.DataFrame, dtype: str) -> pd.DataFrame:
+    """Return only shapes having both native and Fconv throughput points."""
+    throughput = grouped.pivot(
+        index=GROUP_COL,
+        columns=KERNEL_COL,
+        values="tflops",
+    )
+    if not all(kernel in throughput.columns for kernel in SUPPORTED_KERNELS):
+        return pd.DataFrame(
+            columns=(
+                "dtype",
+                "shape",
+                "native_tflops",
+                "fconv_tflops",
+                "speedup",
+            )
+        )
+
+    paired = throughput.dropna(subset=list(SUPPORTED_KERNELS))
+    paired = paired[paired[NATIVE_KERNEL_NAME] > 0].copy()
+    paired["speedup"] = paired[FCONV_KERNEL_NAME] / paired[NATIVE_KERNEL_NAME]
+    return pd.DataFrame(
+        {
+            "dtype": [dtype_display_name(dtype)] * len(paired),
+            "shape": paired.index,
+            "native_tflops": paired[NATIVE_KERNEL_NAME].to_numpy(),
+            "fconv_tflops": paired[FCONV_KERNEL_NAME].to_numpy(),
+            "speedup": paired["speedup"].to_numpy(),
+        }
+    )
+
+
+def plot_merged_trace(
+    combined_df: pd.DataFrame,
+    trace_count: int,
+    output_path: Path,
+    dtype: str,
+) -> None:
+    grouped = grouped_throughput(combined_df)
     shape_order = (
         combined_df.groupby(GROUP_COL, sort=False)
         .agg(
@@ -699,19 +749,10 @@ def plot_merged_trace(
     )
     axis.legend(loc="upper left", markerscale=4)
 
-    throughput_by_kernel = grouped.pivot(
-        index=GROUP_COL,
-        columns=KERNEL_COL,
-        values="tflops",
-    )
-    if all(kernel in throughput_by_kernel.columns for kernel in SUPPORTED_KERNELS):
-        paired = throughput_by_kernel.dropna(subset=list(SUPPORTED_KERNELS))
-        paired = paired[paired[NATIVE_KERNEL_NAME] > 0].copy()
-        paired["speedup"] = (
-            paired[FCONV_KERNEL_NAME] / paired[NATIVE_KERNEL_NAME]
-        )
+    paired = paired_shape_performance(grouped, dtype)
+    if not paired.empty:
         speedup_axis.scatter(
-            paired.index.map(shape_intensities),
+            paired["shape"].map(shape_intensities),
             paired["speedup"],
             s=MARKERSIZE * 3,
             color="blue",
@@ -764,6 +805,11 @@ def main() -> int:
         if args.output
         else Path(__file__).resolve().parent.parent / "analysis" / "trace_analysis.png"
     )
+    paired_shapes_base_path = (
+        args.paired_shapes_csv.expanduser().resolve()
+        if args.paired_shapes_csv
+        else None
+    )
 
     paths = discover_trace_paths(results_dir)
     print(f"Discovered {len(paths)} op_summary file(s) below {results_dir}")
@@ -798,6 +844,17 @@ def main() -> int:
 
         output_path = dtype_output_path(output_base_path, dtype)
         plot_merged_trace(dtype_df, len(trace_names), output_path, dtype)
+
+        if paired_shapes_base_path is not None:
+            paired_shapes = paired_shape_performance(
+                grouped_throughput(dtype_df), dtype
+            )
+            paired_shapes_path = dtype_output_path(
+                paired_shapes_base_path, dtype
+            )
+            paired_shapes_path.parent.mkdir(parents=True, exist_ok=True)
+            paired_shapes.to_csv(paired_shapes_path, index=False)
+            print(f"Saved paired shapes: {paired_shapes_path}")
     if args.show:
         plt.show()
     else:
