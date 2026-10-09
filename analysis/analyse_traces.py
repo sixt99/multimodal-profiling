@@ -66,6 +66,7 @@ REDUCTION_SIZE_COL = "Reduction Size"
 PAIRED_SHAPE_COLUMNS = (
     "dtype",
     "shape",
+    "arithmetic_intensity",
     "native_tflops",
     "fconv_tflops",
     "speedup",
@@ -130,7 +131,8 @@ def parse_args() -> argparse.Namespace:
         const=repo_dir / "analysis" / "paired_shapes.csv",
         help=(
             "Write one CSV row per shape represented in the speedup plot. "
-            "The dtype is appended to the filename. If PATH is omitted, use "
+            "Rows are sorted by arithmetic intensity. The dtype is appended "
+            "to the filename. If PATH is omitted, use "
             "<repo-dir>/analysis/paired_shapes_<DTYPE>.csv."
         ),
     )
@@ -661,7 +663,11 @@ def grouped_throughput(combined_df: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def paired_shape_performance(grouped: pd.DataFrame, dtype: str) -> pd.DataFrame:
+def paired_shape_performance(
+    grouped: pd.DataFrame,
+    dtype: str,
+    shape_intensities: dict[str, float],
+) -> pd.DataFrame:
     """Return only shapes having both native and Fconv throughput points."""
     throughput = grouped.pivot(
         index=GROUP_COL,
@@ -674,14 +680,18 @@ def paired_shape_performance(grouped: pd.DataFrame, dtype: str) -> pd.DataFrame:
     paired = throughput.dropna(subset=list(SUPPORTED_KERNELS))
     paired = paired[paired[NATIVE_KERNEL_NAME] > 0].copy()
     paired["speedup"] = paired[FCONV_KERNEL_NAME] / paired[NATIVE_KERNEL_NAME]
-    return pd.DataFrame(
+    output = pd.DataFrame(
         {
             "dtype": [dtype_display_name(dtype)] * len(paired),
             "shape": paired.index,
+            "arithmetic_intensity": paired.index.map(shape_intensities),
             "native_tflops": paired[NATIVE_KERNEL_NAME].to_numpy(),
             "fconv_tflops": paired[FCONV_KERNEL_NAME].to_numpy(),
             "speedup": paired["speedup"].to_numpy(),
         }
+    )
+    return output.sort_values(
+        "arithmetic_intensity", kind="stable", ignore_index=True
     )
 
 
@@ -697,7 +707,13 @@ def write_paired_shapes_snapshot(
         else:
             dtype_df = combined_df[combined_df[DTYPE_COL] == dtype]
             paired = (
-                paired_shape_performance(grouped_throughput(dtype_df), dtype)
+                paired_shape_performance(
+                    grouped_throughput(dtype_df),
+                    dtype,
+                    dtype_df.groupby(GROUP_COL, sort=False)[INTENSITY_COL]
+                    .first()
+                    .to_dict(),
+                )
                 if not dtype_df.empty
                 else pd.DataFrame(columns=PAIRED_SHAPE_COLUMNS)
             )
@@ -776,7 +792,7 @@ def plot_merged_trace(
     )
     axis.legend(loc="upper left", markerscale=4)
 
-    paired = paired_shape_performance(grouped, dtype)
+    paired = paired_shape_performance(grouped, dtype, shape_intensities)
     if not paired.empty:
         speedup_axis.scatter(
             paired["shape"].map(shape_intensities),
