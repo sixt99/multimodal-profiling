@@ -94,8 +94,14 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
 
     parameters = normalized.get("parameters")
     if isinstance(parameters, dict):
+        # Optional arguments were added to newer manifests as explicit nulls.
+        # Treat a missing optional value and an explicit null as equivalent.
+        parameters = {
+            key: value for key, value in parameters.items() if value is not None
+        }
         # Older run manifests predate the explicit sweep repetition index.
         parameters.setdefault("repetition", 1)
+        normalized["parameters"] = parameters
 
     hardware = normalized.get("hardware")
     if isinstance(hardware, dict):

@@ -36,7 +36,11 @@ def experiment_identity(manifest: dict[str, object]) -> str | None:
     parameters = manifest.get("parameters")
     if not isinstance(parameters, dict):
         return None
-    parameters = copy.deepcopy(parameters)
+    parameters = {
+        key: copy.deepcopy(value)
+        for key, value in parameters.items()
+        if value is not None
+    }
     parameters.setdefault("repetition", 1)
     return json.dumps(
         {
