@@ -182,6 +182,7 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
 
 def main() -> int:
     args = parse_args()
+    dtypes = traces.selected_dtypes(args.dtype)
     results_dir = args.results_dir.expanduser().resolve()
     output_base_path = (
         args.output.expanduser().resolve()
@@ -193,9 +194,13 @@ def main() -> int:
 
     paths = traces.discover_trace_paths(results_dir)
     print(f"Discovered {len(paths)} op_summary file(s) below {results_dir}")
-    combined_df, summaries = traces.build_combined_profiler_df(paths, results_dir)
+    combined_df, summaries = traces.build_combined_profiler_df(
+        paths,
+        results_dir,
+        dtypes,
+    )
     print(f"Loaded {len(summaries)} qualifying trace file(s)")
-    for dtype in traces.selected_dtypes(args.dtype):
+    for dtype in dtypes:
         dtype_df = combined_df[combined_df[traces.DTYPE_COL] == dtype]
         if dtype_df.empty:
             print(

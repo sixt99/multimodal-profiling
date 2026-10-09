@@ -380,6 +380,7 @@ def load_trace(
     path: Path,
     results_dir: Path,
     shape_cache: dict[tuple[str, str, str], tuple[int, str]],
+    dtypes: tuple[str, ...] = SUPPORTED_DTYPES,
 ) -> tuple[pd.DataFrame, dict[str, object]]:
     df = pd.read_csv(path, usecols=lambda column: column in CSV_COLUMNS).reset_index(
         drop=True
@@ -411,11 +412,11 @@ def load_trace(
         ],
         dtype=object,
     )
-    has_supported_dtype = np.isin(row_dtypes, SUPPORTED_DTYPES)
-    valid_native = is_native & has_supported_dtype & np.isin(
+    has_selected_dtype = np.isin(row_dtypes, dtypes)
+    valid_native = is_native & has_selected_dtype & np.isin(
         formats, list(NATIVE_INPUT_FORMATS)
     )
-    valid_fconv = is_fconv & has_supported_dtype & (formats == "ND;ND")
+    valid_fconv = is_fconv & has_selected_dtype & (formats == "ND;ND")
     positions = np.flatnonzero((valid_native | valid_fconv) & (durations > 0))
     input_shapes = df["Input Shapes"].to_numpy()
     output_shapes = df["Output Shapes"].to_numpy()
@@ -478,14 +479,21 @@ def load_trace(
 
 
 def build_combined_profiler_df(
-    paths: list[Path], results_dir: Path
+    paths: list[Path],
+    results_dir: Path,
+    dtypes: tuple[str, ...] = SUPPORTED_DTYPES,
 ) -> tuple[pd.DataFrame, list[dict[str, object]]]:
     frames: list[pd.DataFrame] = []
     summaries: list[dict[str, object]] = []
     shape_cache: dict[tuple[str, str, str], tuple[int, str]] = {}
     for path in paths:
         try:
-            frame, summary = load_trace(path, results_dir, shape_cache)
+            frame, summary = load_trace(
+                path,
+                results_dir,
+                shape_cache,
+                dtypes,
+            )
         except (OSError, ValueError, pd.errors.ParserError) as error:
             print(f"Skipping {path}: {error}")
             continue
@@ -741,6 +749,7 @@ def plot_merged_trace(
 
 def main() -> int:
     args = parse_args()
+    dtypes = selected_dtypes(args.dtype)
     results_dir = args.results_dir.expanduser().resolve()
     output_base_path = (
         args.output.expanduser().resolve()
@@ -753,12 +762,16 @@ def main() -> int:
     for path in paths:
         print(f"  {path.relative_to(results_dir)}")
 
-    combined_df, all_summary_rows = build_combined_profiler_df(paths, results_dir)
+    combined_df, all_summary_rows = build_combined_profiler_df(
+        paths,
+        results_dir,
+        dtypes,
+    )
     summary_base_path = (
         Path(__file__).resolve().parent.parent / "analysis" / "convolution_share.csv"
     )
 
-    for dtype in selected_dtypes(args.dtype):
+    for dtype in dtypes:
         dtype_df = combined_df[combined_df[DTYPE_COL] == dtype]
         if dtype_df.empty:
             print(
