@@ -21,6 +21,16 @@ def load_manifest(run_dir: Path) -> dict[str, object]:
     return manifest
 
 
+def recorded_run_dir(manifest: dict[str, object], fallback: Path) -> Path:
+    recorded = manifest.get("profiler_output_directory")
+    if isinstance(recorded, str) and recorded:
+        return Path(recorded)
+    output = manifest.get("output")
+    if isinstance(output, str) and output:
+        return Path(output).parent
+    return fallback
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Print the matching run with the opposite FCONV_ENABLE setting."
@@ -41,7 +51,7 @@ def main() -> int:
         enabled = fconv_setting(manifest)
         if enabled is None:
             raise ValueError(f"{run_dir}/run.json has an unrecognized FCONV_ENABLE value")
-        match_key = normalized_manifest(manifest, run_dir)
+        match_key = normalized_manifest(manifest, recorded_run_dir(manifest, run_dir))
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
@@ -57,7 +67,9 @@ def main() -> int:
             continue
         if (
             fconv_setting(candidate) == 1 - enabled
-            and normalized_manifest(candidate, candidate_dir) == match_key
+            and normalized_manifest(
+                candidate, recorded_run_dir(candidate, candidate_dir)
+            ) == match_key
         ):
             matches.append(candidate_dir)
 
