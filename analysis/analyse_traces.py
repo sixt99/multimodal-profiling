@@ -233,6 +233,14 @@ def shape_sort_metrics(shape: str, flops: int) -> tuple[float, int, int]:
     return intensity, kernel_volume, reduction_size
 
 
+def csv_shape(shape: str) -> str:
+    """Format a canonical convolution shape for command-line reuse."""
+    dimensions = re.findall(r"\(([^()]*)\)", shape)
+    if len(dimensions) != 3:
+        raise ValueError(f"Invalid canonical convolution shape: {shape}")
+    return " ".join(dimensions)
+
+
 def logarithmic_ticks(values: np.ndarray) -> tuple[list[float], float, float]:
     """Create labeled 1-2-5 logarithmic divisions covering positive values."""
     positive = values[np.isfinite(values) & (values > 0)]
@@ -683,7 +691,7 @@ def paired_shape_performance(
     output = pd.DataFrame(
         {
             "dtype": [dtype_display_name(dtype)] * len(paired),
-            "shape": paired.index,
+            "shape": paired.index.map(csv_shape),
             "arithmetic_intensity": paired.index.map(shape_intensities),
             "native_tflops": paired[NATIVE_KERNEL_NAME].to_numpy(),
             "fconv_tflops": paired[FCONV_KERNEL_NAME].to_numpy(),
