@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from analyse_end2end import fconv_setting, normalized_manifest
+
+
+def load_manifest(run_dir: Path) -> dict[str, object]:
+    manifest_path = run_dir / "run.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ValueError(f"{run_dir} does not contain run.json") from None
+    except json.JSONDecodeError as error:
+        raise ValueError(f"cannot parse {manifest_path}: {error}") from error
+    if not isinstance(manifest, dict):
+        raise ValueError(f"{manifest_path} is not a JSON object")
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Print the matching run with the opposite FCONV_ENABLE setting."
+    )
+    parser.add_argument("run_dir", type=Path, help="Run directory containing run.json")
+    parser.add_argument(
+        "--results-dir",
+        type=Path,
+        help="Directory to search (default: the run directory's parent)",
+    )
+    args = parser.parse_args()
+
+    run_dir = args.run_dir.resolve()
+    results_dir = (args.results_dir or run_dir.parent).resolve()
+
+    try:
+        manifest = load_manifest(run_dir)
+        enabled = fconv_setting(manifest)
+        if enabled is None:
+            raise ValueError(f"{run_dir}/run.json has an unrecognized FCONV_ENABLE value")
+        match_key = normalized_manifest(manifest, run_dir)
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 2
+
+    matches: list[Path] = []
+    for manifest_path in sorted(results_dir.rglob("run.json")):
+        candidate_dir = manifest_path.parent.resolve()
+        if candidate_dir == run_dir:
+            continue
+        try:
+            candidate = load_manifest(candidate_dir)
+        except (OSError, ValueError):
+            continue
+        if (
+            fconv_setting(candidate) == 1 - enabled
+            and normalized_manifest(candidate, candidate_dir) == match_key
+        ):
+            matches.append(candidate_dir)
+
+    for match in matches:
+        print(match)
+    return 0 if matches else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
