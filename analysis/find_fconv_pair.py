@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import copy
 import json
 import sys
 from pathlib import Path
@@ -31,6 +32,25 @@ def recorded_run_dir(manifest: dict[str, object], fallback: Path) -> Path:
     return fallback
 
 
+def experiment_identity(manifest: dict[str, object]) -> str | None:
+    parameters = manifest.get("parameters")
+    if not isinstance(parameters, dict):
+        return None
+    parameters = copy.deepcopy(parameters)
+    parameters.setdefault("repetition", 1)
+    return json.dumps(
+        {
+            "parameters": parameters,
+            "msprof_enabled": bool(manifest.get("msprof_enabled")),
+            "torch_profiler_enabled": bool(
+                manifest.get("torch_profiler_enabled")
+            ),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Print the matching run with the opposite FCONV_ENABLE setting."
@@ -52,11 +72,13 @@ def main() -> int:
         if enabled is None:
             raise ValueError(f"{run_dir}/run.json has an unrecognized FCONV_ENABLE value")
         match_key = normalized_manifest(manifest, recorded_run_dir(manifest, run_dir))
+        identity = experiment_identity(manifest)
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
 
-    matches: list[Path] = []
+    exact_matches: list[Path] = []
+    identity_matches: list[Path] = []
     for manifest_path in sorted(results_dir.rglob("run.json")):
         candidate_dir = manifest_path.parent.resolve()
         if candidate_dir == run_dir:
@@ -65,16 +87,20 @@ def main() -> int:
             candidate = load_manifest(candidate_dir)
         except (OSError, ValueError):
             continue
-        if (
-            fconv_setting(candidate) == 1 - enabled
-            and normalized_manifest(
-                candidate, recorded_run_dir(candidate, candidate_dir)
-            ) == match_key
-        ):
-            matches.append(candidate_dir)
+        if fconv_setting(candidate) != 1 - enabled:
+            continue
+        if normalized_manifest(
+            candidate, recorded_run_dir(candidate, candidate_dir)
+        ) == match_key:
+            exact_matches.append(candidate_dir)
+        elif identity is not None and experiment_identity(candidate) == identity:
+            identity_matches.append(candidate_dir)
 
+    matches = exact_matches or identity_matches
     for match in matches:
         print(match)
+    if not matches:
+        print("No matching run with the opposite FCONV_ENABLE setting.", file=sys.stderr)
     return 0 if matches else 1
 
 
