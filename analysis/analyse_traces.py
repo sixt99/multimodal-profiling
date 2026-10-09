@@ -133,6 +133,11 @@ def dtype_display_name(dtype: str) -> str:
     return PROFILER_DTYPE_DISPLAY_NAMES[dtype]
 
 
+def dtype_selection_label(dtypes: tuple[str, ...]) -> str:
+    """Return a readable label for one or more selected profiler dtypes."""
+    return "/".join(dtype_display_name(dtype) for dtype in dtypes)
+
+
 def discover_trace_paths(results_dir: Path) -> list[Path]:
     """Return every exported msprof op_summary CSV below results_dir."""
     if not results_dir.is_dir():
@@ -486,6 +491,7 @@ def build_combined_profiler_df(
     frames: list[pd.DataFrame] = []
     summaries: list[dict[str, object]] = []
     shape_cache: dict[tuple[str, str, str], tuple[int, str]] = {}
+    dtype_label = dtype_selection_label(dtypes)
     for path in paths:
         try:
             frame, summary = load_trace(
@@ -499,15 +505,17 @@ def build_combined_profiler_df(
             continue
         if frame.empty:
             supported = " or ".join(SUPPORTED_KERNELS)
-            print(f"Skipping {path}: no qualifying {supported} rows")
+            print(
+                f"Skipping {path}: no qualifying {dtype_label} {supported} rows"
+            )
             continue
         frames.append(frame)
         summaries.append(summary)
 
     if not frames:
         raise ValueError(
-            f"No qualifying {' or '.join(SUPPORTED_KERNELS)} rows found in any "
-            "discovered trace"
+            f"No qualifying {dtype_label} {' or '.join(SUPPORTED_KERNELS)} rows "
+            "found in any discovered trace"
         )
     combined = pd.concat(frames, ignore_index=True)
 
