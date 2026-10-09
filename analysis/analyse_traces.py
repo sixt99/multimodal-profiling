@@ -2,6 +2,7 @@
 
 import argparse
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 try:
@@ -62,6 +63,13 @@ DTYPE_COL = "Dtype"
 INTENSITY_COL = "Arithmetic Intensity"
 KERNEL_VOLUME_COL = "Kernel Volume"
 REDUCTION_SIZE_COL = "Reduction Size"
+PAIRED_SHAPE_COLUMNS = (
+    "dtype",
+    "shape",
+    "native_tflops",
+    "fconv_tflops",
+    "speedup",
+)
 CSV_COLUMNS = {
     "Task Duration(us)",
     "Duration(us)",
@@ -500,6 +508,7 @@ def build_combined_profiler_df(
     paths: list[Path],
     results_dir: Path,
     dtypes: tuple[str, ...] = SUPPORTED_DTYPES,
+    progress_callback: Callable[[pd.DataFrame], None] | None = None,
 ) -> tuple[pd.DataFrame, list[dict[str, object]]]:
     frames: list[pd.DataFrame] = []
     summaries: list[dict[str, object]] = []
@@ -524,6 +533,8 @@ def build_combined_profiler_df(
             continue
         frames.append(frame)
         summaries.append(summary)
+        if progress_callback is not None:
+            progress_callback(pd.concat(frames, ignore_index=True))
 
     if not frames:
         raise ValueError(
@@ -658,15 +669,7 @@ def paired_shape_performance(grouped: pd.DataFrame, dtype: str) -> pd.DataFrame:
         values="tflops",
     )
     if not all(kernel in throughput.columns for kernel in SUPPORTED_KERNELS):
-        return pd.DataFrame(
-            columns=(
-                "dtype",
-                "shape",
-                "native_tflops",
-                "fconv_tflops",
-                "speedup",
-            )
-        )
+        return pd.DataFrame(columns=PAIRED_SHAPE_COLUMNS)
 
     paired = throughput.dropna(subset=list(SUPPORTED_KERNELS))
     paired = paired[paired[NATIVE_KERNEL_NAME] > 0].copy()
@@ -680,6 +683,30 @@ def paired_shape_performance(grouped: pd.DataFrame, dtype: str) -> pd.DataFrame:
             "speedup": paired["speedup"].to_numpy(),
         }
     )
+
+
+def write_paired_shapes_snapshot(
+    combined_df: pd.DataFrame,
+    dtypes: tuple[str, ...],
+    base_path: Path,
+) -> None:
+    """Atomically refresh the paired-shape CSVs with results available so far."""
+    for dtype in dtypes:
+        if combined_df.empty:
+            paired = pd.DataFrame(columns=PAIRED_SHAPE_COLUMNS)
+        else:
+            dtype_df = combined_df[combined_df[DTYPE_COL] == dtype]
+            paired = (
+                paired_shape_performance(grouped_throughput(dtype_df), dtype)
+                if not dtype_df.empty
+                else pd.DataFrame(columns=PAIRED_SHAPE_COLUMNS)
+            )
+
+        output_path = dtype_output_path(base_path, dtype)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = output_path.with_name(f".{output_path.name}.tmp")
+        paired.to_csv(temporary_path, index=False)
+        temporary_path.replace(output_path)
 
 
 def plot_merged_trace(
@@ -810,6 +837,15 @@ def main() -> int:
         if args.paired_shapes_csv
         else None
     )
+    if paired_shapes_base_path is not None:
+        write_paired_shapes_snapshot(
+            pd.DataFrame(), dtypes, paired_shapes_base_path
+        )
+        progress_callback = lambda current_df: write_paired_shapes_snapshot(
+            current_df, dtypes, paired_shapes_base_path
+        )
+    else:
+        progress_callback = None
 
     paths = discover_trace_paths(results_dir)
     print(f"Discovered {len(paths)} op_summary file(s) below {results_dir}")
@@ -820,7 +856,12 @@ def main() -> int:
         paths,
         results_dir,
         dtypes,
+        progress_callback=progress_callback,
     )
+    if paired_shapes_base_path is not None:
+        write_paired_shapes_snapshot(
+            combined_df, dtypes, paired_shapes_base_path
+        )
     summary_base_path = (
         Path(__file__).resolve().parent.parent / "analysis" / "convolution_share.csv"
     )
@@ -846,14 +887,9 @@ def main() -> int:
         plot_merged_trace(dtype_df, len(trace_names), output_path, dtype)
 
         if paired_shapes_base_path is not None:
-            paired_shapes = paired_shape_performance(
-                grouped_throughput(dtype_df), dtype
-            )
             paired_shapes_path = dtype_output_path(
                 paired_shapes_base_path, dtype
             )
-            paired_shapes_path.parent.mkdir(parents=True, exist_ok=True)
-            paired_shapes.to_csv(paired_shapes_path, index=False)
             print(f"Saved paired shapes: {paired_shapes_path}")
     if args.show:
         plt.show()
