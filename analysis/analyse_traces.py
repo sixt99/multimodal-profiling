@@ -450,7 +450,10 @@ def summarize_trace(
 def load_trace(
     path: Path,
     results_dir: Path,
-    shape_cache: dict[tuple[str, str, str], tuple[int, str]],
+    shape_cache: dict[
+        tuple[str, str, str],
+        tuple[int, str, float, int, int],
+    ],
     dtypes: tuple[str, ...] = SUPPORTED_DTYPES,
 ) -> tuple[pd.DataFrame, dict[str, object]]:
     df = pd.read_csv(path, usecols=lambda column: column in CSV_COLUMNS).reset_index(
@@ -474,15 +477,14 @@ def load_trace(
     )
 
     formats = df["Input Formats"].astype(str).str.strip().to_numpy()
-    row_dtypes = np.asarray(
-        [
-            row_dtype(input_dtype, output_dtype)
-            for input_dtype, output_dtype in zip(
-                df[input_dtypes_col], df[output_dtypes_col]
-            )
-        ],
-        dtype=object,
-    )
+    convolution_positions = np.flatnonzero(is_native | is_fconv)
+    row_dtypes = np.full(len(df), None, dtype=object)
+    input_dtypes = df[input_dtypes_col].to_numpy()
+    output_dtypes = df[output_dtypes_col].to_numpy()
+    for position in convolution_positions:
+        row_dtypes[position] = row_dtype(
+            input_dtypes[position], output_dtypes[position]
+        )
     has_selected_dtype = np.isin(row_dtypes, dtypes)
     valid_native = is_native & has_selected_dtype & np.isin(
         formats, list(NATIVE_INPUT_FORMATS)
@@ -511,14 +513,24 @@ def load_trace(
                     if is_direct_shape
                     else shapesconv2flops(input_shape, output_shape)
                 )
+                shape = canonical_convolution_shape(input_shape, output_shape)
+                intensity, kernel_volume, reduction_size = shape_sort_metrics(
+                    shape, flops
+                )
                 shape_cache[cache_key] = (
                     flops,
-                    canonical_convolution_shape(input_shape, output_shape),
+                    shape,
+                    intensity,
+                    kernel_volume,
+                    reduction_size,
                 )
-            flops, shape = shape_cache[cache_key]
-            intensity, kernel_volume, reduction_size = shape_sort_metrics(
-                shape, flops
-            )
+            (
+                flops,
+                shape,
+                intensity,
+                kernel_volume,
+                reduction_size,
+            ) = shape_cache[cache_key]
         except (TypeError, ValueError, IndexError):
             continue
 
@@ -557,7 +569,10 @@ def build_combined_profiler_df(
 ) -> tuple[pd.DataFrame, list[dict[str, object]]]:
     frames: list[pd.DataFrame] = []
     summaries: list[dict[str, object]] = []
-    shape_cache: dict[tuple[str, str, str], tuple[int, str]] = {}
+    shape_cache: dict[
+        tuple[str, str, str],
+        tuple[int, str, float, int, int],
+    ] = {}
     dtype_label = dtype_selection_label(dtypes)
     trace_count = len(paths)
     for trace_number, path in enumerate(paths, start=1):
@@ -921,11 +936,6 @@ def main() -> int:
         write_shapes_snapshot(
             pd.DataFrame(), dtypes, shapes_base_path
         )
-        progress_callback = lambda current_df: write_shapes_snapshot(
-            current_df, dtypes, shapes_base_path
-        )
-    else:
-        progress_callback = None
 
     paths = discover_trace_paths(results_dir)
     print(f"Discovered {len(paths)} op_summary file(s) below {results_dir}")
@@ -936,7 +946,6 @@ def main() -> int:
         paths,
         results_dir,
         dtypes,
-        progress_callback=progress_callback,
     )
     if shapes_base_path is not None:
         write_shapes_snapshot(
