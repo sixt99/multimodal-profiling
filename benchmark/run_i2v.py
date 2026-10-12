@@ -100,6 +100,11 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
         help="Enable the vLLM-Omni Torch profiler for this run.",
     )
     parser.add_argument(
+        "--keep-msprof-output",
+        action="store_true",
+        help="Preserve the complete msprof output instead of retaining only op_summary CSV files.",
+    )
+    parser.add_argument(
         "--repetition",
         type=int,
         default=1,
@@ -330,6 +335,8 @@ def main() -> int:
         parser.error("--fps must be positive")
     if args.repetition <= 0:
         parser.error("--repetition must be positive")
+    if args.keep_msprof_output and not args.msprof:
+        parser.error("--keep-msprof-output requires --msprof")
     repo_dir = Path(__file__).resolve().parent.parent
     model_path = resolve_path(args.model, repo_dir)
     runner_path = resolve_path(args.runner, repo_dir)
@@ -371,6 +378,7 @@ def main() -> int:
         "seed": args.seed,
         "vae_use_tiling": args.vae_use_tiling,
         "enable_cpu_offload": args.enable_cpu_offload,
+        "keep_msprof_output": args.keep_msprof_output,
         "repetition": args.repetition,
     }
     identity = experiment_identity(
@@ -379,7 +387,9 @@ def main() -> int:
         torch_profiler_enabled=args.torch_profiler,
         fconv_environment=fconv_environment,
     )
-    if args.skip_existing:
+    # A previously cleaned run cannot satisfy a request for the complete
+    # profiler artifact set, so preservation requests always execute.
+    if args.skip_existing and not args.keep_msprof_output:
         existing_manifest = find_completed_run(repo_dir / "results", identity)
         if existing_manifest is not None:
             print(f"Skipping existing completed experiment: {existing_manifest.parent}")
@@ -491,12 +501,14 @@ def main() -> int:
         if process.poll() is not None:
             terminate_process_group(process.pid)
 
-    if args.msprof:
+    if args.msprof and not args.keep_msprof_output:
         deleted, preserved = clean_msprof_output(run_dir)
         print(
             "Cleaned msprof output: "
             f"deleted {deleted} entries; preserved {preserved} op_summary CSV(s)."
         )
+    elif args.msprof:
+        print(f"Kept complete msprof output in: {run_dir}")
 
     manifest["status"] = "completed" if return_code == 0 else "failed"
     manifest["return_code"] = return_code

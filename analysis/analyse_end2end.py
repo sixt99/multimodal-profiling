@@ -101,6 +101,9 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
         parameters = {
             key: value for key, value in parameters.items() if value is not None
         }
+        # Artifact retention happens after profiling and does not change the
+        # experiment itself.
+        parameters.pop("keep_msprof_output", None)
         # Older run manifests predate the explicit sweep repetition index.
         parameters.setdefault("repetition", 1)
         normalized["parameters"] = parameters

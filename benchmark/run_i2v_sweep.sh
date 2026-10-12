@@ -117,6 +117,7 @@ export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-7}"
 RUNNER="${RUNNER:-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
 ENABLE_MSPROF="${ENABLE_MSPROF:-false}"
 ENABLE_TORCH_PROFILER="${ENABLE_TORCH_PROFILER:-false}"
+KEEP_MSPROF_OUTPUT="${KEEP_MSPROF_OUTPUT:-false}"
 VAE_USE_TILING="${VAE_USE_TILING:-true}"
 ENABLE_CPU_OFFLOAD="${ENABLE_CPU_OFFLOAD:-true}"
 
@@ -136,13 +137,17 @@ esac
 
 # --------------------- DO NOT MODIFY BELOW ---------------------
 
-for variable in ENABLE_MSPROF ENABLE_TORCH_PROFILER VAE_USE_TILING ENABLE_CPU_OFFLOAD SKIP_EXISTING; do
+for variable in ENABLE_MSPROF ENABLE_TORCH_PROFILER KEEP_MSPROF_OUTPUT VAE_USE_TILING ENABLE_CPU_OFFLOAD SKIP_EXISTING; do
     value="${!variable}"
     if [[ "${value}" != true && "${value}" != false ]]; then
         echo "${variable} must be 'true' or 'false', got: ${value}" >&2
         exit 2
     fi
 done
+if [[ "${KEEP_MSPROF_OUTPUT}" == true && "${ENABLE_MSPROF}" != true ]]; then
+    echo "KEEP_MSPROF_OUTPUT=true requires ENABLE_MSPROF=true" >&2
+    exit 2
+fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER_SCRIPT="${SCRIPT_DIR}/run_i2v.py"
@@ -182,6 +187,7 @@ echo "  Seed: ${SEED}"
 echo "  Total runs: ${TOTAL_RUNS}"
 echo "  Runner: ${RUNNER}"
 echo "  msprof: ${ENABLE_MSPROF}"
+echo "  Keep complete msprof output: ${KEEP_MSPROF_OUTPUT}"
 echo "  torch profiler: ${ENABLE_TORCH_PROFILER}"
 echo "  VAE tiling: ${VAE_USE_TILING}"
 echo "  CPU offload: ${ENABLE_CPU_OFFLOAD}"
@@ -231,6 +237,7 @@ for model in "${MODELS[@]}"; do
                                 [[ "${VAE_USE_TILING}" == true ]] && command+=(--vae-use-tiling)
                                 [[ "${ENABLE_CPU_OFFLOAD}" == true ]] && command+=(--enable-cpu-offload)
                                 [[ "${ENABLE_MSPROF}" == true ]] && command+=(--msprof)
+                                [[ "${KEEP_MSPROF_OUTPUT}" == true ]] && command+=(--keep-msprof-output)
                                 [[ "${ENABLE_TORCH_PROFILER}" == true ]] && command+=(--torch-profiler)
                                 [[ "${SKIP_EXISTING}" == true ]] && command+=(--skip-existing)
 
