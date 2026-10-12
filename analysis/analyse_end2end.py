@@ -6,8 +6,9 @@ import csv
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import product
 from pathlib import Path
 
@@ -187,7 +188,11 @@ def find_column(fieldnames: list[str], alternatives: tuple[str, ...], path: Path
     raise ValueError(f"{path} is missing one of these columns: {alternatives}")
 
 
-def summarize_trace(path: Path) -> dict[str, float]:
+@lru_cache(maxsize=None)
+def analyze_trace(
+    path: Path,
+) -> tuple[dict[str, float], dict[str, dict[str, float]]]:
+    """Parse one trace once and return both run and per-shape statistics."""
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         fieldnames = reader.fieldnames or []
@@ -196,6 +201,8 @@ def summarize_trace(path: Path) -> dict[str, float]:
         )
         name_col = find_column(fieldnames, ("Op Name", "Name"), path)
         type_col = find_column(fieldnames, ("OP Type", "Type"), path)
+        input_shapes_col = find_column(fieldnames, ("Input Shapes",), path)
+        output_shapes_col = find_column(fieldnames, ("Output Shapes",), path)
         rows = list(reader)
 
     durations: list[float] = []
@@ -230,7 +237,7 @@ def summarize_trace(path: Path) -> dict[str, float]:
     native_us += sum(durations[position] for position in overhead_positions)
     fconv_us = sum(durations[position] for position in fconv_positions)
     conv_us = native_us + fconv_us
-    return {
+    stats = {
         "total_ms": total_us / 1e3,
         "conv_ms": conv_us / 1e3,
         "conv_%": 100 * conv_us / total_us if total_us else 0.0,
@@ -239,6 +246,48 @@ def summarize_trace(path: Path) -> dict[str, float]:
         "fconv_ms": fconv_us / 1e3,
         "fconv_%": 100 * fconv_us / total_us if total_us else 0.0,
     }
+
+    convolution_stats: dict[str, dict[str, float]] = {
+        NATIVE_KERNEL_NAME: defaultdict(float),
+        FCONV_KERNEL_NAME: defaultdict(float),
+    }
+    native_position_set = set(native_positions)
+    fconv_position_set = set(fconv_positions)
+    for position in sorted(native_position_set | fconv_position_set):
+        row = rows[position]
+        kernel = (
+            NATIVE_KERNEL_NAME
+            if position in native_position_set
+            else FCONV_KERNEL_NAME
+        )
+        try:
+            shape = canonical_convolution_shape(
+                row.get(input_shapes_col), row.get(output_shapes_col)
+            )
+        except ValueError:
+            continue
+        duration_us = durations[position]
+        if kernel == NATIVE_KERNEL_NAME:
+            # Deliberately preserve the original per-kernel accounting: a
+            # neighbouring TransData row can contribute to more than one
+            # native convolution when their neighbourhoods overlap.
+            duration_us += sum(
+                durations[neighbour]
+                for neighbour in (
+                    position - 3,
+                    position - 2,
+                    position - 1,
+                    position + 1,
+                )
+                if 0 <= neighbour < len(rows) and layout_overhead[neighbour]
+            )
+        convolution_stats[kernel][shape] += duration_us / 1e3
+
+    return stats, convolution_stats
+
+
+def summarize_trace(path: Path) -> dict[str, float]:
+    return analyze_trace(path)[0]
 
 
 def summarize_run(run: Run) -> tuple[list[Path], dict[str, float]]:
@@ -276,59 +325,10 @@ def convolution_durations(trace_paths: list[Path]) -> dict[str, dict[str, float]
         FCONV_KERNEL_NAME: defaultdict(float),
     }
     for path in trace_paths:
-        with path.open(newline="", encoding="utf-8-sig") as handle:
-            reader = csv.DictReader(handle)
-            fieldnames = reader.fieldnames or []
-            duration_col = find_column(
-                fieldnames, ("Task Duration(us)", "Duration(us)"), path
-            )
-            name_col = find_column(fieldnames, ("Op Name", "Name"), path)
-            type_col = find_column(fieldnames, ("OP Type", "Type"), path)
-            input_shapes_col = find_column(fieldnames, ("Input Shapes",), path)
-            output_shapes_col = find_column(fieldnames, ("Output Shapes",), path)
-            rows = list(reader)
-
-        durations: list[float] = []
-        layout_overhead: list[bool] = []
-        for row in rows:
-            try:
-                durations.append(float(row.get(duration_col) or 0.0))
-            except ValueError:
-                durations.append(0.0)
-            op_name = str(row.get(name_col) or "").strip().casefold()
-            layout_overhead.append("transdata" in op_name)
-
-        for position, row in enumerate(rows):
-            names = {
-                str(row.get(name_col) or "").strip().casefold(),
-                str(row.get(type_col) or "").strip().casefold(),
-            }
-            if NATIVE_KERNEL_NAME.casefold() in names:
-                kernel = NATIVE_KERNEL_NAME
-            elif FCONV_KERNEL_NAME.casefold() in names:
-                kernel = FCONV_KERNEL_NAME
-            else:
-                continue
-
-            try:
-                shape = canonical_convolution_shape(
-                    row.get(input_shapes_col), row.get(output_shapes_col)
-                )
-            except ValueError:
-                continue
-            duration_us = durations[position]
-            if kernel == NATIVE_KERNEL_NAME:
-                duration_us += sum(
-                    durations[neighbour]
-                    for neighbour in (
-                        position - 3,
-                        position - 2,
-                        position - 1,
-                        position + 1,
-                    )
-                    if 0 <= neighbour < len(rows) and layout_overhead[neighbour]
-                )
-            result[kernel][shape] += duration_us / 1e3
+        trace_stats = analyze_trace(path)[1]
+        for kernel in (NATIVE_KERNEL_NAME, FCONV_KERNEL_NAME):
+            for shape, duration_ms in trace_stats[kernel].items():
+                result[kernel][shape] += duration_ms
 
     return result
 
@@ -512,7 +512,7 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
         key=lambda row: (row["_experiment_sort_key"], row["run"], row["fconv_run"]),
     )
     base_labels = [str(row["_experiment_label"]) for row in ordered]
-    label_totals = {label: base_labels.count(label) for label in set(base_labels)}
+    label_totals = Counter(base_labels)
     label_counts: dict[str, int] = defaultdict(int)
     labels: list[str] = []
     for label in base_labels:
