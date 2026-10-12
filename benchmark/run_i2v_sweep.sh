@@ -52,7 +52,6 @@ configure_model() {
             ;;
         *wan2.1-vace-1.3b-diffusers*)
             MODEL_PROFILE="Wan2.1 VACE 1.3B I2V"
-            MODEL_CLASS_NAME="Wan22VACEPipeline"
             # Use the same resolution matrix as the other models so results
             # remain directly comparable across pipelines.
             MODEL_RESOLUTIONS=(
