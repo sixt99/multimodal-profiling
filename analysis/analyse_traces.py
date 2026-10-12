@@ -278,6 +278,38 @@ def format_logarithmic_tick(value: float, _position: int) -> str:
     return f"{value:g}"
 
 
+def speedup_logarithmic_ticks(
+    values: np.ndarray,
+) -> tuple[list[float], float, float]:
+    """Create dense labeled logarithmic divisions for speedup values."""
+    positive = values[np.isfinite(values) & (values > 0)]
+    if len(positive) == 0:
+        return [0.5, 0.75, 1.0, 1.5, 2.0], 0.5, 2.0
+
+    minimum = min(float(positive.min()), 1.0)
+    maximum = max(float(positive.max()), 1.0)
+    first_decade = int(np.floor(np.log10(minimum))) - 1
+    last_decade = int(np.ceil(np.log10(maximum))) + 1
+    candidates = sorted(
+        factor * 10.0**decade
+        for decade in range(first_decade, last_decade + 1)
+        for factor in (1.0, 1.5, 2.0, 3.0, 5.0, 7.5)
+    )
+    lower_index = max(
+        index for index, candidate in enumerate(candidates) if candidate <= minimum
+    )
+    upper_index = min(
+        index for index, candidate in enumerate(candidates) if candidate >= maximum
+    )
+
+    # Include one labeled division beyond the data on each side so tightly
+    # clustered speedups still have enough visual scale context.
+    lower_index = max(0, lower_index - 1)
+    upper_index = min(len(candidates) - 1, upper_index + 1)
+    ticks = candidates[lower_index : upper_index + 1]
+    return ticks, ticks[0], ticks[-1]
+
+
 def required_column(df: pd.DataFrame, alternatives: tuple[str, ...], path: Path) -> str:
     for column in alternatives:
         if column in df.columns:
@@ -527,7 +559,13 @@ def build_combined_profiler_df(
     summaries: list[dict[str, object]] = []
     shape_cache: dict[tuple[str, str, str], tuple[int, str]] = {}
     dtype_label = dtype_selection_label(dtypes)
-    for path in paths:
+    trace_count = len(paths)
+    for trace_number, path in enumerate(paths, start=1):
+        print(
+            f"[{trace_number}/{trace_count}] Processing "
+            f"{path.relative_to(results_dir)}",
+            flush=True,
+        )
         try:
             frame, summary = load_trace(
                 path,
@@ -805,16 +843,26 @@ def plot_merged_trace(
     paired = shape_performance(grouped, dtype, shape_intensities).dropna(
         subset=["native_tflops", "fconv_tflops", "speedup"]
     )
-    if not paired.empty:
+    positive_speedups = paired[
+        np.isfinite(paired["speedup"]) & (paired["speedup"] > 0)
+    ]
+    if not positive_speedups.empty:
         speedup_axis.scatter(
-            paired["shape"].map(shape_intensities),
-            paired["speedup"],
+            positive_speedups["shape"].map(shape_intensities),
+            positive_speedups["speedup"],
             s=MARKERSIZE * 3,
             color="blue",
             marker="o",
-            label=f"Fconv / Conv3DV2 ({len(paired)} paired points)",
+            label=(
+                "Fconv / Conv3DV2 "
+                f"({len(positive_speedups)} paired points)"
+            ),
             zorder=5,
         )
+
+    speedup_ticks, speedup_minimum, speedup_maximum = speedup_logarithmic_ticks(
+        positive_speedups["speedup"].to_numpy(dtype=float)
+    )
 
     speedup_axis.axhline(
         1.0,
@@ -830,9 +878,13 @@ def plot_merged_trace(
         f"(one point per shape; unique across {trace_count} trace file(s))"
     )
     speedup_axis.set_xscale("log")
+    speedup_axis.set_yscale("log")
     speedup_axis.set_xlim(x_minimum, x_maximum)
+    speedup_axis.set_ylim(speedup_minimum, speedup_maximum)
     speedup_axis.xaxis.set_major_locator(FixedLocator(x_ticks))
     speedup_axis.xaxis.set_major_formatter(FuncFormatter(format_logarithmic_tick))
+    speedup_axis.yaxis.set_major_locator(FixedLocator(speedup_ticks))
+    speedup_axis.yaxis.set_major_formatter(FuncFormatter(format_logarithmic_tick))
     speedup_axis.grid(
         True,
         which="major",
