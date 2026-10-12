@@ -467,8 +467,8 @@ def build_comparisons(runs: list[Run], results_dir: Path) -> list[dict[str, obje
                 row = comparison_row(before, after, results_dir)
                 rows.append(row)
                 print(
-                    f"Matched pair {len(rows)}: native={row['run']} "
-                    f"Fconv={row['fconv_run']}",
+                    f"Matched pair {len(rows)}: native={before.directory} "
+                    f"Fconv={after.directory}",
                     flush=True,
                 )
                 print(
