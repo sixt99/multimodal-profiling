@@ -121,6 +121,15 @@ KEEP_MSPROF_OUTPUT="${KEEP_MSPROF_OUTPUT:-false}"
 VAE_USE_TILING="${VAE_USE_TILING:-true}"
 ENABLE_CPU_OFFLOAD="${ENABLE_CPU_OFFLOAD:-true}"
 
+case "${KEEP_MSPROF_OUTPUT}" in
+    1|true|TRUE|yes|YES|on|ON) KEEP_MSPROF_OUTPUT=true ;;
+    0|false|FALSE|no|NO|off|OFF) KEEP_MSPROF_OUTPUT=false ;;
+    *)
+        echo "KEEP_MSPROF_OUTPUT must be true/false or 1/0, got: ${KEEP_MSPROF_OUTPUT}" >&2
+        exit 2
+        ;;
+esac
+
 case "${FCONV_ENABLE:-0}" in
     1|true|TRUE|yes|YES|on|ON)
         if ! git -C "${FCONV_SOURCE_PATH}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then

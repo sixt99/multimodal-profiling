@@ -8,7 +8,6 @@ import re
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from itertools import product
 from pathlib import Path
@@ -206,9 +205,6 @@ def analyze_trace(
         duration_col = find_column(
             fieldnames, ("Task Duration(us)", "Duration(us)"), path
         )
-        start_col = find_column(
-            fieldnames, ("Task Start Time(us)", "Start Time(us)"), path
-        )
         name_col = find_column(fieldnames, ("Op Name", "Name"), path)
         type_col = find_column(fieldnames, ("OP Type", "Type"), path)
         input_shapes_col = find_column(fieldnames, ("Input Shapes",), path)
@@ -216,8 +212,6 @@ def analyze_trace(
         rows = list(reader)
 
     durations: list[float] = []
-    timeline_start_us: Decimal | None = None
-    timeline_end_us: Decimal | None = None
     native_positions: list[int] = []
     fconv_positions: list[int] = []
     layout_overhead: list[bool] = []
@@ -230,17 +224,6 @@ def analyze_trace(
         except ValueError:
             duration = 0.0
         durations.append(duration)
-        try:
-            start_us = Decimal(str(row.get(start_col) or "").strip())
-            duration_decimal = Decimal(str(row.get(duration_col) or "0").strip())
-        except InvalidOperation:
-            pass
-        else:
-            end_us = start_us + duration_decimal
-            if timeline_start_us is None or start_us < timeline_start_us:
-                timeline_start_us = start_us
-            if timeline_end_us is None or end_us > timeline_end_us:
-                timeline_end_us = end_us
         op_name = str(row.get(name_col) or "").strip().casefold()
         op_type = str(row.get(type_col) or "").strip().casefold()
         if op_name == native_name or op_type == native_name:
@@ -255,11 +238,7 @@ def analyze_trace(
             if 0 <= neighbour < len(rows) and layout_overhead[neighbour]:
                 overhead_positions.add(neighbour)
 
-    if timeline_start_us is None or timeline_end_us is None:
-        raise ValueError(f"{path} contains no valid operation timestamps")
-    # End-to-end time is the elapsed device-timeline span. Include the final
-    # operation's duration rather than stopping at its start timestamp.
-    total_us = float(timeline_end_us - timeline_start_us)
+    total_us = sum(durations)
     native_us = sum(durations[position] for position in native_positions)
     native_us += sum(durations[position] for position in overhead_positions)
     fconv_us = sum(durations[position] for position in fconv_positions)
@@ -596,7 +575,7 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
     end2end_speedup_axis.axhline(1.0, color="black", linestyle="--", linewidth=1)
     end2end_speedup_axis.set_ylabel("Speedup (x)")
     end2end_speedup_axis.set_title(
-        "Profiled device-timeline speedup "
+        "Total profiled operation-time speedup "
         "(standard total_ms / Fconv-run total_ms)"
     )
     end2end_speedup_axis.set_xlabel("Experiment (model, resolution, frames, steps)")
