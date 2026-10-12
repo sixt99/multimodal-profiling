@@ -111,6 +111,7 @@ print_model_configuration() {
 REPETITIONS="${REPETITIONS:-1}"
 SEED="${SEED:-42}"
 SKIP_EXISTING="${SKIP_EXISTING:-true}"
+FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-/workspace/ops-nn-fconv-9.1.0}"
 
 export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-7}"
 RUNNER="${RUNNER:-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
@@ -118,6 +119,20 @@ ENABLE_MSPROF="${ENABLE_MSPROF:-false}"
 ENABLE_TORCH_PROFILER="${ENABLE_TORCH_PROFILER:-false}"
 VAE_USE_TILING="${VAE_USE_TILING:-true}"
 ENABLE_CPU_OFFLOAD="${ENABLE_CPU_OFFLOAD:-true}"
+
+case "${FCONV_ENABLE:-0}" in
+    1|true|TRUE|yes|YES|on|ON)
+        if ! git -C "${FCONV_SOURCE_PATH}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            echo "Fconv source path is not a Git checkout: ${FCONV_SOURCE_PATH}" >&2
+            exit 2
+        fi
+        export FCONV_GIT_COMMIT
+        FCONV_GIT_COMMIT="$(git -C "${FCONV_SOURCE_PATH}" rev-parse HEAD)"
+        ;;
+    *)
+        unset FCONV_GIT_COMMIT
+        ;;
+esac
 
 # --------------------- DO NOT MODIFY BELOW ---------------------
 
@@ -170,6 +185,8 @@ echo "  msprof: ${ENABLE_MSPROF}"
 echo "  torch profiler: ${ENABLE_TORCH_PROFILER}"
 echo "  VAE tiling: ${VAE_USE_TILING}"
 echo "  CPU offload: ${ENABLE_CPU_OFFLOAD}"
+echo "  Fconv source: ${FCONV_SOURCE_PATH}"
+echo "  Fconv commit: ${FCONV_GIT_COMMIT:-disabled}"
 echo "  Skip existing completed runs: ${SKIP_EXISTING}"
 echo "-------------------"
 echo

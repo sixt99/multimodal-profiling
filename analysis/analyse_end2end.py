@@ -112,6 +112,9 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
     fconv = normalized.get("fconv")
     if isinstance(fconv, dict):
         fconv.pop("FCONV_ENABLE", None)
+        # Build provenance should not prevent an otherwise identical native
+        # run from being paired with its Fconv-enabled counterpart.
+        fconv.pop("FCONV_GIT_COMMIT", None)
         fconv = {key: value for key, value in fconv.items() if value is not None}
         if fconv:
             normalized["fconv"] = fconv

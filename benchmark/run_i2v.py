@@ -24,6 +24,7 @@ FCONV_ENVIRONMENT_NAMES = (
     "FCONV_LOG_SHAPES",
     "FCONV_STRICT_SHAPES",
     "FCONV_OPAPI_LIBRARY",
+    "FCONV_GIT_COMMIT",
     "PYTORCH_NPU_ALLOC_CONF",
 )
 IDENTITY_PARAMETER_NAMES = (
@@ -347,6 +348,8 @@ def main() -> int:
     fconv_environment = {
         name: os.environ.get(name) for name in FCONV_ENVIRONMENT_NAMES
     }
+    if normalize_fconv_environment(fconv_environment)["FCONV_ENABLE"] != "1":
+        fconv_environment.pop("FCONV_GIT_COMMIT", None)
 
     parameters: dict[str, object] = {
         "model": str(model_path),
