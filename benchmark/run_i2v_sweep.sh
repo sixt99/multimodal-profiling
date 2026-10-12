@@ -5,8 +5,9 @@ set -uo pipefail
 # Every possible combination of each model's selected parameter lists is tested.
 # /data/weights/Wan2.2-TI2V-5B-Diffusers
 # /data/weights/SANA-Video_2B_480p_diffusers
+# /data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled
 MODELS=(
-    "/data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled"
+    /data/weights/Wan2.2-TI2V-5B-Diffusers
 )
 IMAGES=(
     "media/shanghai.png"
