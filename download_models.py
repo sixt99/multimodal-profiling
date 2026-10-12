@@ -31,6 +31,11 @@ MODELS = (
         directory_name="Wan2.2-I2V-A14B-Diffusers",
     ),
     ModelSpec(
+        name="vace-1.3b",
+        repo_id="Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+        directory_name="Wan2.1-VACE-1.3B-diffusers",
+    ),
+    ModelSpec(
         name="ltx2",
         repo_id="Lightricks/LTX-2",
         directory_name="LTX-2",
@@ -67,8 +72,8 @@ def env_flag(name: str) -> bool:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Download Wan2.2 I2V, LTX-2, HunyuanVideo I2V, and "
-            "SANA-Video I2V checkpoints."
+            "Download Wan2.2 I2V, Wan2.1 VACE 1.3B, LTX-2, "
+            "HunyuanVideo I2V, and SANA-Video I2V checkpoints."
         )
     )
     parser.add_argument(
