@@ -936,6 +936,11 @@ def main() -> int:
         write_shapes_snapshot(
             pd.DataFrame(), dtypes, shapes_base_path
         )
+        progress_callback = lambda current_df: write_shapes_snapshot(
+            current_df, dtypes, shapes_base_path
+        )
+    else:
+        progress_callback = None
 
     paths = discover_trace_paths(results_dir)
     print(f"Discovered {len(paths)} op_summary file(s) below {results_dir}")
@@ -946,6 +951,7 @@ def main() -> int:
         paths,
         results_dir,
         dtypes,
+        progress_callback=progress_callback,
     )
     if shapes_base_path is not None:
         write_shapes_snapshot(

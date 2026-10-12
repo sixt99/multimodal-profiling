@@ -4,10 +4,12 @@ set -uo pipefail
 # --------------------- MODIFY THIS SECTION ---------------------
 # Every possible combination of each model's selected parameter lists is tested.
 # /data/weights/Wan2.2-TI2V-5B-Diffusers
+# /data/weights/Wan2.1-VACE-1.3B-diffusers
 # /data/weights/SANA-Video_2B_480p_diffusers
 # /data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled
 MODELS=(
     /data/weights/Wan2.2-TI2V-5B-Diffusers
+    /data/weights/Wan2.1-VACE-1.3B-diffusers
 )
 IMAGES=(
     "media/shanghai.png"
@@ -48,8 +50,27 @@ configure_model() {
             MODEL_FLOW_SHIFT="7.0"
             MODEL_FPS_VALUES=(24)
             ;;
+        *wan2.1-vace-1.3b-diffusers*)
+            MODEL_PROFILE="Wan2.1 VACE 1.3B I2V"
+            MODEL_CLASS_NAME="Wan22VACEPipeline"
+            # Use the same resolution matrix as the other models so results
+            # remain directly comparable across pipelines.
+            MODEL_RESOLUTIONS=(
+                "480x832" "832x480"
+                "512x768"
+                "576x768" "768x576"
+                "640x640"
+            )
+            # All temporal lengths satisfy Wan's 4k+1 frame requirement. The
+            # first two expose scaling behavior; 81 frames is the reference.
+            MODEL_NUM_FRAMES=(33 49 81)
+            MODEL_INFERENCE_STEPS=(30 50)
+            MODEL_GUIDANCE_SCALE="5.0"
+            MODEL_FLOW_SHIFT="5.0"
+            MODEL_FPS_VALUES=(16)
+            ;;
         *wan*)
-            MODEL_PROFILE="Wan2.2 I2V A14B"
+            MODEL_PROFILE="Wan2.2 video generation"
             MODEL_INFERENCE_STEPS=(30 40 50)
             MODEL_GUIDANCE_SCALE="5.0"
             MODEL_GUIDANCE_SCALE_HIGH="6.0"
