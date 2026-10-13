@@ -386,7 +386,7 @@ def experiment_details(
     width = parameters.get("width", "?")
     frames = parameters.get("num_frames", "?")
     steps = parameters.get("num_inference_steps", "?")
-    label = f"{height}x{width}\n{frames} frames | {steps} steps"
+    label = f"{height}x{width} | {frames} frames | {steps} steps"
 
     def sortable(value: object) -> tuple[int, object]:
         return (0, value) if isinstance(value, (int, float)) else (1, str(value))
