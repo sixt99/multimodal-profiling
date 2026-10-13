@@ -11,8 +11,8 @@ The experiments were run with:
 - `quay.io/ascend/vllm-omni:v0.30.0`
 - [huawei-cpl-zurich/ops-nn-fconv-9.1.0](https://github.com/huawei-cpl-zurich/ops-nn-fconv-9.1.0)
 
-You will need an Ascend host with the NPU devices, `/data`, and this repository
-mounted into the container. A quick environment check is:
+Run the repository inside the container on an Ascend host. The examples expect
+the repository and `/data` to be mounted. Check that the NPU is available with:
 
 ```bash
 python3 -c "import torch, torch_npu; print(torch.npu.is_available())"
@@ -20,7 +20,7 @@ python3 -c "import torch, torch_npu; print(torch.npu.is_available())"
 
 It should print `True`.
 
-## What is where
+## Repository layout
 
 - `benchmark/run_i2v_sweep.sh` defines the experiment matrix.
 - `benchmark/run_i2v.py` runs one experiment and writes its metadata.
@@ -32,11 +32,15 @@ It should print `True`.
 ## Setup
 
 The container already provides PyTorch, torch-npu, and vLLM-Omni. Install the
-extra packages used by the helper and analysis scripts:
+shared dependencies used by the download, example, and analysis scripts:
 
 ```bash
-python3 -m pip install huggingface_hub numpy pandas matplotlib requests opencv-python
+python3 -m pip install -r requirements.txt
 ```
+
+The requirements file does not install runtime frameworks such as PyTorch,
+torch-npu, vLLM-Omni, Diffusers, or SGLang. Use the versions provided by the
+corresponding runtime environment.
 
 See which models will be downloaded, then download them:
 
@@ -48,7 +52,44 @@ python3 download_models.py
 Models are stored under `/data/weights` by default. Use `--output-dir` or
 `MODEL_DIR` to change that location.
 
-## Run the image-to-video benchmark
+## Examples
+
+The repository includes a few smaller examples for checking an environment or
+running a single workload. Common entry points are:
+
+```bash
+# Wan image-to-video with vLLM-Omni
+bash examples/vllm_omni/wan/run_i2v.sh
+
+# HunyuanVideo 1.5 image-to-video with vLLM-Omni
+bash examples/vllm_omni/hunyuan_1_5/run_i2v.sh
+
+# Qwen2.5-Omni video input
+bash examples/vllm_omni/qwen2_5/run_video.sh
+
+# Generate a small synthetic video for testing
+python3 examples/common/generate_test_video.py
+```
+
+See [`examples/README.md`](examples/README.md) for the full list. Paths can be
+overridden with environment variables; check the top of each launcher before
+running it on another host.
+
+For the SGLang example, start a compatible server and send it a video request:
+
+```bash
+sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
+
+python3 examples/sglang/video_inference.py \
+  --model-path /path/to/model \
+  --video /absolute/path/to/video.mp4
+```
+
+The server must be able to read the same absolute video path. Add
+`--profile-output-dir /path/to/output` if you also want to call its profiling
+endpoints.
+
+## Image-to-video benchmark
 
 Edit the small configuration section at the top of
 [`benchmark/run_i2v_sweep.sh`](benchmark/run_i2v_sweep.sh) to choose models,
@@ -150,42 +191,5 @@ Its total time is the sum of the hardware-operation durations reported by
 that total. Native convolution accounting also includes the nearby `TransData`
 operations selected by the analysis.
 
-Plots are written to `plots/`; the end-to-end comparison table is written to
-`analysis/end2end_comparison.csv`. Use `--output` and `--plot-output` to
-choose different paths.
-
-## Other examples
-
-See [`examples/README.md`](examples/README.md) for the complete list. Common
-entry points are:
-
-```bash
-# Wan image-to-video with vLLM-Omni
-bash examples/vllm_omni/wan/run_i2v.sh
-
-# HunyuanVideo 1.5 image-to-video with vLLM-Omni
-bash examples/vllm_omni/hunyuan_1_5/run_i2v.sh
-
-# Qwen2.5-Omni video input
-bash examples/vllm_omni/qwen2_5/run_video.sh
-
-# Generate a small synthetic video for testing
-python3 examples/common/generate_test_video.py
-```
-
-The launchers keep machine-specific paths in environment variables, so check
-the top of a script before using it on another host.
-
-For the SGLang example, start a compatible server and send it a video request:
-
-```bash
-sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
-
-python3 examples/sglang/video_inference.py \
-  --model-path /path/to/model \
-  --video /absolute/path/to/video.mp4
-```
-
-The server must be able to read the same absolute video path. Add
-`--profile-output-dir /path/to/output` if you also want to call its profiling
-endpoints.
+Plots and the end-to-end comparison CSV are written to `plots/`. Use `--output`
+and `--plot-output` to choose different paths.

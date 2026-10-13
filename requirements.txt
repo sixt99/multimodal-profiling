@@ -1,0 +1,15 @@
+# Model downloads and analysis
+huggingface-hub
+matplotlib
+numpy
+pandas
+
+# Example clients and media utilities
+librosa
+opencv-python
+Pillow
+requests
+soundfile
+
+# PyTorch, torch-npu, vLLM-Omni, Diffusers, and SGLang are intentionally not
+# listed here because their versions depend on the selected runtime/container.

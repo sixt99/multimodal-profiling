@@ -63,7 +63,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        help="CSV path (default: <repo-dir>/analysis/end2end_comparison.csv).",
+        help="CSV path (default: <repo-dir>/plots/end2end_comparison.csv).",
     )
     parser.add_argument(
         "--plot-output",
@@ -633,7 +633,7 @@ def plot_comparisons(
     figure, axes = plt.subplots(
         3,
         len(models),
-        figsize=(figure_width, 15),
+        figsize=(figure_width * 0.9, 13.5),
         squeeze=False,
         sharex="col",
         sharey="row",
@@ -751,7 +751,7 @@ def main() -> int:
         args.output.expanduser().resolve()
         if args.output
         else Path(__file__).resolve().parent.parent
-        / "analysis"
+        / "plots"
         / "end2end_comparison.csv"
     )
     plot_output_path = (
