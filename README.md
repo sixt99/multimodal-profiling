@@ -63,7 +63,7 @@ profiles cover:
 Run the native baseline:
 
 ```bash
-ASCEND_RT_VISIBLE_DEVICES=6 \
+ASCEND_RT_VISIBLE_DEVICES=0 \
 ENABLE_MSPROF=1 \
 FCONV_ENABLE=0 \
 bash benchmark/run_i2v_sweep.sh
@@ -72,7 +72,7 @@ bash benchmark/run_i2v_sweep.sh
 Run the same sweep with Fconv:
 
 ```bash
-ASCEND_RT_VISIBLE_DEVICES=6 \
+ASCEND_RT_VISIBLE_DEVICES=0 \
 ENABLE_MSPROF=1 \
 FCONV_ENABLE=1 \
 FCONV_SOURCE_PATH=/workspace/ops-nn-fconv-9.1.0 \
