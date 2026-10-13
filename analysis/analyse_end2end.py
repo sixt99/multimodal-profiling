@@ -593,7 +593,7 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
             marker="o",
         )
         conv_speedup_axis.axhline(
-            1.0, color="black", linestyle="--", linewidth=1
+            1.0, color="red", linestyle="--", linewidth=1
         )
         if column == 0:
             conv_speedup_axis.set_ylabel("Convolution speedup (x)")
@@ -605,7 +605,7 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
             marker="o",
         )
         end2end_speedup_axis.axhline(
-            1.0, color="black", linestyle="--", linewidth=1
+            1.0, color="red", linestyle="--", linewidth=1
         )
         if column == 0:
             end2end_speedup_axis.set_ylabel("Operation-time speedup (x)")
