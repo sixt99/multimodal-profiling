@@ -666,12 +666,21 @@ def plot_comparisons(
         conv_speedup_axis = axes[1][column]
         end2end_speedup_axis = axes[2][column]
 
+        conv_share_axis.vlines(
+            x_positions,
+            [row["conv_%"] for row in ordered],
+            [row["fconv_conv_%"] for row in ordered],
+            color="0.6",
+            linewidth=1,
+            zorder=1,
+        )
         conv_share_axis.plot(
             x_positions,
             [row["conv_%"] for row in ordered],
             marker="o",
             markersize=7,
             linestyle="none",
+            zorder=2,
             label="Native",
         )
         conv_share_axis.plot(
@@ -680,6 +689,7 @@ def plot_comparisons(
             marker="^",
             markersize=7,
             linestyle="none",
+            zorder=2,
             label="Fconv",
         )
         conv_share_axis.set_title(model)
