@@ -94,6 +94,9 @@ endpoints.
 
 ## Build and install Fconv
 
+Fconv is a custom Ascend implementation of `Conv3d` designed primarily to
+accelerate FP32 convolutions, while also supporting FP16 and BF16.
+
 The Fconv benchmark needs both the custom CANN operator and its `fconv-npu`
 Python bridge. The commands below target CANN 9.1.0 and Ascend 910B, matching
 the environment used for these experiments.
@@ -154,6 +157,14 @@ profiles cover:
 - SANA-Video 2B 480p
 - Wan 2.1 VACE 1.3B
 - Wan 2.2 TI2V 5B
+
+These experiments target VAE execution in FP32. For Wan 2.2 in the vLLM-Omni
+container, verify that the VAE loader in
+`/vllm-workspace/vllm-omni/vllm_omni/diffusion/models/wan2_2/pipeline_wan2_2.py`
+passes `torch_dtype=torch.float32` to
+`DistributedAutoencoderKLWan.from_pretrained`. You can instead use
+`torch.float16` or `torch.bfloat16` to study FP16 or BF16; Fconv supports all
+three dtypes.
 
 Run the native baseline:
 
