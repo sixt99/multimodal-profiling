@@ -75,6 +75,14 @@ def parse_args() -> argparse.Namespace:
         type=int,
         help="Stop after analyzing this many successfully matched run pairs.",
     )
+    parser.add_argument(
+        "--histogram",
+        action="store_true",
+        help=(
+            "Plot metric distributions with experiment frequency on the Y-axis "
+            "instead of plotting individual experiment configurations."
+        ),
+    )
     return parser.parse_args()
 
 
@@ -509,7 +517,9 @@ def write_csv(rows: list[dict[str, object]], output_path: Path) -> None:
         )
 
 
-def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
+def plot_comparisons(
+    rows: list[dict[str, object]], output_path: Path, histogram: bool = False
+) -> None:
     if not rows:
         print("No matched pairs to plot", file=sys.stderr)
         return
@@ -536,6 +546,87 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
                 row["fconv_run"],
             )
         )
+
+    if histogram:
+        import numpy as np
+
+        metric_values = (
+            [
+                float(row[key])
+                for row in rows
+                for key in ("conv_%", "fconv_conv_%")
+            ],
+            [float(row["conv_speedup"]) for row in rows],
+            [float(row["end2end_speedup"]) for row in rows],
+        )
+        bin_edges = [np.histogram_bin_edges(values, bins="auto") for values in metric_values]
+        figure, axes = plt.subplots(
+            3,
+            len(models),
+            figsize=(max(8.0, 5.0 * len(models)), 13),
+            squeeze=False,
+            sharex="row",
+            sharey="row",
+        )
+
+        for column, model in enumerate(models):
+            ordered = rows_by_model[model]
+            conv_share_axis = axes[0][column]
+            conv_speedup_axis = axes[1][column]
+            end2end_speedup_axis = axes[2][column]
+
+            conv_share_axis.hist(
+                [float(row["conv_%"]) for row in ordered],
+                bins=bin_edges[0],
+                alpha=0.65,
+                label="Native",
+            )
+            conv_share_axis.hist(
+                [float(row["fconv_conv_%"]) for row in ordered],
+                bins=bin_edges[0],
+                alpha=0.65,
+                label="Fconv",
+            )
+            conv_share_axis.set_title(model)
+            conv_share_axis.set_xlabel("Convolution time (%)")
+            if column == 0:
+                conv_share_axis.set_ylabel("Frequency")
+                conv_share_axis.legend()
+
+            conv_speedup_axis.hist(
+                [float(row["conv_speedup"]) for row in ordered],
+                bins=bin_edges[1],
+                color="tab:purple",
+                alpha=0.8,
+            )
+            conv_speedup_axis.axvline(
+                1.0, color="red", linestyle="--", linewidth=1
+            )
+            conv_speedup_axis.set_xlabel("Convolution speedup (x)")
+            if column == 0:
+                conv_speedup_axis.set_ylabel("Frequency")
+
+            end2end_speedup_axis.hist(
+                [float(row["end2end_speedup"]) for row in ordered],
+                bins=bin_edges[2],
+                color="tab:green",
+                alpha=0.8,
+            )
+            end2end_speedup_axis.axvline(
+                1.0, color="red", linestyle="--", linewidth=1
+            )
+            end2end_speedup_axis.set_xlabel("Operation-time speedup (x)")
+            if column == 0:
+                end2end_speedup_axis.set_ylabel("Frequency")
+
+            for axis in axes[:, column]:
+                axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
+
+        figure.tight_layout()
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        figure.savefig(output_path, dpi=160, bbox_inches="tight")
+        plt.close(figure)
+        return
 
     model_widths = [max(4.0, 0.55 * len(rows_by_model[model])) for model in models]
     figure_width = min(60.0, max(10.0, sum(model_widths)))
@@ -650,7 +741,7 @@ def main() -> int:
     rows = build_comparisons(runs, results_dir, args.max_pairs)
     write_csv(rows, output_path)
     try:
-        plot_comparisons(rows, plot_output_path)
+        plot_comparisons(rows, plot_output_path, histogram=args.histogram)
     except RuntimeError as error:
         print(error, file=sys.stderr)
         return 2
