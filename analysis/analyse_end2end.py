@@ -392,7 +392,7 @@ def experiment_details(
         return (0, value) if isinstance(value, (int, float)) else (1, str(value))
 
     return model, label, tuple(
-        sortable(value) for value in (steps, frames, height, width)
+        sortable(value) for value in (height, width, frames, steps)
     )
 
 
@@ -647,8 +647,9 @@ def plot_comparisons(
         ordered = sorted(
             rows_by_model[model],
             key=lambda row: (
-                float(row["end2end_speedup"]),
                 row["_experiment_sort_key"],
+                row["run"],
+                row["fconv_run"],
             ),
         )
         base_labels = [str(row["_experiment_label"]) for row in ordered]
