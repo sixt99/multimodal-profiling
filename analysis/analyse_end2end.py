@@ -635,6 +635,7 @@ def plot_comparisons(
         len(models),
         figsize=(figure_width, 15),
         squeeze=False,
+        sharex="col",
         sharey="row",
         gridspec_kw={
             "height_ratios": [1.4, 1, 1],
@@ -642,10 +643,15 @@ def plot_comparisons(
         },
     )
 
-    def experiment_labels(
-        ordered_rows: list[dict[str, object]],
-    ) -> list[str]:
-        base_labels = [str(row["_experiment_label"]) for row in ordered_rows]
+    for column, model in enumerate(models):
+        ordered = sorted(
+            rows_by_model[model],
+            key=lambda row: (
+                float(row["end2end_speedup"]),
+                row["_experiment_sort_key"],
+            ),
+        )
+        base_labels = [str(row["_experiment_label"]) for row in ordered]
         label_totals = Counter(base_labels)
         label_counts: dict[str, int] = defaultdict(int)
         labels: list[str] = []
@@ -654,43 +660,26 @@ def plot_comparisons(
             if label_totals[label] > 1:
                 label = f"{label}\npair {label_counts[label]}"
             labels.append(label)
-        return labels
 
-    for column, model in enumerate(models):
-        model_rows = rows_by_model[model]
-        conv_share_rows = sorted(
-            model_rows,
-            key=lambda row: (float(row["conv_%"]), row["_experiment_sort_key"]),
-        )
-        conv_speedup_rows = sorted(
-            model_rows,
-            key=lambda row: (
-                float(row["conv_speedup"]),
-                row["_experiment_sort_key"],
-            ),
-        )
-        end2end_speedup_rows = sorted(
-            model_rows,
-            key=lambda row: (
-                float(row["end2end_speedup"]),
-                row["_experiment_sort_key"],
-            ),
-        )
-        x_positions = list(range(len(model_rows)))
+        x_positions = list(range(len(ordered)))
         conv_share_axis = axes[0][column]
         conv_speedup_axis = axes[1][column]
         end2end_speedup_axis = axes[2][column]
 
         conv_share_axis.plot(
             x_positions,
-            [row["conv_%"] for row in conv_share_rows],
+            [row["conv_%"] for row in ordered],
             marker="o",
+            markersize=7,
+            linestyle="none",
             label="Native",
         )
         conv_share_axis.plot(
             x_positions,
-            [row["fconv_conv_%"] for row in conv_share_rows],
+            [row["fconv_conv_%"] for row in ordered],
             marker="^",
+            markersize=7,
+            linestyle="none",
             label="Fconv",
         )
         conv_share_axis.set_title(model)
@@ -700,9 +689,11 @@ def plot_comparisons(
 
         conv_speedup_axis.plot(
             x_positions,
-            [row["conv_speedup"] for row in conv_speedup_rows],
+            [row["conv_speedup"] for row in ordered],
             color="tab:purple",
             marker="o",
+            markersize=7,
+            linestyle="none",
         )
         conv_speedup_axis.axhline(
             1.0, color="red", linestyle="--", linewidth=1
@@ -712,26 +703,20 @@ def plot_comparisons(
 
         end2end_speedup_axis.plot(
             x_positions,
-            [row["end2end_speedup"] for row in end2end_speedup_rows],
+            [row["end2end_speedup"] for row in ordered],
             color="tab:green",
             marker="o",
+            markersize=7,
+            linestyle="none",
         )
         end2end_speedup_axis.axhline(
             1.0, color="red", linestyle="--", linewidth=1
         )
         if column == 0:
             end2end_speedup_axis.set_ylabel("Operation-time speedup (x)")
-
-        for axis, ordered_rows in (
-            (conv_share_axis, conv_share_rows),
-            (conv_speedup_axis, conv_speedup_rows),
-            (end2end_speedup_axis, end2end_speedup_rows),
-        ):
-            axis.set_xlabel("Resolution | frames | steps")
-            axis.set_xticks(x_positions)
-            axis.set_xticklabels(
-                experiment_labels(ordered_rows), rotation=90, fontsize=8
-            )
+        end2end_speedup_axis.set_xlabel("Resolution | frames | steps")
+        end2end_speedup_axis.set_xticks(x_positions)
+        end2end_speedup_axis.set_xticklabels(labels, rotation=90, fontsize=8)
 
         for axis in axes[:, column]:
             axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
