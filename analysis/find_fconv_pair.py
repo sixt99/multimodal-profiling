@@ -61,14 +61,14 @@ def main() -> int:
     )
     parser.add_argument("run_dir", type=Path, help="Run directory containing run.json")
     parser.add_argument(
-        "--results-dir",
+        "--experiments-dir",
         type=Path,
         help="Directory to search (default: the run directory's parent)",
     )
     args = parser.parse_args()
 
     run_dir = args.run_dir.resolve()
-    results_dir = (args.results_dir or run_dir.parent).resolve()
+    experiments_dir = (args.experiments_dir or run_dir.parent).resolve()
 
     try:
         manifest = load_manifest(run_dir)
@@ -83,7 +83,7 @@ def main() -> int:
 
     exact_matches: list[Path] = []
     identity_matches: list[Path] = []
-    for manifest_path in sorted(results_dir.rglob("run.json")):
+    for manifest_path in sorted(experiments_dir.rglob("run.json")):
         candidate_dir = manifest_path.parent.resolve()
         if candidate_dir == run_dir:
             continue

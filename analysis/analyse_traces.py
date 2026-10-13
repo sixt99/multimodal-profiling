@@ -100,9 +100,9 @@ def parse_args() -> argparse.Namespace:
         )
     )
     parser.add_argument(
-        "--results-dir",
+        "--experiments-dir",
         type=Path,
-        default=repo_dir / "results",
+        default=repo_dir / "experiments",
         help="Directory searched recursively for op_summary*.csv files.",
     )
     parser.add_argument(
@@ -110,7 +110,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help=(
             "Base plot path; the dtype is appended to its stem "
-            "(default: <repo-dir>/plots/trace_analysis_<DTYPE>.png)."
+            "(default: <repo-dir>/results/trace_analysis_<DTYPE>.png)."
         ),
     )
     parser.add_argument(
@@ -130,13 +130,13 @@ def parse_args() -> argparse.Namespace:
         dest="shapes_csv",
         nargs="?",
         type=Path,
-        const=repo_dir / "analysis" / "shapes.csv",
+        const=repo_dir / "results" / "shapes.csv",
         help=(
             "Write one CSV row per native or Fconv shape. Missing native, "
             "Fconv, or speedup values are left empty. Rows are sorted by "
             "arithmetic intensity. The dtype is appended to the filename. "
             "If PATH is omitted, use "
-            "<repo-dir>/analysis/shapes_<DTYPE>.csv."
+            "<repo-dir>/results/shapes_<DTYPE>.csv."
         ),
     )
     parser.add_argument(
@@ -164,17 +164,17 @@ def dtype_selection_label(dtypes: tuple[str, ...]) -> str:
     return "/".join(dtype_display_name(dtype) for dtype in dtypes)
 
 
-def discover_trace_paths(results_dir: Path) -> list[Path]:
-    """Return every exported msprof op_summary CSV below results_dir."""
-    if not results_dir.is_dir():
-        raise FileNotFoundError(f"Results directory does not exist: {results_dir}")
+def discover_trace_paths(experiments_dir: Path) -> list[Path]:
+    """Return every exported msprof op_summary CSV below experiments_dir."""
+    if not experiments_dir.is_dir():
+        raise FileNotFoundError(f"Experiments directory does not exist: {experiments_dir}")
 
     paths = sorted(
-        path for path in results_dir.rglob("op_summary*.csv") if path.is_file()
+        path for path in experiments_dir.rglob("op_summary*.csv") if path.is_file()
     )
     if not paths:
         raise FileNotFoundError(
-            f"No op_summary*.csv files found below {results_dir}."
+            f"No op_summary*.csv files found below {experiments_dir}."
         )
     return paths
 
@@ -418,7 +418,7 @@ def native_layout_overhead_positions(
 
 def summarize_trace(
     path: Path,
-    results_dir: Path,
+    experiments_dir: Path,
     durations: np.ndarray,
     is_native: np.ndarray,
     is_fconv: np.ndarray,
@@ -436,7 +436,7 @@ def summarize_trace(
     conv_us = native_conv_us + fconv_us
 
     return {
-        "trace": str(path.relative_to(results_dir)),
+        "trace": str(path.relative_to(experiments_dir)),
         "total_ms": total_us / 1e3,
         "conv_ms": conv_us / 1e3,
         "conv_%": 100 * conv_us / total_us if total_us else 0.0,
@@ -449,7 +449,7 @@ def summarize_trace(
 
 def load_trace(
     path: Path,
-    results_dir: Path,
+    experiments_dir: Path,
     shape_cache: dict[
         tuple[str, str, str],
         tuple[int, str, float, int, int],
@@ -473,7 +473,7 @@ def load_trace(
         "TransData".casefold(), regex=False, na=False
     ).to_numpy()
     summary = summarize_trace(
-        path, results_dir, durations, is_native, is_fconv, is_layout_overhead
+        path, experiments_dir, durations, is_native, is_fconv, is_layout_overhead
     )
 
     formats = df["Input Formats"].astype(str).str.strip().to_numpy()
@@ -544,7 +544,7 @@ def load_trace(
             )
         records.append(
             {
-                "trace": str(path.relative_to(results_dir)),
+                "trace": str(path.relative_to(experiments_dir)),
                 GROUP_COL: shape,
                 KERNEL_COL: kernel,
                 DTYPE_COL: row_dtypes[position],
@@ -563,7 +563,7 @@ def load_trace(
 
 def build_combined_profiler_df(
     paths: list[Path],
-    results_dir: Path,
+    experiments_dir: Path,
     dtypes: tuple[str, ...] = SUPPORTED_DTYPES,
     progress_callback: Callable[[pd.DataFrame], None] | None = None,
 ) -> tuple[pd.DataFrame, list[dict[str, object]]]:
@@ -578,13 +578,13 @@ def build_combined_profiler_df(
     for trace_number, path in enumerate(paths, start=1):
         print(
             f"[{trace_number}/{trace_count}] Processing "
-            f"{path.relative_to(results_dir)}",
+            f"{path.relative_to(experiments_dir)}",
             flush=True,
         )
         try:
             frame, summary = load_trace(
                 path,
-                results_dir,
+                experiments_dir,
                 shape_cache,
                 dtypes,
             )
@@ -921,11 +921,11 @@ def plot_merged_trace(
 def main() -> int:
     args = parse_args()
     dtypes = selected_dtypes(args.dtype)
-    results_dir = args.results_dir.expanduser().resolve()
+    experiments_dir = args.experiments_dir.expanduser().resolve()
     output_base_path = (
         args.output.expanduser().resolve()
         if args.output
-        else Path(__file__).resolve().parent.parent / "plots" / "trace_analysis.png"
+        else Path(__file__).resolve().parent.parent / "results" / "trace_analysis.png"
     )
     shapes_base_path = (
         args.shapes_csv.expanduser().resolve()
@@ -942,14 +942,14 @@ def main() -> int:
     else:
         progress_callback = None
 
-    paths = discover_trace_paths(results_dir)
-    print(f"Discovered {len(paths)} op_summary file(s) below {results_dir}")
+    paths = discover_trace_paths(experiments_dir)
+    print(f"Discovered {len(paths)} op_summary file(s) below {experiments_dir}")
     for path in paths:
-        print(f"  {path.relative_to(results_dir)}")
+        print(f"  {path.relative_to(experiments_dir)}")
 
     combined_df, all_summary_rows = build_combined_profiler_df(
         paths,
-        results_dir,
+        experiments_dir,
         dtypes,
         progress_callback=progress_callback,
     )
@@ -958,7 +958,7 @@ def main() -> int:
             combined_df, dtypes, shapes_base_path
         )
     summary_base_path = (
-        Path(__file__).resolve().parent.parent / "analysis" / "convolution_share.csv"
+        Path(__file__).resolve().parent.parent / "results" / "convolution_share.csv"
     )
 
     for dtype in dtypes:

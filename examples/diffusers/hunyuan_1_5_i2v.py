@@ -17,7 +17,7 @@ def parse_args() -> argparse.Namespace:
         "--prompt",
         default="At midnight, Shanghai's skyscrapers come alive and dance flamenco.",
     )
-    parser.add_argument("--output", type=Path, default=Path("results/hunyuan_diffusers_i2v.mp4"))
+    parser.add_argument("--output", type=Path, default=Path("experiments/hunyuan_diffusers_i2v.mp4"))
     parser.add_argument("--device", default="npu:0")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--num-frames", type=int, default=121)

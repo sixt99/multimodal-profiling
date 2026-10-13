@@ -22,4 +22,4 @@ python3 "${SCRIPT_DIR}/text_to_video.py" \
   --fps "${FPS:-16}" \
   --vae-use-tiling \
   --enable-cpu-offload \
-  --output "${OUTPUT_PATH:-results/wan_t2v.mp4}"
+  --output "${OUTPUT_PATH:-experiments/wan_t2v.mp4}"

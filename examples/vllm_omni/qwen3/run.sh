@@ -8,7 +8,7 @@ export PYTHONUNBUFFERED=1
 #source /usr/local/Ascend/ascend-toolkit/set_env.sh
 #export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:${LD_PRELOAD:-}
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-OUTPUT_DIR="${OUTPUT_DIR:-results/qwen3}"
+OUTPUT_DIR="${OUTPUT_DIR:-experiments/qwen3}"
 mkdir -p "${OUTPUT_DIR}"
 python3 -u "${SCRIPT_DIR}/end2end.py" \
     --model-path "${MODEL_PATH:-/data/weights/Qwen3-Omni-30B-A3B-Instruct}" \

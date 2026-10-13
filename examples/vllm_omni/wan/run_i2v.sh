@@ -20,4 +20,4 @@ python3 "${SCRIPT_DIR}/image_to_video.py" \
   --fps "${FPS:-16}" \
   --vae-use-tiling \
   --enable-cpu-offload \
-  --output "${OUTPUT_PATH:-results/wan_i2v.mp4}"
+  --output "${OUTPUT_PATH:-experiments/wan_i2v.mp4}"

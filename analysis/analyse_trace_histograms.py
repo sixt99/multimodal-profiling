@@ -21,9 +21,9 @@ def parse_args() -> argparse.Namespace:
         )
     )
     parser.add_argument(
-        "--results-dir",
+        "--experiments-dir",
         type=Path,
-        default=repo_dir / "results",
+        default=repo_dir / "experiments",
         help="Directory searched recursively for op_summary*.csv files.",
     )
     parser.add_argument(
@@ -31,7 +31,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help=(
             "Base plot path; the dtype is appended to its stem "
-            "(default: <repo-dir>/plots/trace_histograms_<DTYPE>.png)."
+            "(default: <repo-dir>/results/trace_histograms_<DTYPE>.png)."
         ),
     )
     parser.add_argument(
@@ -183,20 +183,20 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
 def main() -> int:
     args = parse_args()
     dtypes = traces.selected_dtypes(args.dtype)
-    results_dir = args.results_dir.expanduser().resolve()
+    experiments_dir = args.experiments_dir.expanduser().resolve()
     output_base_path = (
         args.output.expanduser().resolve()
         if args.output
         else Path(__file__).resolve().parent.parent
-        / "plots"
+        / "results"
         / "trace_histograms.png"
     )
 
-    paths = traces.discover_trace_paths(results_dir)
-    print(f"Discovered {len(paths)} op_summary file(s) below {results_dir}")
+    paths = traces.discover_trace_paths(experiments_dir)
+    print(f"Discovered {len(paths)} op_summary file(s) below {experiments_dir}")
     combined_df, summaries = traces.build_combined_profiler_df(
         paths,
-        results_dir,
+        experiments_dir,
         dtypes,
     )
     print(f"Loaded {len(summaries)} qualifying trace file(s)")

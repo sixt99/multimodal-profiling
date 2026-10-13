@@ -27,7 +27,10 @@ It should print `True`.
 - `fconv/` contains the guarded Fconv integration.
 - `analysis/` contains the trace and end-to-end analysis scripts.
 - `examples/` contains smaller vLLM-Omni, Diffusers, SGLang, and Helios examples.
-- `results/` and `plots/` contain generated output and are ignored by Git.
+- `experiments/` contains raw benchmark runs.
+- `results/` contains generated plots and CSV summaries.
+
+Both output directories are ignored by Git.
 
 ## Setup
 
@@ -187,7 +190,7 @@ ENABLE_CPU_OFFLOAD=1
 ENABLE_TORCH_PROFILER=0
 ```
 
-Each run gets its own directory under `results/`, containing `run.json`, the
+Each run gets its own directory under `experiments/`, containing `run.json`, the
 generated video, and any profiler output. The sweep prints progress as it runs
 and continues if one configuration fails.
 
@@ -211,7 +214,7 @@ RUNNER=/path/to/image_to_video.py bash benchmark/run_i2v_sweep.sh
 Compare convolution kernels and matched shapes:
 
 ```bash
-python3 analysis/analyse_traces.py --results-dir results
+python3 analysis/analyse_traces.py --experiments-dir experiments
 ```
 
 You can restrict this to one dtype with `--dtype BF16` or `--dtype FP32`.
@@ -219,20 +222,20 @@ You can restrict this to one dtype with `--dtype BF16` or `--dtype FP32`.
 Generate histogram views of the same trace data:
 
 ```bash
-python3 analysis/analyse_trace_histograms.py --results-dir results
+python3 analysis/analyse_trace_histograms.py --experiments-dir experiments
 ```
 
 Compare matching native and Fconv runs:
 
 ```bash
-python3 analysis/analyse_end2end.py --results-dir results
+python3 analysis/analyse_end2end.py --experiments-dir experiments
 ```
 
 For histograms or a smaller test set:
 
 ```bash
-python3 analysis/analyse_end2end.py --results-dir results --histogram
-python3 analysis/analyse_end2end.py --results-dir results --max-pairs 10
+python3 analysis/analyse_end2end.py --experiments-dir experiments --histogram
+python3 analysis/analyse_end2end.py --experiments-dir experiments --max-pairs 10
 ```
 
 The end-to-end script matches runs with the same model and generation settings.
@@ -241,5 +244,5 @@ Its total time is the sum of the hardware-operation durations reported by
 that total. Native convolution accounting also includes the nearby `TransData`
 operations selected by the analysis.
 
-Plots and the end-to-end comparison CSV are written to `plots/`. Use `--output`
-and `--plot-output` to choose different paths.
+All generated plots and CSV files are written to `results/`. Use the scripts'
+output options to choose different paths.

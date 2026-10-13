@@ -6,7 +6,7 @@ export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0}"
 RUNNER="${RUNNER:-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
 MODEL_PATH="${MODEL_PATH:-/data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled}"
 IMAGE_PATH="${IMAGE_PATH:-media/shanghai.png}"
-OUTPUT_PATH="${OUTPUT_PATH:-results/hunyuan_vllm_omni_i2v.mp4}"
+OUTPUT_PATH="${OUTPUT_PATH:-experiments/hunyuan_vllm_omni_i2v.mp4}"
 DEFAULT_PROMPT="At midnight, Shanghai's skyscrapers come alive and dance flamenco."
 PROMPT="${PROMPT:-${DEFAULT_PROMPT}}"
 

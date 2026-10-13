@@ -177,12 +177,12 @@ def experiment_identity(
 
 
 def find_completed_run(
-    results_dir: Path, identity: dict[str, object]
+    experiments_dir: Path, identity: dict[str, object]
 ) -> Path | None:
-    if not results_dir.is_dir():
+    if not experiments_dir.is_dir():
         return None
 
-    for manifest_path in sorted(results_dir.rglob("run.json")):
+    for manifest_path in sorted(experiments_dir.rglob("run.json")):
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
@@ -400,13 +400,13 @@ def main() -> int:
     # A previously cleaned run cannot satisfy a request for the complete
     # profiler artifact set, so preservation requests always execute.
     if args.skip_existing and not args.keep_msprof_output:
-        existing_manifest = find_completed_run(repo_dir / "results", identity)
+        existing_manifest = find_completed_run(repo_dir / "experiments", identity)
         if existing_manifest is not None:
             print(f"Skipping existing completed experiment: {existing_manifest.parent}")
             return SKIPPED_EXISTING_RETURN_CODE
 
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")
-    run_dir = repo_dir / "results" / timestamp
+    run_dir = repo_dir / "experiments" / timestamp
     output_path = run_dir / "output.mp4"
     manifest_path = run_dir / "run.json"
     run_dir.mkdir(parents=True, exist_ok=False)

@@ -55,20 +55,20 @@ def parse_args() -> argparse.Namespace:
         )
     )
     parser.add_argument(
-        "--results-dir",
+        "--experiments-dir",
         type=Path,
-        default=repo_dir / "results",
+        default=repo_dir / "experiments",
         help="Directory searched recursively for timestamped run directories.",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        help="CSV path (default: <repo-dir>/plots/end2end_comparison.csv).",
+        help="CSV path (default: <repo-dir>/results/end2end_comparison.csv).",
     )
     parser.add_argument(
         "--plot-output",
         type=Path,
-        help="Plot path (default: <repo-dir>/plots/end2end_comparison.png).",
+        help="Plot path (default: <repo-dir>/results/end2end_comparison.png).",
     )
     parser.add_argument(
         "--max-pairs",
@@ -155,11 +155,11 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
     )
 
 
-def discover_runs(results_dir: Path) -> list[Run]:
+def discover_runs(experiments_dir: Path) -> list[Run]:
     runs: list[Run] = []
     for directory in sorted(
         path
-        for path in results_dir.rglob("*")
+        for path in experiments_dir.rglob("*")
         if path.is_dir() and RUN_DIRECTORY_RE.fullmatch(path.name)
     ):
         manifest_path = directory / "run.json"
@@ -370,8 +370,8 @@ def restrict_to_eligible_convolutions(
     )
 
 
-def relative_paths(paths: list[Path], results_dir: Path) -> str:
-    return ";".join(str(path.relative_to(results_dir)) for path in paths)
+def relative_paths(paths: list[Path], experiments_dir: Path) -> str:
+    return ";".join(str(path.relative_to(experiments_dir)) for path in paths)
 
 
 def experiment_details(
@@ -396,7 +396,7 @@ def experiment_details(
     )
 
 
-def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, object]:
+def comparison_row(before: Run, after: Run, experiments_dir: Path) -> dict[str, object]:
     before_traces, before_stats = summarize_run(before)
     after_traces, after_stats = summarize_run(after)
     before_durations = convolution_durations(before_traces)
@@ -421,10 +421,10 @@ def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, obje
 
     row: dict[str, object] = {
         "model": model,
-        "run": str(before.directory.relative_to(results_dir)),
-        "fconv_run": str(after.directory.relative_to(results_dir)),
-        "trace": relative_paths(before_traces, results_dir),
-        "fconv_trace": relative_paths(after_traces, results_dir),
+        "run": str(before.directory.relative_to(experiments_dir)),
+        "fconv_run": str(after.directory.relative_to(experiments_dir)),
+        "trace": relative_paths(before_traces, experiments_dir),
+        "fconv_trace": relative_paths(after_traces, experiments_dir),
         "unique_conv_shapes": len(eligible_shapes),
         "fconv_unique_conv_shapes": len(eligible_shapes),
         "fconv_only_unique_conv_shapes": len(after_only_shapes),
@@ -449,7 +449,7 @@ def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, obje
 
 def build_comparisons(
     runs: list[Run],
-    results_dir: Path,
+    experiments_dir: Path,
     max_pairs: int | None = None,
 ) -> list[dict[str, object]]:
     grouped: dict[str, dict[int, list[Run]]] = defaultdict(
@@ -463,7 +463,7 @@ def build_comparisons(
         variants = grouped[match_key]
         for before, after in product(variants[0], variants[1]):
             try:
-                row = comparison_row(before, after, results_dir)
+                row = comparison_row(before, after, experiments_dir)
                 rows.append(row)
                 print(
                     f"Matched pair {len(rows)}: native: {before.directory} "
@@ -743,27 +743,27 @@ def main() -> int:
     if args.max_pairs is not None and args.max_pairs <= 0:
         print("--max-pairs must be a positive integer", file=sys.stderr)
         return 2
-    results_dir = args.results_dir.expanduser().resolve()
-    if not results_dir.is_dir():
-        print(f"Results directory does not exist: {results_dir}", file=sys.stderr)
+    experiments_dir = args.experiments_dir.expanduser().resolve()
+    if not experiments_dir.is_dir():
+        print(f"Experiments directory does not exist: {experiments_dir}", file=sys.stderr)
         return 2
     output_path = (
         args.output.expanduser().resolve()
         if args.output
         else Path(__file__).resolve().parent.parent
-        / "plots"
+        / "results"
         / "end2end_comparison.csv"
     )
     plot_output_path = (
         args.plot_output.expanduser().resolve()
         if args.plot_output
         else Path(__file__).resolve().parent.parent
-        / "plots"
+        / "results"
         / "end2end_comparison.png"
     )
 
-    runs = discover_runs(results_dir)
-    rows = build_comparisons(runs, results_dir, args.max_pairs)
+    runs = discover_runs(experiments_dir)
+    rows = build_comparisons(runs, experiments_dir, args.max_pairs)
     write_csv(rows, output_path)
     try:
         plot_comparisons(rows, plot_output_path, histogram=args.histogram)
