@@ -373,13 +373,13 @@ def experiment_details(
     width = parameters.get("width", "?")
     frames = parameters.get("num_frames", "?")
     steps = parameters.get("num_inference_steps", "?")
-    label = f"{model}\n{height}x{width}\n{frames} frames | {steps} steps"
+    label = f"{height}x{width}\n{frames} frames | {steps} steps"
 
     def sortable(value: object) -> tuple[int, object]:
         return (0, value) if isinstance(value, (int, float)) else (1, str(value))
 
     return model, label, tuple(
-        sortable(value) for value in (model, height, width, frames, steps)
+        sortable(value) for value in (frames, steps, height, width)
     )
 
 
@@ -513,78 +513,105 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
             f"Cannot create plot because {error.name} is not installed"
         ) from error
 
-    ordered = sorted(
-        rows,
-        key=lambda row: (row["_experiment_sort_key"], row["run"], row["fconv_run"]),
-    )
-    base_labels = [str(row["_experiment_label"]) for row in ordered]
-    label_totals = Counter(base_labels)
-    label_counts: dict[str, int] = defaultdict(int)
-    labels: list[str] = []
-    for label in base_labels:
-        label_counts[label] += 1
-        if label_totals[label] > 1:
-            label = f"{label}\npair {label_counts[label]}"
-        labels.append(label)
+    rows_by_model: dict[str, list[dict[str, object]]] = defaultdict(list)
+    for row in rows:
+        rows_by_model[str(row["model"])].append(row)
+    models = sorted(rows_by_model, key=str.casefold)
+    for model in models:
+        rows_by_model[model].sort(
+            key=lambda row: (
+                row["_experiment_sort_key"],
+                row["run"],
+                row["fconv_run"],
+            )
+        )
 
-    x_positions = list(range(len(ordered)))
-    figure_width = max(14.0, min(40.0, 0.65 * len(ordered)))
+    model_widths = [max(4.0, 0.55 * len(rows_by_model[model])) for model in models]
+    figure_width = min(60.0, max(10.0, sum(model_widths)))
     figure, axes = plt.subplots(
         3,
-        1,
+        len(models),
         figsize=(figure_width, 15),
-        sharex=True,
-        gridspec_kw={"height_ratios": [1.4, 1, 1]},
-    )
-    conv_share_axis, conv_speedup_axis, end2end_speedup_axis = axes
-
-    conv_share_axis.plot(
-        x_positions,
-        [row["conv_%"] for row in ordered],
-        marker="o",
-        label="Native paired shapes",
-    )
-    conv_share_axis.plot(
-        x_positions,
-        [row["fconv_conv_%"] for row in ordered],
-        marker="^",
-        label="Fconv paired shapes",
-    )
-    conv_share_axis.set_ylabel("Paired convolution time (%)")
-    conv_share_axis.set_title("Paired convolution share of total profiled time")
-    conv_share_axis.legend()
-
-    conv_speedup_axis.plot(
-        x_positions,
-        [row["conv_speedup"] for row in ordered],
-        color="tab:purple",
-        marker="o",
-    )
-    conv_speedup_axis.axhline(1.0, color="black", linestyle="--", linewidth=1)
-    conv_speedup_axis.set_ylabel("Speedup (x)")
-    conv_speedup_axis.set_title(
-        "Paired convolution speedup (native conv_ms / Fconv conv_ms)"
+        squeeze=False,
+        sharex="col",
+        sharey="row",
+        gridspec_kw={
+            "height_ratios": [1.4, 1, 1],
+            "width_ratios": model_widths,
+        },
     )
 
-    end2end_speedup_axis.plot(
-        x_positions,
-        [row["end2end_speedup"] for row in ordered],
-        color="tab:green",
-        marker="o",
-    )
-    end2end_speedup_axis.axhline(1.0, color="black", linestyle="--", linewidth=1)
-    end2end_speedup_axis.set_ylabel("Speedup (x)")
-    end2end_speedup_axis.set_title(
-        "Total profiled operation-time speedup "
-        "(standard total_ms / Fconv-run total_ms)"
-    )
-    end2end_speedup_axis.set_xlabel("Experiment (model, resolution, frames, steps)")
-    end2end_speedup_axis.set_xticks(x_positions)
-    end2end_speedup_axis.set_xticklabels(labels, rotation=90, fontsize=8)
+    for column, model in enumerate(models):
+        ordered = rows_by_model[model]
+        base_labels = [str(row["_experiment_label"]) for row in ordered]
+        label_totals = Counter(base_labels)
+        label_counts: dict[str, int] = defaultdict(int)
+        labels: list[str] = []
+        for label in base_labels:
+            label_counts[label] += 1
+            if label_totals[label] > 1:
+                label = f"{label}\npair {label_counts[label]}"
+            labels.append(label)
 
-    for axis in axes:
-        axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
-    figure.tight_layout()
+        x_positions = list(range(len(ordered)))
+        conv_share_axis = axes[0][column]
+        conv_speedup_axis = axes[1][column]
+        end2end_speedup_axis = axes[2][column]
+
+        conv_share_axis.plot(
+            x_positions,
+            [row["conv_%"] for row in ordered],
+            marker="o",
+            label="Native paired shapes",
+        )
+        conv_share_axis.plot(
+            x_positions,
+            [row["fconv_conv_%"] for row in ordered],
+            marker="^",
+            label="Fconv paired shapes",
+        )
+        conv_share_axis.set_title(model, fontweight="bold")
+        if column == 0:
+            conv_share_axis.set_ylabel("Paired convolution time (%)")
+            conv_share_axis.legend()
+
+        conv_speedup_axis.plot(
+            x_positions,
+            [row["conv_speedup"] for row in ordered],
+            color="tab:purple",
+            marker="o",
+        )
+        conv_speedup_axis.axhline(
+            1.0, color="black", linestyle="--", linewidth=1
+        )
+        if column == 0:
+            conv_speedup_axis.set_ylabel("Convolution speedup (x)")
+
+        end2end_speedup_axis.plot(
+            x_positions,
+            [row["end2end_speedup"] for row in ordered],
+            color="tab:green",
+            marker="o",
+        )
+        end2end_speedup_axis.axhline(
+            1.0, color="black", linestyle="--", linewidth=1
+        )
+        if column == 0:
+            end2end_speedup_axis.set_ylabel("Operation-time speedup (x)")
+        end2end_speedup_axis.set_xlabel("Resolution | frames | steps")
+        end2end_speedup_axis.set_xticks(x_positions)
+        end2end_speedup_axis.set_xticklabels(labels, rotation=90, fontsize=8)
+
+        for axis in axes[:, column]:
+            axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
+
+    figure.suptitle(
+        "Fconv comparison by model\n"
+        "Rows: paired convolution share, paired convolution speedup, "
+        "total profiled operation-time speedup",
+        fontsize=14,
+    )
+    figure.tight_layout(rect=(0, 0, 1, 0.95))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=160, bbox_inches="tight")
     plt.close(figure)
