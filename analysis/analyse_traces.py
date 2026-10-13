@@ -822,18 +822,13 @@ def plot_merged_trace(
         if rows.empty:
             continue
         style = KERNEL_STYLES[kernel]
-        label = (
-            f"Fconv: TFLOP/s (direct ND layout; {len(rows)} points)"
-            if kernel == FCONV_KERNEL_NAME
-            else f"Conv3DV2: TFLOP/s (with layout overhead; {len(rows)} points)"
-        )
         axis.scatter(
             rows[GROUP_COL].map(shape_intensities),
             rows["tflops"],
             s=MARKERSIZE * 3,
             color=style["color"],
             marker=style["marker"],
-            label=label,
+            label=kernel,
             zorder=5,
         )
 
@@ -910,7 +905,6 @@ def plot_merged_trace(
         color="gray",
     )
     speedup_axis.minorticks_off()
-    speedup_axis.legend(loc="upper left")
     figure.tight_layout()
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
