@@ -1,93 +1,66 @@
 # Multimodal profiling on Ascend
 
-This repository contains reproducible image-to-video benchmark sweeps, guarded
-Fconv integration, Ascend `msprof` collection, and analysis scripts for
-comparing native `Conv3DV2` execution with Fconv. It also includes smaller
-vLLM-Omni, Diffusers, SGLang, and Helios examples under
-[`examples/`](examples/README.md).
+This repository benchmarks video-generation workloads on Ascend, with a focus
+on comparing native `Conv3DV2` kernels against
+[Fconv](https://github.com/huawei-cpl-zurich/ops-nn-fconv-9.1.0). It includes
+repeatable image-to-video sweeps, `msprof` collection, analysis scripts, and a
+few standalone examples.
 
-## Tested environment
+The experiments were run with:
 
-The current benchmark work was performed with:
+- `quay.io/ascend/vllm-omni:v0.30.0`
+- [huawei-cpl-zurich/ops-nn-fconv-9.1.0](https://github.com/huawei-cpl-zurich/ops-nn-fconv-9.1.0)
 
-- Fconv source: [huawei-cpl-zurich/ops-nn-fconv-9.1.0](https://github.com/huawei-cpl-zurich/ops-nn-fconv-9.1.0)
-- Container image: `quay.io/ascend/vllm-omni:v0.30.0`
-- Local image ID used during testing: `96c8901953db`
-- Reported image size: approximately `23.4 GB`
-
-The image ID is a local Docker identifier, not a portable registry digest. NPU
-driver devices, `/data`, and the repository must be mounted into the container
-according to the host's Ascend setup.
-
-The environment should satisfy:
+You will need an Ascend host with the NPU devices, `/data`, and this repository
+mounted into the container. A quick environment check is:
 
 ```bash
 python3 -c "import torch, torch_npu; print(torch.npu.is_available())"
 ```
 
-which should print `True`.
+It should print `True`.
 
-## Repository layout
+## What is where
 
-- `benchmark/run_i2v_sweep.sh`: defines and launches the experiment matrix.
-- `benchmark/run_i2v.py`: executes one run, writes its manifest, and optionally
-  invokes `msprof` or the Torch profiler.
-- `examples/fconv/`: guarded `torch.nn.Conv3d` to Fconv integration.
-- `analysis/analyse_traces.py`: per-dtype convolution throughput and paired
-  shape speedup analysis.
-- `analysis/analyse_trace_histograms.py`: histogram view of the trace results.
-- `analysis/analyse_end2end.py`: pairs otherwise-identical Native and Fconv
-  runs and compares convolution share, convolution speedup, and total profiled
-  operation-time speedup.
-- `results/`: generated run directories; ignored by Git.
-- `plots/`: generated figures; ignored by Git.
+- `benchmark/run_i2v_sweep.sh` defines the experiment matrix.
+- `benchmark/run_i2v.py` runs one experiment and writes its metadata.
+- `examples/fconv/` contains the guarded Fconv integration.
+- `analysis/` contains the trace and end-to-end analysis scripts.
+- `examples/` contains smaller vLLM-Omni, Diffusers, SGLang, and Helios examples.
+- `results/` and `plots/` contain generated output and are ignored by Git.
 
-## Install analysis and download dependencies
+## Setup
 
-The inference environment supplies the Ascend PyTorch and vLLM-Omni stack.
-The repository utilities additionally use:
+The container already provides PyTorch, torch-npu, and vLLM-Omni. Install the
+extra packages used by the helper and analysis scripts:
 
 ```bash
 python3 -m pip install huggingface_hub numpy pandas matplotlib requests opencv-python
 ```
 
-Download the four checkpoints represented by the sweep profiles:
+See which models will be downloaded, then download them:
 
 ```bash
 python3 download_models.py --dry-run
 python3 download_models.py
 ```
 
-By default they are stored below `/data/weights`. Use `--output-dir` or
-`MODEL_DIR` to select another root.
+Models are stored under `/data/weights` by default. Use `--output-dir` or
+`MODEL_DIR` to change that location.
 
-## Configure the image-to-video sweep
+## Run the image-to-video benchmark
 
-Edit the marked section at the top of
-[`benchmark/run_i2v_sweep.sh`](benchmark/run_i2v_sweep.sh). The available
-profiles are:
+Edit the small configuration section at the top of
+[`benchmark/run_i2v_sweep.sh`](benchmark/run_i2v_sweep.sh) to choose models,
+images, prompts, resolutions, frame counts, and inference steps. The supplied
+profiles cover:
 
-- `HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled`
-- `SANA-Video_2B_480p_diffusers`
-- `Wan2.1-VACE-1.3B-diffusers`
-- `Wan2.2-TI2V-5B-Diffusers`
+- HunyuanVideo 1.5 480p I2V step-distilled
+- SANA-Video 2B 480p
+- Wan 2.1 VACE 1.3B
+- Wan 2.2 TI2V 5B
 
-The script forms the Cartesian product of each selected model's resolutions,
-frame counts, inference steps, FPS values, images, prompts, and repetitions.
-It prints progress as `[current/total]` and continues past failed runs.
-
-The default vLLM-Omni runner is:
-
-```text
-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py
-```
-
-Override it with `RUNNER=/another/path/image_to_video.py` when the checkout is
-mounted elsewhere.
-
-## Run the benchmarks
-
-Run the Native baseline with `msprof`:
+Run the native baseline:
 
 ```bash
 ASCEND_RT_VISIBLE_DEVICES=6 \
@@ -96,7 +69,7 @@ FCONV_ENABLE=0 \
 bash benchmark/run_i2v_sweep.sh
 ```
 
-Run the matching Fconv sweep:
+Run the same sweep with Fconv:
 
 ```bash
 ASCEND_RT_VISIBLE_DEVICES=6 \
@@ -108,158 +81,111 @@ bash examples/fconv/run_with_fconv.sh \
   bash benchmark/run_i2v_sweep.sh
 ```
 
-`run_with_fconv.sh` defaults Fconv to enabled, installs the Python
-`sitecustomize` bridge, and prints Fconv/fallback counts at process exit. The
-sweep records the Git commit from `FCONV_SOURCE_PATH` in each Fconv-enabled
-`run.json`; that path identifies source provenance and does not select or alter
-the installed Python package.
+`FCONV_ALLOW_DTYPE_CAST=0` prevents the bridge from silently casting BF16 or
+FP16 convolutions to FP32. This is the right setting for a direct performance
+comparison. `FCONV_SOURCE_PATH` is only used to record the Fconv Git commit in
+`run.json`; it does not change which package is installed.
 
-`FCONV_ALLOW_DTYPE_CAST=0` prevents implicit BF16/FP16-to-FP32 bridge casts.
-Use `1` only when deliberately testing that compatibility path, not for a
-meaningful performance comparison.
-
-Useful sweep controls include:
+Useful options:
 
 ```bash
-REPETITIONS=3             # repeat every configuration
-SKIP_EXISTING=true        # skip an equivalent completed run
+REPETITIONS=3
+SKIP_EXISTING=true
 VAE_USE_TILING=true
 ENABLE_CPU_OFFLOAD=true
 ENABLE_TORCH_PROFILER=false
 ```
 
-### Preserve complete `msprof` output
+Each run gets its own directory under `results/`, containing `run.json`, the
+generated video, and any profiler output. The sweep prints progress as it runs
+and continues if one configuration fails.
 
-By default, successful profiled runs retain the `op_summary` CSV files needed
-by the analyses and delete the much larger remaining `msprof` export. Preserve
-the complete profiler directory with:
+By default, successful `msprof` runs keep the operation-summary CSV files and
+remove the rest of the much larger profiler export. To keep everything:
 
 ```bash
-ENABLE_MSPROF=true \
 KEEP_MSPROF_OUTPUT=true \
+ENABLE_MSPROF=true \
 bash benchmark/run_i2v_sweep.sh
 ```
 
-Each run is stored under `results/<timestamp>/` and includes `run.json`, the
-generated video when successful, and profiler artifacts when profiling is
-enabled. The manifest records parameters, environment details, commands,
-status, and Fconv metadata.
+If vLLM-Omni is mounted somewhere else, override the runner path:
+
+```bash
+RUNNER=/path/to/image_to_video.py bash benchmark/run_i2v_sweep.sh
+```
 
 ## Analyse the results
 
-### Kernel and shape analysis
-
-Generate per-dtype trace plots and CSV summaries:
+Compare convolution kernels and matched shapes:
 
 ```bash
 python3 analysis/analyse_traces.py --results-dir results
 ```
 
-Restrict analysis to one dtype when desired:
+You can restrict this to one dtype with `--dtype BF16` or `--dtype FP32`.
 
-```bash
-python3 analysis/analyse_traces.py --results-dir results --dtype BF16
-```
-
-Generate histogram versions:
+Generate histogram views of the same trace data:
 
 ```bash
 python3 analysis/analyse_trace_histograms.py --results-dir results
 ```
 
-These scripts compare canonical convolution shapes and compute Fconv speedup
-only for shapes observed in both implementations.
-
-### Paired Native/Fconv analysis
-
-Match otherwise-identical completed runs and generate the comparison CSV and
-plot:
+Compare matching native and Fconv runs:
 
 ```bash
 python3 analysis/analyse_end2end.py --results-dir results
 ```
 
-Generate frequency histograms instead of the configuration-indexed plot:
+For histograms or a smaller test set:
 
 ```bash
 python3 analysis/analyse_end2end.py --results-dir results --histogram
+python3 analysis/analyse_end2end.py --results-dir results --max-pairs 10
 ```
 
-For a quick subset, add `--max-pairs N`. Explicit `--output` and
-`--plot-output` paths override the defaults.
+The end-to-end script matches runs with the same model and generation settings.
+Its total time is the sum of the hardware-operation durations reported by
+`msprof`, not wall-clock time. Convolution time is shown as a percentage of
+that total. Native convolution accounting also includes the nearby `TransData`
+operations selected by the analysis.
 
-The end-to-end analysis uses the sum of all hardware-operation durations in
-the `op_summary` files, not wall-clock time and not the difference between the
-first and last timestamps. “Convolution time (%)” is the eligible paired
-convolution duration divided by that total operation-duration sum. Native
-convolution accounting also includes the neighboring `TransData` overhead
-selected by the analysis. Default outputs are:
+Plots are written to `plots/`; the end-to-end comparison table is written to
+`analysis/end2end_comparison.csv`. Use `--output` and `--plot-output` to
+choose different paths.
 
-```text
-analysis/end2end_comparison.csv
-plots/end2end_comparison.png
-plots/trace_analysis_<DTYPE>.png
-plots/trace_histograms_<DTYPE>.png
-```
+## Other examples
 
-## Run individual examples
-
-The complete index is [`examples/README.md`](examples/README.md). Common entry
-points include:
+See [`examples/README.md`](examples/README.md) for the complete list. Common
+entry points are:
 
 ```bash
 # Wan image-to-video with vLLM-Omni
 bash examples/vllm_omni/wan/run_i2v.sh
 
-# HunyuanVideo-1.5 image-to-video with vLLM-Omni
+# HunyuanVideo 1.5 image-to-video with vLLM-Omni
 bash examples/vllm_omni/hunyuan_1_5/run_i2v.sh
 
 # Qwen2.5-Omni video input
 bash examples/vllm_omni/qwen2_5/run_video.sh
 
-# Synthetic video for SGLang testing
+# Generate a small synthetic video for testing
 python3 examples/common/generate_test_video.py
 ```
 
-All launchers expose machine-specific paths and settings through environment
-variables; inspect the small launcher before running it on a new host.
+The launchers keep machine-specific paths in environment variables, so check
+the top of a script before using it on another host.
 
-## SGLang video example
-
-Start a compatible SGLang server:
+For the SGLang example, start a compatible server and send it a video request:
 
 ```bash
-export NO_PROXY="localhost,127.0.0.1,0.0.0.0,::1"
-export no_proxy="$NO_PROXY"
 sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
-```
 
-Then send a video request:
-
-```bash
 python3 examples/sglang/video_inference.py \
   --model-path /path/to/model \
   --video /absolute/path/to/video.mp4
 ```
 
-Add `--profile-output-dir /path/to/output` to call the server's profiling
-endpoints. The video path is converted to a `file://` URI, so the SGLang server
-must be able to access the same absolute path. Use `--activities` to override
-the default `NPU` profiler activity if required by a different server build.
-
-For serving throughput and latency benchmarks, use `python3 -m
-sglang.bench_serving` from the installed SGLang package. If video preprocessing
-fails with `AclNN_Parameter_Error(EZ1001)`, try starting the server with
-`--disable-fast-image-processor`.
-
-## Profiling notes
-
-- `msprof` can profile an arbitrary command with
-  `msprof --application="python3 script.py"`.
-- `op_statistic_*.csv` summarizes operation categories.
-- `op_summary_*.csv` contains individual NPU operations and is the input used
-  by this repository's trace analyses.
-- Perfetto (`https://ui.perfetto.dev/`) and MindStudio Insight can display
-  exported timelines.
-- Torch profiling is useful for Python stacks and memory behavior but adds
-  overhead. The sweep keeps it disabled unless explicitly requested.
+The server must be able to read the same absolute video path. Add
+`--profile-output-dir /path/to/output` if you also want to call its profiling
+endpoints.
