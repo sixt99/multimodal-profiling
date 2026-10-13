@@ -1,6 +1,23 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
+# Runtime overrides can be placed before the launch command.
+# Boolean overrides accept only 0 (disabled) or 1 (enabled):
+#   - FCONV_ENABLE
+#   - ENABLE_MSPROF
+#   - ENABLE_TORCH_PROFILER
+#   - KEEP_MSPROF_OUTPUT
+#   - VAE_USE_TILING
+#   - ENABLE_CPU_OFFLOAD
+#   - SKIP_EXISTING
+# Other overrides:
+#   - ASCEND_RT_VISIBLE_DEVICES
+#   - RUNNER
+#   - REPETITIONS
+#   - SEED
+#   - FCONV_SOURCE_PATH
+# When FCONV_ENABLE=1, use fconv/run_with_fconv.sh to load the Python bridge.
+
 # --------------------- MODIFY THIS SECTION ---------------------
 # Every possible combination of each model's selected parameter lists is tested.
 # /data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled
@@ -9,6 +26,9 @@ set -uo pipefail
 # /data/weights/Wan2.2-TI2V-5B-Diffusers
 MODELS=(
     /data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled
+    /data/weights/SANA-Video_2B_480p_diffusers
+    /data/weights/Wan2.1-VACE-1.3B-diffusers
+    /data/weights/Wan2.2-TI2V-5B-Diffusers
 )
 IMAGES=(
     "media/shanghai.png"
@@ -51,14 +71,6 @@ configure_model() {
             ;;
         *wan2.1-vace-1.3b-diffusers*)
             MODEL_PROFILE="Wan2.1 VACE 1.3B I2V"
-            # Use the same resolution matrix as the other models so results
-            # remain directly comparable across pipelines.
-            MODEL_RESOLUTIONS=(
-                "480x832" "832x480"
-                "512x768"
-                "576x768" "768x576"
-                "640x640"
-            )
             # All temporal lengths satisfy Wan's 4k+1 frame requirement. The
             # first two expose scaling behavior; 81 frames is the reference.
             MODEL_NUM_FRAMES=(33 49 81)
@@ -92,6 +104,22 @@ configure_model() {
     esac
 }
 
+REPETITIONS="${REPETITIONS:-1}"
+SEED="${SEED:-42}"
+SKIP_EXISTING="${SKIP_EXISTING:-1}"
+FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-/workspace/ops-nn-fconv-9.1.0}"
+export FCONV_ENABLE="${FCONV_ENABLE:-0}"
+
+export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-7}"
+RUNNER="${RUNNER:-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
+ENABLE_MSPROF="${ENABLE_MSPROF:-0}"
+ENABLE_TORCH_PROFILER="${ENABLE_TORCH_PROFILER:-0}"
+KEEP_MSPROF_OUTPUT="${KEEP_MSPROF_OUTPUT:-0}"
+VAE_USE_TILING="${VAE_USE_TILING:-1}"
+ENABLE_CPU_OFFLOAD="${ENABLE_CPU_OFFLOAD:-1}"
+
+# --------------------- DO NOT MODIFY BELOW ---------------------
+
 print_model_configuration() {
     echo "  $(basename "$1")"
     echo "    Profile: ${MODEL_PROFILE}"
@@ -107,54 +135,40 @@ print_model_configuration() {
     echo "    Extra body: ${MODEL_EXTRA_BODY:-not set}"
 }
 
-REPETITIONS="${REPETITIONS:-1}"
-SEED="${SEED:-42}"
-SKIP_EXISTING="${SKIP_EXISTING:-true}"
-FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-/workspace/ops-nn-fconv-9.1.0}"
-
-export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-7}"
-RUNNER="${RUNNER:-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
-ENABLE_MSPROF="${ENABLE_MSPROF:-false}"
-ENABLE_TORCH_PROFILER="${ENABLE_TORCH_PROFILER:-false}"
-KEEP_MSPROF_OUTPUT="${KEEP_MSPROF_OUTPUT:-false}"
-VAE_USE_TILING="${VAE_USE_TILING:-true}"
-ENABLE_CPU_OFFLOAD="${ENABLE_CPU_OFFLOAD:-true}"
-
-case "${KEEP_MSPROF_OUTPUT}" in
-    1|true|TRUE|yes|YES|on|ON) KEEP_MSPROF_OUTPUT=true ;;
-    0|false|FALSE|no|NO|off|OFF) KEEP_MSPROF_OUTPUT=false ;;
-    *)
-        echo "KEEP_MSPROF_OUTPUT must be true/false or 1/0, got: ${KEEP_MSPROF_OUTPUT}" >&2
-        exit 2
-        ;;
-esac
-
-case "${FCONV_ENABLE:-0}" in
-    1|true|TRUE|yes|YES|on|ON)
-        if ! git -C "${FCONV_SOURCE_PATH}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-            echo "Fconv source path is not a Git checkout: ${FCONV_SOURCE_PATH}" >&2
-            exit 2
-        fi
-        export FCONV_GIT_COMMIT
-        FCONV_GIT_COMMIT="$(git -C "${FCONV_SOURCE_PATH}" rev-parse HEAD)"
-        ;;
-    *)
-        unset FCONV_GIT_COMMIT
-        ;;
-esac
-
-# --------------------- DO NOT MODIFY BELOW ---------------------
-
-for variable in ENABLE_MSPROF ENABLE_TORCH_PROFILER KEEP_MSPROF_OUTPUT VAE_USE_TILING ENABLE_CPU_OFFLOAD SKIP_EXISTING; do
+BOOLEAN_VARIABLES=(
+    ENABLE_MSPROF
+    ENABLE_TORCH_PROFILER
+    KEEP_MSPROF_OUTPUT
+    VAE_USE_TILING
+    ENABLE_CPU_OFFLOAD
+    SKIP_EXISTING
+    FCONV_ENABLE
+)
+for variable in "${BOOLEAN_VARIABLES[@]}"; do
     value="${!variable}"
-    if [[ "${value}" != true && "${value}" != false ]]; then
-        echo "${variable} must be 'true' or 'false', got: ${value}" >&2
+    if [[ "${value}" != 0 && "${value}" != 1 ]]; then
+        echo "${variable} must be 0 or 1, got: ${value}" >&2
         exit 2
     fi
 done
-if [[ "${KEEP_MSPROF_OUTPUT}" == true && "${ENABLE_MSPROF}" != true ]]; then
-    echo "KEEP_MSPROF_OUTPUT=true requires ENABLE_MSPROF=true" >&2
+if [[ "${KEEP_MSPROF_OUTPUT}" == 1 && "${ENABLE_MSPROF}" != 1 ]]; then
+    echo "KEEP_MSPROF_OUTPUT=1 requires ENABLE_MSPROF=1" >&2
     exit 2
+fi
+if [[ "${ENABLE_MSPROF}" == 1 && "${ENABLE_TORCH_PROFILER}" == 1 ]]; then
+    echo "ENABLE_MSPROF and ENABLE_TORCH_PROFILER cannot both be 1" >&2
+    exit 2
+fi
+
+if [[ "${FCONV_ENABLE}" == 1 ]]; then
+    if ! git -C "${FCONV_SOURCE_PATH}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        echo "Fconv source path is not a Git checkout: ${FCONV_SOURCE_PATH}" >&2
+        exit 2
+    fi
+    export FCONV_GIT_COMMIT
+    FCONV_GIT_COMMIT="$(git -C "${FCONV_SOURCE_PATH}" rev-parse HEAD)"
+else
+    unset FCONV_GIT_COMMIT
 fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -242,12 +256,12 @@ for model in "${MODELS[@]}"; do
                                 [[ -n "${MODEL_GUIDANCE_SCALE_HIGH}" ]] && command+=(--guidance-scale-high "${MODEL_GUIDANCE_SCALE_HIGH}")
                                 [[ -n "${MODEL_FLOW_SHIFT}" ]] && command+=(--flow-shift "${MODEL_FLOW_SHIFT}")
                                 [[ -n "${MODEL_BOUNDARY_RATIO}" ]] && command+=(--boundary-ratio "${MODEL_BOUNDARY_RATIO}")
-                                [[ "${VAE_USE_TILING}" == true ]] && command+=(--vae-use-tiling)
-                                [[ "${ENABLE_CPU_OFFLOAD}" == true ]] && command+=(--enable-cpu-offload)
-                                [[ "${ENABLE_MSPROF}" == true ]] && command+=(--msprof)
-                                [[ "${KEEP_MSPROF_OUTPUT}" == true ]] && command+=(--keep-msprof-output)
-                                [[ "${ENABLE_TORCH_PROFILER}" == true ]] && command+=(--torch-profiler)
-                                [[ "${SKIP_EXISTING}" == true ]] && command+=(--skip-existing)
+                                [[ "${VAE_USE_TILING}" == 1 ]] && command+=(--vae-use-tiling)
+                                [[ "${ENABLE_CPU_OFFLOAD}" == 1 ]] && command+=(--enable-cpu-offload)
+                                [[ "${ENABLE_MSPROF}" == 1 ]] && command+=(--msprof)
+                                [[ "${KEEP_MSPROF_OUTPUT}" == 1 ]] && command+=(--keep-msprof-output)
+                                [[ "${ENABLE_TORCH_PROFILER}" == 1 ]] && command+=(--torch-profiler)
+                                [[ "${SKIP_EXISTING}" == 1 ]] && command+=(--skip-existing)
 
                                 echo "[${RUN_NUMBER}/${TOTAL_RUNS}] ${run_label}"
                                 "${command[@]}"

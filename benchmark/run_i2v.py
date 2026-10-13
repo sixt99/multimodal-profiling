@@ -20,7 +20,6 @@ from pathlib import Path
 SKIPPED_EXISTING_RETURN_CODE = 3
 FCONV_ENVIRONMENT_NAMES = (
     "FCONV_ENABLE",
-    "FCONV_ALLOW_DTYPE_CAST",
     "FCONV_LOG_SHAPES",
     "FCONV_STRICT_SHAPES",
     "FCONV_OPAPI_LIBRARY",
@@ -144,12 +143,12 @@ def normalize_fconv_environment(fconv: object) -> dict[str, object]:
     values = fconv if isinstance(fconv, dict) else {}
     normalized = {name: values.get(name) for name in FCONV_ENVIRONMENT_NAMES}
 
-    # An unset FCONV_ENABLE and an explicit false value select the same native path.
+    # An unset FCONV_ENABLE and FCONV_ENABLE=0 select the same native path.
     enabled = normalized["FCONV_ENABLE"]
-    enabled_text = str(enabled).strip().casefold() if enabled is not None else ""
-    if enabled_text in {"", "0", "false", "no", "off"}:
+    enabled_text = str(enabled).strip() if enabled is not None else ""
+    if enabled_text in {"", "0"}:
         normalized["FCONV_ENABLE"] = "0"
-    elif enabled_text in {"1", "true", "yes", "on"}:
+    elif enabled_text == "1":
         normalized["FCONV_ENABLE"] = "1"
     else:
         normalized["FCONV_ENABLE"] = enabled
@@ -337,6 +336,17 @@ def main() -> int:
         parser.error("--repetition must be positive")
     if args.keep_msprof_output and not args.msprof:
         parser.error("--keep-msprof-output requires --msprof")
+
+    for name in (
+        "FCONV_ENABLE",
+        "FCONV_REPORT_AT_EXIT",
+        "FCONV_LOG_SHAPES",
+        "FCONV_STRICT_SHAPES",
+    ):
+        value = os.environ.get(name)
+        if value is not None and value not in {"0", "1"}:
+            parser.error(f"{name} must be 0 or 1, got: {value}")
+
     repo_dir = Path(__file__).resolve().parent.parent
     model_path = resolve_path(args.model, repo_dir)
     runner_path = resolve_path(args.runner, repo_dir)

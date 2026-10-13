@@ -24,7 +24,7 @@ It should print `True`.
 
 - `benchmark/run_i2v_sweep.sh` defines the experiment matrix.
 - `benchmark/run_i2v.py` runs one experiment and writes its metadata.
-- `examples/fconv/` contains the guarded Fconv integration.
+- `fconv/` contains the guarded Fconv integration.
 - `analysis/` contains the trace and end-to-end analysis scripts.
 - `examples/` contains smaller vLLM-Omni, Diffusers, SGLang, and Helios examples.
 - `results/` and `plots/` contain generated output and are ignored by Git.
@@ -64,7 +64,7 @@ Run the native baseline:
 
 ```bash
 ASCEND_RT_VISIBLE_DEVICES=6 \
-ENABLE_MSPROF=true \
+ENABLE_MSPROF=1 \
 FCONV_ENABLE=0 \
 bash benchmark/run_i2v_sweep.sh
 ```
@@ -73,27 +73,27 @@ Run the same sweep with Fconv:
 
 ```bash
 ASCEND_RT_VISIBLE_DEVICES=6 \
-ENABLE_MSPROF=true \
+ENABLE_MSPROF=1 \
 FCONV_ENABLE=1 \
-FCONV_ALLOW_DTYPE_CAST=0 \
 FCONV_SOURCE_PATH=/workspace/ops-nn-fconv-9.1.0 \
-bash examples/fconv/run_with_fconv.sh \
+bash fconv/run_with_fconv.sh \
   bash benchmark/run_i2v_sweep.sh
 ```
 
-`FCONV_ALLOW_DTYPE_CAST=0` prevents the bridge from silently casting BF16 or
-FP16 convolutions to FP32. This is the right setting for a direct performance
-comparison. `FCONV_SOURCE_PATH` is only used to record the Fconv Git commit in
-`run.json`; it does not change which package is installed.
+`FCONV_SOURCE_PATH` is only used to record the Fconv Git commit in `run.json`;
+it does not change which package is installed.
+
+All boolean environment variables use `0` for disabled and `1` for enabled.
+Other spellings such as `true`, `false`, `yes`, and `no` are rejected.
 
 Useful options:
 
 ```bash
 REPETITIONS=3
-SKIP_EXISTING=true
-VAE_USE_TILING=true
-ENABLE_CPU_OFFLOAD=true
-ENABLE_TORCH_PROFILER=false
+SKIP_EXISTING=1
+VAE_USE_TILING=1
+ENABLE_CPU_OFFLOAD=1
+ENABLE_TORCH_PROFILER=0
 ```
 
 Each run gets its own directory under `results/`, containing `run.json`, the
@@ -104,8 +104,8 @@ By default, successful `msprof` runs keep the operation-summary CSV files and
 remove the rest of the much larger profiler export. To keep everything:
 
 ```bash
-KEEP_MSPROF_OUTPUT=true \
-ENABLE_MSPROF=true \
+KEEP_MSPROF_OUTPUT=1 \
+ENABLE_MSPROF=1 \
 bash benchmark/run_i2v_sweep.sh
 ```
 

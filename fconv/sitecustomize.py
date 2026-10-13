@@ -3,7 +3,11 @@
 import os
 
 
-if os.getenv("FCONV_ENABLE", "1").lower() not in {"", "0", "false", "no", "off"}:
+enabled = os.getenv("FCONV_ENABLE", "1")
+if enabled not in {"0", "1"}:
+    raise RuntimeError(f"FCONV_ENABLE must be 0 or 1, got: {enabled}")
+
+if enabled == "1":
     # Initialize TorchNPU before loading the custom NPU extension.
     import torch_npu  # noqa: F401
 

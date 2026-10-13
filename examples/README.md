@@ -20,11 +20,6 @@ vLLM/vLLM-Ascend/vLLM-Omni environment.
   image-to-video inference. Run it from the repository root and use `--help`
   to override the model, image, device, or output.
 
-## Fconv
-
-- `fconv/run_with_fconv.sh`: run another command with the Fconv Conv3d bridge.
-- `fconv/README.md`: installation, validation, and environment details.
-
 ## Helios
 
 - `helios/README.md`: Ascend setup and verified native/vLLM-Omni workflows.
