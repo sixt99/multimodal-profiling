@@ -110,7 +110,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help=(
             "Base plot path; the dtype is appended to its stem "
-            "(default: <repo-dir>/analysis/trace_analysis_<DTYPE>.png)."
+            "(default: <repo-dir>/plots/trace_analysis_<DTYPE>.png)."
         ),
     )
     parser.add_argument(
@@ -925,7 +925,7 @@ def main() -> int:
     output_base_path = (
         args.output.expanduser().resolve()
         if args.output
-        else Path(__file__).resolve().parent.parent / "analysis" / "trace_analysis.png"
+        else Path(__file__).resolve().parent.parent / "plots" / "trace_analysis.png"
     )
     shapes_base_path = (
         args.shapes_csv.expanduser().resolve()

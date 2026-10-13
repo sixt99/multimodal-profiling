@@ -18,7 +18,7 @@ Current prepared code locations on a3:
 - native Helios repo inside container `helios-exp`:
   - `/workspace/Helios`
 - host-copied native Helios repo used for the fresh re-verification:
-  - `/home/s84417238/Helios-native-prepared`
+  - `/workspace/Helios-native-prepared`
 - working `vLLM-Omni` repo inside container `helios-omni18-ipc-exp`:
   - `/workspace/vllm-omni`
 
@@ -150,7 +150,7 @@ Then run the host-side launcher from this folder:
 
 ```bash
 CONTAINER_NAME=helios-native-data-exp \
-HELIOS_REPO=/home/s84417238/Helios-native-prepared \
+HELIOS_REPO=/workspace/Helios-native-prepared \
 MODEL_PATH=/data/weights/Helios-Distilled \
 TRANSFORMER_PATH=/data/weights/Helios-Distilled \
 bash examples/helios/run_helios_native_npu.sh
@@ -243,7 +243,7 @@ If you want to reuse the current experiment state instead of rebuilding:
   - repo path `/workspace/Helios`
 - native fresh re-verification container:
   - container `helios-native-data-exp`
-  - repo path `/home/s84417238/Helios-native-prepared`
+  - repo path `/workspace/Helios-native-prepared`
   - verified output:
     - `/workspace/output_helios/native_reverify_data_weights/0000_t2v_1780491371.mp4`
 - working `vLLM-Omni` checkout:

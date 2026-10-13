@@ -5,7 +5,7 @@ environment, then prefix an existing Python or console command with the launcher
 
 ```bash
 bash examples/fconv/run_with_fconv.sh \
-  python examples/vllm/qwen2_5_omni_end2end.py --model_path /path/to/model
+  python examples/vllm_omni/qwen2_5/end2end.py --model_path /path/to/model
 ```
 
 It can also wrap a server command:

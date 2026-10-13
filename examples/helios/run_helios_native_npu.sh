@@ -2,7 +2,7 @@
 set -euo pipefail
 
 CONTAINER_NAME="${CONTAINER_NAME:-helios-native-mounted-exp}"
-HELIOS_REPO="${HELIOS_REPO:-/home/s84417238/Helios-native-prepared}"
+HELIOS_REPO="${HELIOS_REPO:-/workspace/Helios-native-prepared}"
 MODEL_PATH="${MODEL_PATH:-/data/weights/Helios-Distilled}"
 TRANSFORMER_PATH="${TRANSFORMER_PATH:-$MODEL_PATH}"
 OUTPUT_FOLDER="${OUTPUT_FOLDER:-/workspace/output_helios/native_cli}"

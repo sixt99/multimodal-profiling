@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """Download the image-to-video checkpoints used by this repository.
 
-Downloads are resumable through huggingface_hub. By default, LTX-2's
-Diffusers pipeline is downloaded without the optional standalone checkpoints,
-demo video, and latent upscalers that duplicate a large amount of data.
+Downloads are resumable through huggingface_hub.
 """
 
 from __future__ import annotations
@@ -21,14 +19,13 @@ class ModelSpec:
     name: str
     repo_id: str
     directory_name: str
-    ignore_patterns: tuple[str, ...] = ()
 
 
 MODELS = (
     ModelSpec(
-        name="wan",
-        repo_id="Wan-AI/Wan2.2-I2V-A14B-Diffusers",
-        directory_name="Wan2.2-I2V-A14B-Diffusers",
+        name="wan-ti2v-5b",
+        repo_id="Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+        directory_name="Wan2.2-TI2V-5B-Diffusers",
     ),
     ModelSpec(
         name="vace-1.3b",
@@ -36,25 +33,9 @@ MODELS = (
         directory_name="Wan2.1-VACE-1.3B-diffusers",
     ),
     ModelSpec(
-        name="ltx2",
-        repo_id="Lightricks/LTX-2",
-        directory_name="LTX-2",
-        ignore_patterns=(
-            "ltx-2-19b-dev.safetensors",
-            "ltx-2-19b-dev-fp8.safetensors",
-            "ltx-2-19b-dev-fp4.safetensors",
-            "ltx-2-19b-distilled.safetensors",
-            "ltx-2-19b-distilled-fp8.safetensors",
-            "ltx-2-19b-distilled-lora-384.safetensors",
-            "ltx-2-spatial-upscaler-x2-1.0.safetensors",
-            "ltx-2-temporal-upscaler-x2-1.0.safetensors",
-            "ltx-2-running-local.mp4",
-        ),
-    ),
-    ModelSpec(
-        name="hunyuan-33ch",
-        repo_id="hunyuanvideo-community/HunyuanVideo-I2V-33ch",
-        directory_name="HunyuanVideo-I2V-33ch",
+        name="hunyuan-1.5-step-distilled",
+        repo_id="hunyuanvideo-community/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled",
+        directory_name="HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled",
     ),
     ModelSpec(
         name="sana-480p",
@@ -72,8 +53,9 @@ def env_flag(name: str) -> bool:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Download Wan2.2 I2V, Wan2.1 VACE 1.3B, LTX-2, "
-            "HunyuanVideo I2V, and SANA-Video I2V checkpoints."
+            "Download the four I2V checkpoints used by benchmark/run_i2v_sweep.sh: "
+            "Wan2.2 TI2V 5B, Wan2.1 VACE 1.3B, HunyuanVideo-1.5 480p "
+            "step-distilled, and SANA-Video 2B 480p."
         )
     )
     parser.add_argument(
@@ -94,11 +76,6 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=8,
         help="Maximum concurrent files per model (default: 8).",
-    )
-    parser.add_argument(
-        "--full-ltx2",
-        action="store_true",
-        help="Download all LTX-2 files, including redundant standalone checkpoints and upscalers.",
     )
     parser.add_argument(
         "--dry-run",
@@ -215,10 +192,7 @@ def main() -> int:
     print(f"Destination root: {output_dir}")
     for model in models:
         destination = output_dir / model.directory_name
-        mode = "full snapshot"
-        if model.name == "ltx2" and not args.full_ltx2:
-            mode = "Diffusers pipeline (optional standalone checkpoints excluded)"
-        print(f"  {model.repo_id} -> {destination} [{mode}]")
+        print(f"  {model.repo_id} -> {destination} [full snapshot]")
 
     if args.dry_run:
         return 0
@@ -237,16 +211,12 @@ def main() -> int:
     failures: list[tuple[str, Exception]] = []
     for model in models:
         destination = output_dir / model.directory_name
-        ignore_patterns = list(model.ignore_patterns)
-        if model.name == "ltx2" and args.full_ltx2:
-            ignore_patterns = []
 
         print(f"\nDownloading {model.repo_id} ...", flush=True)
         try:
             snapshot_download(
                 repo_id=model.repo_id,
                 local_dir=destination,
-                ignore_patterns=ignore_patterns or None,
                 max_workers=args.max_workers,
                 token=os.environ.get("HF_TOKEN"),
             )

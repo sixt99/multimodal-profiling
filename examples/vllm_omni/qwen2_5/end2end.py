@@ -303,7 +303,7 @@ def main(args):
 
     # Get the query function and call it with appropriate parameters
     query_func = query_map[args.query_type]
-    if args.query_type == "mixed_modalities":
+    if args.query_type == "use_mixed_modalities":
         query_result = query_func(
             video_path=video_path,
             image_path=image_path,
@@ -313,7 +313,7 @@ def main(args):
         )
     elif args.query_type == "use_audio_in_video":
         query_result = query_func(video_path=video_path, num_frames=num_frames, sampling_rate=sampling_rate)
-    elif args.query_type == "multi_audios":
+    elif args.query_type == "use_multi_audios":
         query_result = query_func(audio_path=audio_path, sampling_rate=sampling_rate)
     elif args.query_type == "use_image":
         query_result = query_func(image_path=image_path)
@@ -484,6 +484,11 @@ def parse_args():
         help="[Deprecated] Output wav directory (use --output-dir).",
     )
     parser.add_argument(
+        "--output-dir",
+        default=None,
+        help="Directory for generated audio outputs.",
+    )
+    parser.add_argument(
         "--num-prompts",
         type=int,
         default=1,
@@ -550,9 +555,12 @@ def parse_args():
         help="Use py_generator mode. The returned type of Omni.generate() is a Python Generator object.",
     )
     parser.add_argument(
+        "--model-path",
         "--model_path",
+        dest="model_path",
         type=str,
-        default = "/data/weights/Qwen2.5-Omni-7B"
+        default="/data/weights/Qwen2.5-Omni-7B",
+        help="Model ID or local checkpoint path.",
     )
     parser.add_argument(
         "--flame",

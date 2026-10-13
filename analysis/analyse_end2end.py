@@ -68,7 +68,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--plot-output",
         type=Path,
-        help="Plot path (default: <repo-dir>/analysis/end2end_comparison.png).",
+        help="Plot path (default: <repo-dir>/plots/end2end_comparison.png).",
     )
     parser.add_argument(
         "--max-pairs",
@@ -758,7 +758,7 @@ def main() -> int:
         args.plot_output.expanduser().resolve()
         if args.plot_output
         else Path(__file__).resolve().parent.parent
-        / "analysis"
+        / "plots"
         / "end2end_comparison.png"
     )
 

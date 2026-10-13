@@ -5,3 +5,6 @@ kernel_meta
 playbooks
 AGENTS.md
 __pycache__
+.ruff_cache/
+fusion_result.json
+plots/
