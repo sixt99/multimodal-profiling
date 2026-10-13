@@ -384,7 +384,7 @@ def experiment_details(
         return (0, value) if isinstance(value, (int, float)) else (1, str(value))
 
     return model, label, tuple(
-        sortable(value) for value in (frames, steps, height, width)
+        sortable(value) for value in (steps, frames, height, width)
     )
 
 
@@ -573,17 +573,17 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
             x_positions,
             [row["conv_%"] for row in ordered],
             marker="o",
-            label="Native paired shapes",
+            label="Native",
         )
         conv_share_axis.plot(
             x_positions,
             [row["fconv_conv_%"] for row in ordered],
             marker="^",
-            label="Fconv paired shapes",
+            label="Fconv",
         )
-        conv_share_axis.set_title(model, fontweight="bold")
+        conv_share_axis.set_title(model)
         if column == 0:
-            conv_share_axis.set_ylabel("Paired convolution time (%)")
+            conv_share_axis.set_ylabel("Convolution time (%)")
             conv_share_axis.legend()
 
         conv_speedup_axis.plot(
@@ -616,13 +616,7 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
         for axis in axes[:, column]:
             axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
 
-    figure.suptitle(
-        "Fconv comparison by model\n"
-        "Rows: paired convolution share, paired convolution speedup, "
-        "total profiled operation-time speedup",
-        fontsize=14,
-    )
-    figure.tight_layout(rect=(0, 0, 1, 0.95))
+    figure.tight_layout()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=160, bbox_inches="tight")
     plt.close(figure)
