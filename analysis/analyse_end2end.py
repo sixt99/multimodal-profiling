@@ -70,6 +70,11 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="Plot path (default: <repo-dir>/analysis/end2end_comparison.png).",
     )
+    parser.add_argument(
+        "--max-pairs",
+        type=int,
+        help="Stop after analyzing this many successfully matched run pairs.",
+    )
     return parser.parse_args()
 
 
@@ -434,7 +439,11 @@ def comparison_row(before: Run, after: Run, results_dir: Path) -> dict[str, obje
     return row
 
 
-def build_comparisons(runs: list[Run], results_dir: Path) -> list[dict[str, object]]:
+def build_comparisons(
+    runs: list[Run],
+    results_dir: Path,
+    max_pairs: int | None = None,
+) -> list[dict[str, object]]:
     grouped: dict[str, dict[int, list[Run]]] = defaultdict(
         lambda: {0: [], 1: []}
     )
@@ -461,6 +470,8 @@ def build_comparisons(runs: list[Run], results_dir: Path) -> list[dict[str, obje
                     f"{row['fconv_only_unique_conv_shapes']}",
                     flush=True,
                 )
+                if max_pairs is not None and len(rows) >= max_pairs:
+                    return rows
             except (OSError, ValueError, csv.Error) as error:
                 print(
                     f"Skipping pair {before.directory} -> {after.directory}: {error}",
@@ -619,6 +630,9 @@ def plot_comparisons(rows: list[dict[str, object]], output_path: Path) -> None:
 
 def main() -> int:
     args = parse_args()
+    if args.max_pairs is not None and args.max_pairs <= 0:
+        print("--max-pairs must be a positive integer", file=sys.stderr)
+        return 2
     results_dir = args.results_dir.expanduser().resolve()
     if not results_dir.is_dir():
         print(f"Results directory does not exist: {results_dir}", file=sys.stderr)
@@ -639,7 +653,7 @@ def main() -> int:
     )
 
     runs = discover_runs(results_dir)
-    rows = build_comparisons(runs, results_dir)
+    rows = build_comparisons(runs, results_dir, args.max_pairs)
     write_csv(rows, output_path)
     try:
         plot_comparisons(rows, plot_output_path)
