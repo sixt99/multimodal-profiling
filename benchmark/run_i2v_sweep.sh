@@ -1,24 +1,35 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-# Runtime overrides can be placed before the launch command.
-# Boolean overrides accept only 0 (disabled) or 1 (enabled):
-#   - FCONV_ENABLE
-#   - ENABLE_MSPROF
-#   - ENABLE_TORCH_PROFILER
-#   - KEEP_MSPROF_OUTPUT
-#   - VAE_USE_TILING
-#   - ENABLE_CPU_OFFLOAD
-#   - SKIP_EXISTING
-# Other overrides:
-#   - ASCEND_RT_VISIBLE_DEVICES
-#   - RUNNER
-#   - REPETITIONS
-#   - SEED
-#   - FCONV_SOURCE_PATH
+# --------------------- MODIFY THIS SECTION ---------------------
+# Runtime overrides can be placed before the launch command:
+#   - REPETITIONS=1
+#   - SEED=42
+#   - SKIP_EXISTING=1 (0 or 1)
+#   - FCONV_SOURCE_PATH=/workspace/ops-nn-fconv-9.1.0
+#   - FCONV_ENABLE=0 (0 or 1)
+#   - ASCEND_RT_VISIBLE_DEVICES=0
+#   - RUNNER=/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py
+#   - ENABLE_MSPROF=0 (0 or 1)
+#   - ENABLE_TORCH_PROFILER=0 (0 or 1)
+#   - KEEP_MSPROF_OUTPUT=0 (0 or 1)
+#   - VAE_USE_TILING=1 (0 or 1)
+#   - ENABLE_CPU_OFFLOAD=1 (0 or 1)
 # When FCONV_ENABLE=1, use fconv/run_with_fconv.sh to load the Python bridge.
 
-# --------------------- MODIFY THIS SECTION ---------------------
+REPETITIONS="${REPETITIONS:-1}"
+SEED="${SEED:-42}"
+SKIP_EXISTING="${SKIP_EXISTING:-1}"
+FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-/workspace/ops-nn-fconv-9.1.0}"
+export FCONV_ENABLE="${FCONV_ENABLE:-0}"
+export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0}"
+RUNNER="${RUNNER:-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
+ENABLE_MSPROF="${ENABLE_MSPROF:-0}"
+ENABLE_TORCH_PROFILER="${ENABLE_TORCH_PROFILER:-0}"
+KEEP_MSPROF_OUTPUT="${KEEP_MSPROF_OUTPUT:-0}"
+VAE_USE_TILING="${VAE_USE_TILING:-1}"
+ENABLE_CPU_OFFLOAD="${ENABLE_CPU_OFFLOAD:-1}"
+
 # Every possible combination of each model's selected parameter lists is tested.
 # /data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled
 # /data/weights/SANA-Video_2B_480p_diffusers
@@ -103,21 +114,6 @@ configure_model() {
             ;;
     esac
 }
-
-REPETITIONS="${REPETITIONS:-1}"
-SEED="${SEED:-42}"
-SKIP_EXISTING="${SKIP_EXISTING:-1}"
-FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-/workspace/ops-nn-fconv-9.1.0}"
-export FCONV_ENABLE="${FCONV_ENABLE:-0}"
-
-export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0}"
-RUNNER="${RUNNER:-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
-ENABLE_MSPROF="${ENABLE_MSPROF:-0}"
-ENABLE_TORCH_PROFILER="${ENABLE_TORCH_PROFILER:-0}"
-KEEP_MSPROF_OUTPUT="${KEEP_MSPROF_OUTPUT:-0}"
-VAE_USE_TILING="${VAE_USE_TILING:-1}"
-ENABLE_CPU_OFFLOAD="${ENABLE_CPU_OFFLOAD:-1}"
-
 # --------------------- DO NOT MODIFY BELOW ---------------------
 
 print_model_configuration() {
