@@ -386,13 +386,13 @@ def experiment_details(
     width = parameters.get("width", "?")
     frames = parameters.get("num_frames", "?")
     steps = parameters.get("num_inference_steps", "?")
-    label = f"{height}x{width} | {frames} frames | {steps} steps"
+    label = f"{height}x{width} | {steps} steps | {frames} frames"
 
     def sortable(value: object) -> tuple[int, object]:
         return (0, value) if isinstance(value, (int, float)) else (1, str(value))
 
     return model, label, tuple(
-        sortable(value) for value in (height, width, frames, steps)
+        sortable(value) for value in (height, width, steps, frames)
     )
 
 
@@ -725,7 +725,7 @@ def plot_comparisons(
         )
         if column == 0:
             end2end_speedup_axis.set_ylabel("Operation-time speedup (x)")
-        end2end_speedup_axis.set_xlabel("Resolution | frames | steps")
+        end2end_speedup_axis.set_xlabel("Resolution | steps | frames")
         end2end_speedup_axis.set_xticks(x_positions)
         end2end_speedup_axis.set_xticklabels(labels, rotation=90, fontsize=8)
 
