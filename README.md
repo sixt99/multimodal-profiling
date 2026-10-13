@@ -52,6 +52,43 @@ python3 download_models.py
 Models are stored under `/data/weights` by default. Use `--output-dir` or
 `MODEL_DIR` to change that location.
 
+## Examples
+
+The repository includes a few smaller examples for checking an environment or
+running a single workload. Common entry points are:
+
+```bash
+# Wan image-to-video with vLLM-Omni
+bash examples/vllm_omni/wan/run_i2v.sh
+
+# HunyuanVideo 1.5 image-to-video with vLLM-Omni
+bash examples/vllm_omni/hunyuan_1_5/run_i2v.sh
+
+# Qwen2.5-Omni video input
+bash examples/vllm_omni/qwen2_5/run_video.sh
+
+# Generate a small synthetic video for testing
+python3 examples/common/generate_test_video.py
+```
+
+See [`examples/README.md`](examples/README.md) for the full list. Paths can be
+overridden with environment variables; check the top of each launcher before
+running it on another host.
+
+For the SGLang example, start a compatible server and send it a video request:
+
+```bash
+sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
+
+python3 examples/sglang/video_inference.py \
+  --model-path /path/to/model \
+  --video /absolute/path/to/video.mp4
+```
+
+The server must be able to read the same absolute video path. Add
+`--profile-output-dir /path/to/output` if you also want to call its profiling
+endpoints.
+
 ## Build and install Fconv
 
 The Fconv benchmark needs both the custom CANN operator and its `fconv-npu`
@@ -102,43 +139,6 @@ Source both CANN environment scripts again in each new shell before using
 Fconv. The benchmark launcher then loads the bridge and routes supported
 `Conv3d` calls to the installed operator; unsupported shapes use native
 `Conv3d`.
-
-## Examples
-
-The repository includes a few smaller examples for checking an environment or
-running a single workload. Common entry points are:
-
-```bash
-# Wan image-to-video with vLLM-Omni
-bash examples/vllm_omni/wan/run_i2v.sh
-
-# HunyuanVideo 1.5 image-to-video with vLLM-Omni
-bash examples/vllm_omni/hunyuan_1_5/run_i2v.sh
-
-# Qwen2.5-Omni video input
-bash examples/vllm_omni/qwen2_5/run_video.sh
-
-# Generate a small synthetic video for testing
-python3 examples/common/generate_test_video.py
-```
-
-See [`examples/README.md`](examples/README.md) for the full list. Paths can be
-overridden with environment variables; check the top of each launcher before
-running it on another host.
-
-For the SGLang example, start a compatible server and send it a video request:
-
-```bash
-sglang serve --model-path /path/to/model --host 127.0.0.1 --port 30000
-
-python3 examples/sglang/video_inference.py \
-  --model-path /path/to/model \
-  --video /absolute/path/to/video.mp4
-```
-
-The server must be able to read the same absolute video path. Add
-`--profile-output-dir /path/to/output` if you also want to call its profiling
-endpoints.
 
 ## Image-to-video benchmark
 
