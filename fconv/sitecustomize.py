@@ -1,13 +1,19 @@
 """Auto-enable Fconv when this directory is prepended to PYTHONPATH."""
 
 import os
+import sys
 
 
 enabled = os.getenv("FCONV_ENABLE", "1")
 if enabled not in {"0", "1"}:
     raise RuntimeError(f"FCONV_ENABLE must be 0 or 1, got: {enabled}")
 
-if enabled == "1":
+# The benchmark driver checks manifests before spawning the inference process.
+# Avoid importing TorchNPU here so skipped experiments remain inexpensive; the
+# child runner is a new Python process and receives the patch normally.
+is_benchmark_driver = os.path.basename(sys.argv[0]) == "run_i2v.py"
+
+if enabled == "1" and not is_benchmark_driver:
     # Initialize TorchNPU before loading the custom NPU extension.
     import torch_npu  # noqa: F401
 
