@@ -52,6 +52,57 @@ python3 download_models.py
 Models are stored under `/data/weights` by default. Use `--output-dir` or
 `MODEL_DIR` to change that location.
 
+## Build and install Fconv
+
+The Fconv benchmark needs both the custom CANN operator and its `fconv-npu`
+Python bridge. The commands below target CANN 9.1.0 and Ascend 910B, matching
+the environment used for these experiments.
+
+First, update the Fconv checkout, build the operator package, and install it:
+
+```bash
+cd /workspace/ops-nn-fconv-9.1.0
+git pull
+
+source /usr/local/Ascend/cann-9.1.0/set_env.sh
+bash build.sh --make_clean_all
+bash build.sh --pkg --soc=ascend910b --ops=fconv --vendor_name=custom -j8
+./build_out/cann-ops-nn-custom_linux-aarch64.run --force
+```
+
+If Git certificate verification fails in your environment, you can run the
+pull once as `GIT_SSL_NO_VERIFY=true git pull`. Avoid exporting that setting
+globally because it disables TLS certificate verification.
+
+Load the installed custom operator and build its eager-mode example:
+
+```bash
+source /usr/local/Ascend/cann-9.1.0/opp/vendors/custom_nn/bin/set_env.bash
+export LD_LIBRARY_PATH="/usr/local/Ascend/cann-9.1.0/opp/vendors/custom_nn/op_api/lib:${LD_LIBRARY_PATH:-}"
+
+bash build.sh --run_example fconv eager cust --vendor_name=custom
+./build/test_aclnn_fconv \
+  1,512,3,130,130 \
+  256,512,3,3,3 \
+  1,256,1,128,128 \
+  fp32
+```
+
+Finally, build and install the Python bridge in the same Python, PyTorch, and
+torch-npu environment used for inference:
+
+```bash
+cd /workspace/ops-nn-fconv-9.1.0/conv/fconv/pytorch
+bash build_wheel.sh
+python3 -m pip install --force-reinstall --no-deps dist/fconv_npu-*.whl
+python3 -m unittest tests.test_fconv
+```
+
+Source both CANN environment scripts again in each new shell before using
+Fconv. The benchmark launcher then loads the bridge and routes supported
+`Conv3d` calls to the installed operator; unsupported shapes use native
+`Conv3d`.
+
 ## Examples
 
 The repository includes a few smaller examples for checking an environment or
