@@ -176,7 +176,6 @@ bash fconv/run_with_fconv.sh \
 it does not change which package is installed.
 
 All boolean environment variables use `0` for disabled and `1` for enabled.
-Other spellings such as `true`, `false`, `yes`, and `no` are rejected.
 
 Useful options:
 
