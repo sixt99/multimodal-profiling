@@ -243,6 +243,47 @@ accepts it. Existing explicit output paths still override the defaults.
 For legacy data, `--experiments-dir experiments` keeps writing to `results/`.
 Existing artifacts are not renamed or assigned a commit retroactively.
 
+## Sweep individual convolution shapes
+
+Run the built `test_aclnn_fconv` over a CSV containing a `shape` column:
+
+```bash
+python3 benchmark/run_fconv_sweep.py results_old/shapes_FP32.csv \
+  --exe /workspace/ops-nn-fconv-9.1.0/build/test_aclnn_fconv \
+  --fconv-source /workspace/ops-nn-fconv-9.1.0
+```
+
+The input can also be a folder: the sweep reads its immediate `*.csv` files
+with a `shape` column. It accepts shapes such as
+`1,16,1,6,6 16,16,1,1,1 1,16,1,6,6` or the parenthesized `(...) -> (...) -> (...)`
+form. Shapes must describe an unpadded, stride-1 convolution. Duplicate
+shape/dtype pairs are run once. Dtype comes from the `dtype` column, then a
+filename suffix such as `_BF16`, otherwise FP32. Use `--dtype BF16` (or FP32/FP16)
+to benchmark all input shapes with a different dtype.
+
+Each invocation writes:
+
+- `results_<commit_label>/fconv_sweep/<timestamp>/shapes_FP32.csv` (and BF16/FP16
+  files for the dtypes present), with columns
+  `dtype,shape,arithmetic_intensity,native_tflops,fconv_tflops,speedup`.
+- `experiments_<commit_label>/fconv_sweep/<timestamp>/` with per-case logs and
+  `run.json` recording commands and failures.
+
+The commit label uses the same `COMMIT_LABEL` / `FCONV_GIT_COMMIT` overrides as
+the other sweeps. Otherwise it comes from `--fconv-source`, `FCONV_SOURCE_PATH`,
+or the Git checkout containing the executable. This labels the source revision;
+run the executable with the corresponding built and installed Fconv package.
+Run from your configured CANN environment; the sweep inherits it.
+
+Both throughputs come from the executable's native/Fconv comparison, and speedup
+is `fconv_tflops / native_tflops`. Arithmetic intensity uses FLOPs per tensor
+element, matching the analysis CSVs. Results are saved after each shape. A failed
+or timed-out case leaves throughput cells blank, records its error in the logs,
+and makes the sweep exit nonzero after processing the remaining cases.
+Use `--timeout SECONDS` to change the default 600-second limit per shape,
+`--output-dir PATH` to override the summary destination, and `--dry-run` to
+validate inputs and print commands without running or writing files.
+
 ## Analyse the results
 
 Compare convolution kernels and matched shapes:

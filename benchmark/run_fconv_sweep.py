@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Benchmark CSV convolution shapes with test_aclnn_fconv (no Python dependencies)."""
+
+import argparse
+import csv
+import json
+import math
+import os
+import re
+import shlex
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import artifact_paths
+
+
+COLUMNS = ("dtype", "shape", "arithmetic_intensity", "native_tflops", "fconv_tflops", "speedup")
+DTYPES = {"FP32": "FP32", "FLOAT": "FP32", "FLOAT32": "FP32",
+          "BF16": "BF16", "BFLOAT16": "BF16", "FP16": "FP16", "FLOAT16": "FP16"}
+
+
+def parse_shape(value):
+    # Accept both exported CSV shapes and canonical '(...) -> (...) -> (...)'.
+    value = re.sub(r"\s*,\s*", ",", value.strip())
+    parts = re.sub(r"[(){}]", "", value).replace("->", " ").split()
+    if len(parts) != 3:
+        raise ValueError("shape must contain input, weight and output dimensions")
+    shapes = tuple(tuple(int(n) for n in part.split(",")) for part in parts)
+    if any(len(shape) != 5 or any(n <= 0 for n in shape) for shape in shapes):
+        raise ValueError("each tensor must have five positive dimensions")
+    inputs, weights, outputs = shapes
+    expected = (inputs[0], weights[0], *(inputs[i] - weights[i] + 1 for i in (2, 3, 4)))
+    if inputs[1] != weights[1] or outputs != expected:
+        raise ValueError("shapes must describe an unpadded, stride-1 convolution")
+    return shapes
+
+
+def read_cases(inputs, dtype_override=None):
+    cases = {}
+    for source in inputs:
+        files = sorted(source.glob("*.csv")) if source.is_dir() else [source]
+        if not files:
+            raise ValueError(f"No CSV files in {source}")
+        for path in files:
+            with path.open(newline="", encoding="utf-8-sig") as handle:
+                reader = csv.DictReader(handle)
+                if "shape" not in (reader.fieldnames or ()):
+                    if source.is_dir():
+                        print(f"Skipping {path}: no shape column")
+                        continue
+                    raise ValueError(f"{path}: missing shape column")
+                for line, row in enumerate(reader, 2):
+                    try:
+                        shapes = parse_shape(row["shape"])
+                        raw_dtype = dtype_override or row.get("dtype")
+                        if not raw_dtype:
+                            raw_dtype = path.stem.rsplit("_", 1)[-1].upper()
+                            if raw_dtype not in DTYPES:
+                                raw_dtype = "FP32"
+                        dtype = DTYPES[str(raw_dtype).strip().upper()]
+                    except (ValueError, KeyError, TypeError, AttributeError) as error:
+                        raise ValueError(f"{path}:{line}: invalid shape or dtype: {error}") from error
+                    cases.setdefault((dtype, shapes), None)
+    if not cases:
+        raise ValueError("No shapes found in the input CSVs")
+    return list(cases)
+
+
+def parse_metrics(output, returncode):
+    if returncode:
+        raise ValueError(f"executable exited with code {returncode}")
+    if "Correctness check PASSED" not in output or "Correctness check FAILED" in output:
+        raise ValueError("correctness check did not pass")
+    metrics = []
+    for label in ("Native convolution TFLOP/s", "Fconv TFLOP/s"):
+        matches = re.findall(re.escape(label) + r":\s*([^\s]+)", output)
+        if not matches:
+            raise ValueError(f"missing {label}")
+        value = float(matches[-1])
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"invalid {label}: {value}")
+        metrics.append(value)
+    return *metrics, metrics[1] / metrics[0]
+
+
+def save_rows(rows, directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    for dtype in sorted({row["dtype"] for row in rows}):
+        output = directory / f"shapes_{dtype}.csv"
+        temporary = output.with_suffix(".csv.tmp")
+        with temporary.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=COLUMNS)
+            writer.writeheader()
+            writer.writerows(row for row in rows if row["dtype"] == dtype)
+        temporary.replace(output)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("inputs", nargs="+", type=Path, help="CSV files or folders containing CSVs")
+    parser.add_argument("--exe", required=True, type=Path, help="Built test_aclnn_fconv executable")
+    parser.add_argument("--dtype", type=str.upper, choices=("FP32", "BF16", "FP16"),
+                        help="Override CSV dtypes (otherwise use dtype column, filename, then FP32)")
+    parser.add_argument("--fconv-source", type=Path, help="Fconv Git checkout; otherwise use FCONV_SOURCE_PATH or infer from --exe")
+    parser.add_argument("--output-dir", type=Path, help="Override the results subdirectory")
+    parser.add_argument("--timeout", type=float, default=600, help="Seconds per shape (default: 600)")
+    parser.add_argument("--dry-run", action="store_true", help="Validate and print commands without running or writing files")
+    args = parser.parse_args(argv)
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        parser.error("--timeout must be positive and finite")
+    exe = args.exe.expanduser().resolve()
+    try:
+        cases = read_cases([path.expanduser() for path in args.inputs], args.dtype)
+        if not exe.is_file() or not os.access(exe, os.X_OK):
+            raise ValueError(f"Executable not found or not executable: {exe}")
+        source = args.fconv_source or os.environ.get("FCONV_SOURCE_PATH")
+        if source:
+            source = Path(source).expanduser().resolve()
+        elif not (os.environ.get("COMMIT_LABEL") or os.environ.get("FCONV_GIT_COMMIT")):
+            source = exe.parent
+        if source:
+            os.environ["FCONV_SOURCE_PATH"] = str(source)
+        label = artifact_paths.commit_label()
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")
+    raw_dir = artifact_paths.REPO_DIR / f"experiments_{label}" / "fconv_sweep" / timestamp
+    output_dir = (args.output_dir.expanduser().resolve() if args.output_dir else
+                  artifact_paths.REPO_DIR / f"results_{label}" / "fconv_sweep" / timestamp)
+    print(f"Commit label: {label}\nResults: {output_dir}\nLogs: {raw_dir}")
+    if not args.dry_run:
+        raw_dir.mkdir(parents=True, exist_ok=False)
+    rows, runs = [], []
+    for index, (dtype, shapes) in enumerate(cases, 1):
+        shape_args = [",".join(map(str, shape)) for shape in shapes]
+        command = [str(exe), *shape_args, dtype.lower()]
+        print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
+        if args.dry_run:
+            continue
+        inputs, weights, outputs = shapes
+        flops = 2 * math.prod(outputs) * math.prod(weights[1:])
+        row = dict(zip(COLUMNS, (dtype, " ".join(shape_args),
+                                flops / sum(map(math.prod, shapes)), "", "", "")))
+        record = {"command": command, "log": f"{index:05d}_{dtype}.log", "error": None}
+        output = ""
+        try:
+            completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                       text=True, errors="replace", timeout=args.timeout)
+            output = completed.stdout
+            metrics = parse_metrics(output, completed.returncode)
+            row.update(zip(COLUMNS[3:], metrics))
+        except subprocess.TimeoutExpired as error:
+            output = error.stdout or b""
+            if isinstance(output, bytes):
+                output = output.decode(errors="replace")
+            record["error"] = f"timeout after {args.timeout}s"
+        except (OSError, ValueError) as error:
+            record["error"] = str(error)
+        (raw_dir / record["log"]).write_text(output, encoding="utf-8")
+        if record["error"]:
+            print(f"  FAILED: {record['error']} (see {raw_dir / record['log']})", file=sys.stderr)
+        else:
+            print(f"  Speedup: {row['speedup']:.3f}x")
+        rows.append(row)
+        runs.append(record)
+        save_rows(rows, output_dir)
+        (raw_dir / "run.json").write_text(json.dumps({
+            "commit_label": label, "fconv_source": str(source) if source else None,
+            "inputs": [str(path.resolve()) for path in args.inputs],
+            "results_dir": str(output_dir), "runs": runs,
+        }, indent=2) + "\n", encoding="utf-8")
+    return 1 if any(run["error"] for run in runs) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

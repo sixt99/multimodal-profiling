@@ -1,0 +1,135 @@
+import contextlib
+import csv
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import artifact_paths
+from benchmark import run_fconv_sweep as sweep
+
+
+SHAPE = "1,16,1,6,6 16,16,1,1,1 1,16,1,6,6"
+
+
+class FconvSweepTests(unittest.TestCase):
+    def make_csv(self, path, rows):
+        with path.open("w", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=("dtype", "shape"))
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def test_exported_and_canonical_shapes(self):
+        expected = ((1, 16, 1, 6, 6), (16, 16, 1, 1, 1), (1, 16, 1, 6, 6))
+        self.assertEqual(sweep.parse_shape(SHAPE), expected)
+        canonical = " -> ".join("(" + ", ".join(map(str, shape)) + ")" for shape in expected)
+        self.assertEqual(sweep.parse_shape(canonical), expected)
+        with self.assertRaises(ValueError):
+            sweep.parse_shape(SHAPE.replace("16,16,1,1,1", "16,32,1,1,1"))
+
+    def test_directory_deduplication_and_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_csv(root / "shapes_FP32.csv", [{"dtype": "FP32", "shape": SHAPE}] * 2)
+            self.make_csv(root / "shapes_BF16.csv", [{"dtype": "BF16", "shape": SHAPE}])
+            (root / "other.csv").write_text("unrelated\nvalue\n")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(len(sweep.read_cases([root])), 2)
+                overridden = sweep.read_cases([root], "FP16")
+            self.assertEqual(len(overridden), 1)
+            self.assertEqual(overridden[0][0], "FP16")
+
+    def test_shape_only_csv_defaults_to_fp32(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "input.csv"
+            path.write_text('shape\n"' + SHAPE + '"\n')
+            self.assertEqual(sweep.read_cases([path])[0][0], "FP32")
+
+    def test_rejects_failed_correctness_and_invalid_metrics(self):
+        valid = "Native convolution TFLOP/s: 2 TFLOP/s\nFconv TFLOP/s: 6 TFLOP/s\nCorrectness check PASSED"
+        self.assertEqual(sweep.parse_metrics(valid, 0), (2, 6, 3))
+        for output, status in ((valid, 1), (valid.replace("PASSED", "FAILED"), 0),
+                               (valid.replace(": 6", ": nan"), 0), ("Correctness check PASSED", 0)):
+            with self.assertRaises(ValueError):
+                sweep.parse_metrics(output, status)
+
+    def test_sweep_runs_executable_and_persists_partial_results(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root / "test_aclnn_fconv"
+            exe.write_text(f"#!{sys.executable}\n" + '''import sys
+print('ARGS', repr(sys.argv[1:]))
+print('Native convolution TFLOP/s: 2 TFLOP/s')
+print('Fconv TFLOP/s: 6 TFLOP/s')
+print('Correctness check ' + ('FAILED (1 mismatches)' if sys.argv[-1] == 'bf16' else 'PASSED'))
+''')
+            exe.chmod(0o755)
+            path = root / "input.csv"
+            self.make_csv(path, [{"dtype": dtype, "shape": SHAPE} for dtype in ("FP32", "BF16")])
+            with patch.dict(os.environ, {"COMMIT_LABEL": "snake-test"}, clear=True), \
+                 patch.object(artifact_paths, "REPO_DIR", root), \
+                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(sweep.main([str(path), "--exe", str(exe)]), 1)
+            result_dir = next((root / "results_snake-test/fconv_sweep").iterdir())
+            with (result_dir / "shapes_FP32.csv").open() as handle:
+                reader = csv.DictReader(handle)
+                self.assertEqual(tuple(reader.fieldnames), sweep.COLUMNS)
+                row = next(reader)
+            self.assertEqual(row["shape"], SHAPE)
+            self.assertAlmostEqual(float(row["arithmetic_intensity"]), 13.090909090909092)
+            self.assertEqual(float(row["speedup"]), 3)
+            with (result_dir / "shapes_BF16.csv").open() as handle:
+                self.assertEqual(next(csv.DictReader(handle))["speedup"], "")
+            raw_dir = next((root / "experiments_snake-test/fconv_sweep").iterdir())
+            manifest = json.loads((raw_dir / "run.json").read_text())
+            self.assertEqual(manifest["runs"][0]["command"][1:], SHAPE.split() + ["fp32"])
+            self.assertIsNone(manifest["runs"][0]["error"])
+            self.assertIsNotNone(manifest["runs"][1]["error"])
+            self.assertEqual(len(list(raw_dir.glob("*.log"))), 2)
+
+    def test_dry_run_uses_target_commit_without_creating_directories(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root / "test_aclnn_fconv"
+            exe.write_text("#!/bin/sh\nexit 1\n")
+            exe.chmod(0o755)
+            path = root / "input.csv"
+            self.make_csv(path, [{"dtype": "FP32", "shape": SHAPE}])
+            output = io.StringIO()
+            with patch.dict(os.environ, {}, clear=True), \
+                 patch.object(artifact_paths, "REPO_DIR", root), \
+                 patch.object(artifact_paths.subprocess, "check_output", return_value="abcdef123456\n"), \
+                 contextlib.redirect_stdout(output):
+                self.assertEqual(sweep.main([str(path), "--exe", str(exe), "--dry-run"]), 0)
+            self.assertIn("results_abcdef123456", output.getvalue())
+            self.assertIn("fp32", output.getvalue())
+            self.assertEqual(list(root.glob("results_*")), [])
+            self.assertEqual(list(root.glob("experiments_*")), [])
+
+    def test_timeout_keeps_partial_log_and_blank_metrics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root / "test_aclnn_fconv"
+            exe.write_text("#!/bin/sh\nexit 0\n")
+            exe.chmod(0o755)
+            path = root / "input.csv"
+            self.make_csv(path, [{"dtype": "FP32", "shape": SHAPE}])
+            timeout = sweep.subprocess.TimeoutExpired([str(exe)], 1, output=b"partial output\n")
+            with patch.dict(os.environ, {"COMMIT_LABEL": "timeout"}, clear=True), \
+                 patch.object(artifact_paths, "REPO_DIR", root), \
+                 patch.object(sweep.subprocess, "run", side_effect=timeout), \
+                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(sweep.main([str(path), "--exe", str(exe)]), 1)
+            log = next((root / "experiments_timeout").rglob("*.log"))
+            self.assertEqual(log.read_text(), "partial output\n")
+            result = next((root / "results_timeout").rglob("shapes_FP32.csv"))
+            with result.open() as handle:
+                self.assertEqual(next(csv.DictReader(handle))["fconv_tflops"], "")
+
+
+if __name__ == "__main__":
+    unittest.main()
