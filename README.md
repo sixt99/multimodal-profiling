@@ -309,10 +309,11 @@ or the Git checkout containing the executable. This labels the source revision;
 run the executable with the corresponding built and installed Fconv package.
 Run from your configured CANN environment; the sweep inherits it.
 
-The standalone executable currently benchmarks both implementations **without
-bias**, so sweep CSVs explicitly report `has_bias=False`. Input CSVs supply
-shapes and dtypes only; a `has_bias` input column does not enable bias in the
-standalone executable. Inference-trace CSVs retain the recorded bias setting.
+The sweep currently invokes both implementations **without bias**, so sweep
+CSVs explicitly report `has_bias=False`. Input CSVs supply shapes and dtypes
+only; a `has_bias` input column does not enable bias in the sweep. For a manual
+comparison with bias, the rebuilt executable accepts `--bias` (or `--no-bias`
+for the default behavior). Inference-trace CSVs retain the recorded bias setting.
 
 Both throughputs come from the executable's native/Fconv comparison, and speedup
 is `fconv_tflops / native_tflops`. Arithmetic intensity uses FLOPs per tensor
