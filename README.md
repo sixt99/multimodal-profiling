@@ -27,8 +27,8 @@ It should print `True`.
 - `fconv/` contains the guarded Fconv integration.
 - `analysis/` contains the trace and end-to-end analysis scripts.
 - `examples/` contains smaller vLLM-Omni, Diffusers, SGLang, and Helios examples.
-- `experiments/` contains raw benchmark runs.
-- `results/` contains generated plots and CSV summaries.
+- `experiments_<commit_label>/` contains raw benchmark runs.
+- `results_<commit_label>/` contains generated plots and CSV summaries.
 
 Both output directories are ignored by Git.
 
@@ -201,7 +201,7 @@ ENABLE_CPU_OFFLOAD=1
 ENABLE_TORCH_PROFILER=0
 ```
 
-Each run gets its own directory under `experiments/`, containing `run.json`, the
+Each run gets its own directory under `experiments_<commit_label>/`, containing `run.json`, the
 generated video, and any profiler output. The sweep prints progress as it runs
 and continues if one configuration fails.
 
@@ -220,12 +220,35 @@ If vLLM-Omni is mounted somewhere else, override the runner path:
 RUNNER=/path/to/image_to_video.py bash benchmark/run_i2v_sweep.sh
 ```
 
+## Artifact directories
+
+Set `COMMIT_LABEL` to use one directory pair for a native/Fconv comparison:
+
+```bash
+export COMMIT_LABEL=c5ad48fd6
+# Both native and Fconv sweeps now write to experiments_c5ad48fd6/.
+```
+
+If unset, the label comes from `FCONV_GIT_COMMIT`, then the HEAD of
+`FCONV_SOURCE_PATH` (when set), otherwise this profiling repository's HEAD.
+Full 40-character SHAs are shortened to 12 characters. Use the same label for
+both sweeps and subsequent analysis. In particular, select the Fconv commit
+also for the native baseline. The sweep exports `FCONV_SOURCE_PATH` for both
+modes; set it to the actual source checkout, or supply `COMMIT_LABEL` explicitly.
+
+No symlinks or unversioned directories are required. Analysis follows the label
+of an explicit `--experiments-dir experiments_<label>` even if HEAD has changed.
+All analysis scripts accept `--experiments-dir`; the individual benchmark also
+accepts it. Existing explicit output paths still override the defaults.
+For legacy data, `--experiments-dir experiments` keeps writing to `results/`.
+Existing artifacts are not renamed or assigned a commit retroactively.
+
 ## Analyse the results
 
 Compare convolution kernels and matched shapes:
 
 ```bash
-python3 analysis/analyse_traces.py --experiments-dir experiments
+python3 analysis/analyse_traces.py --experiments-dir experiments_c5ad48fd6
 ```
 
 You can restrict this to one dtype with `--dtype BF16` or `--dtype FP32`.
@@ -233,20 +256,20 @@ You can restrict this to one dtype with `--dtype BF16` or `--dtype FP32`.
 Generate histogram views of the same trace data:
 
 ```bash
-python3 analysis/analyse_trace_histograms.py --experiments-dir experiments
+python3 analysis/analyse_trace_histograms.py --experiments-dir experiments_c5ad48fd6
 ```
 
 Compare matching native and Fconv runs:
 
 ```bash
-python3 analysis/analyse_end2end.py --experiments-dir experiments
+python3 analysis/analyse_end2end.py --experiments-dir experiments_c5ad48fd6
 ```
 
 For histograms or a smaller test set:
 
 ```bash
-python3 analysis/analyse_end2end.py --experiments-dir experiments --histogram
-python3 analysis/analyse_end2end.py --experiments-dir experiments --max-pairs 10
+python3 analysis/analyse_end2end.py --experiments-dir experiments_c5ad48fd6 --histogram
+python3 analysis/analyse_end2end.py --experiments-dir experiments_c5ad48fd6 --max-pairs 10
 ```
 
 The end-to-end script matches runs with the same model and generation settings.
@@ -255,5 +278,6 @@ Its total time is the sum of the hardware-operation durations reported by
 that total. Native convolution accounting also includes the nearby `TransData`
 operations selected by the analysis.
 
-All generated plots and CSV files are written to `results/`. Use the scripts'
+All generated plots and CSV files default to the `results_<commit_label>/`
+directory matching the selected `experiments_<commit_label>/` input. Use the scripts'
 output options to choose different paths.

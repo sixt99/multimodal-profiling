@@ -5,6 +5,10 @@ import json
 import sys
 from pathlib import Path
 
+# Support both direct script execution and package imports.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from artifact_paths import experiments_dir as default_experiments_dir
+
 
 def parse_args() -> argparse.Namespace:
     repo_dir = Path(__file__).resolve().parent.parent
@@ -14,8 +18,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--experiments-dir",
         type=Path,
-        default=repo_dir / "experiments",
-        help="Directory searched recursively for run.json files.",
+        default=None,
+        help="Defaults to experiments_<commit_label>. Directory searched recursively for run.json files.",
     )
     return parser.parse_args()
 
@@ -67,7 +71,7 @@ def summarize(manifest_path: Path, manifest: dict[str, object]) -> str:
 
 def main() -> int:
     args = parse_args()
-    experiments_dir = args.experiments_dir.expanduser().resolve()
+    experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
     if not experiments_dir.is_dir():
         print(f"Experiments directory does not exist: {experiments_dir}", file=sys.stderr)
         return 2

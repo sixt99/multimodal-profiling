@@ -12,6 +12,10 @@ from functools import lru_cache
 from itertools import product
 from pathlib import Path
 
+# Support both direct script execution and package imports.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from artifact_paths import experiments_dir as default_experiments_dir, results_dir
+
 try:
     from trace_shapes import (
         canonical_convolution_shape,
@@ -57,18 +61,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--experiments-dir",
         type=Path,
-        default=repo_dir / "experiments",
-        help="Directory searched recursively for timestamped run directories.",
+        default=None,
+        help="Defaults to experiments_<commit_label>. Directory searched recursively for timestamped run directories.",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        help="CSV path (default: <repo-dir>/results/end2end_comparison.csv).",
+        help="CSV path (default: <repo-dir>/results_<commit_label>/end2end_comparison.csv).",
     )
     parser.add_argument(
         "--plot-output",
         type=Path,
-        help="Plot path (default: <repo-dir>/results/end2end_comparison.png).",
+        help="Plot path (default: <repo-dir>/results_<commit_label>/end2end_comparison.png).",
     )
     parser.add_argument(
         "--max-pairs",
@@ -743,22 +747,20 @@ def main() -> int:
     if args.max_pairs is not None and args.max_pairs <= 0:
         print("--max-pairs must be a positive integer", file=sys.stderr)
         return 2
-    experiments_dir = args.experiments_dir.expanduser().resolve()
+    experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
     if not experiments_dir.is_dir():
         print(f"Experiments directory does not exist: {experiments_dir}", file=sys.stderr)
         return 2
     output_path = (
         args.output.expanduser().resolve()
         if args.output
-        else Path(__file__).resolve().parent.parent
-        / "results"
+        else results_dir(experiments_dir)
         / "end2end_comparison.csv"
     )
     plot_output_path = (
         args.plot_output.expanduser().resolve()
         if args.plot_output
-        else Path(__file__).resolve().parent.parent
-        / "results"
+        else results_dir(experiments_dir)
         / "end2end_comparison.png"
     )
 

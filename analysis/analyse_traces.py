@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 
 import argparse
+import sys
 import re
 from collections.abc import Callable
 from pathlib import Path
+
+# Support both direct script execution and package imports.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from artifact_paths import experiments_dir as default_experiments_dir, results_dir
 
 try:
     from trace_shapes import (
@@ -102,15 +107,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--experiments-dir",
         type=Path,
-        default=repo_dir / "experiments",
-        help="Directory searched recursively for op_summary*.csv files.",
+        default=None,
+        help="Defaults to experiments_<commit_label>. Directory searched recursively for op_summary*.csv files.",
     )
     parser.add_argument(
         "--output",
         type=Path,
         help=(
             "Base plot path; the dtype is appended to its stem "
-            "(default: <repo-dir>/results/trace_analysis_<DTYPE>.png)."
+            "(default: <repo-dir>/results_<commit_label>/trace_analysis_<DTYPE>.png)."
         ),
     )
     parser.add_argument(
@@ -130,13 +135,13 @@ def parse_args() -> argparse.Namespace:
         dest="shapes_csv",
         nargs="?",
         type=Path,
-        const=repo_dir / "results" / "shapes.csv",
+        const=True,
         help=(
             "Write one CSV row per native or Fconv shape. Missing native, "
             "Fconv, or speedup values are left empty. Rows are sorted by "
             "arithmetic intensity. The dtype is appended to the filename. "
             "If PATH is omitted, use "
-            "<repo-dir>/results/shapes_<DTYPE>.csv."
+            "<repo-dir>/results_<commit_label>/shapes_<DTYPE>.csv."
         ),
     )
     parser.add_argument(
@@ -915,17 +920,18 @@ def plot_merged_trace(
 def main() -> int:
     args = parse_args()
     dtypes = selected_dtypes(args.dtype)
-    experiments_dir = args.experiments_dir.expanduser().resolve()
+    experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
     output_base_path = (
         args.output.expanduser().resolve()
         if args.output
-        else Path(__file__).resolve().parent.parent / "results" / "trace_analysis.png"
+        else results_dir(experiments_dir) / "trace_analysis.png"
     )
-    shapes_base_path = (
-        args.shapes_csv.expanduser().resolve()
-        if args.shapes_csv
-        else None
-    )
+    if args.shapes_csv is True:
+        shapes_base_path = results_dir(experiments_dir) / "shapes.csv"
+    else:
+        shapes_base_path = (
+            args.shapes_csv.expanduser().resolve() if args.shapes_csv else None
+        )
     if shapes_base_path is not None:
         write_shapes_snapshot(
             pd.DataFrame(), dtypes, shapes_base_path
@@ -952,7 +958,7 @@ def main() -> int:
             combined_df, dtypes, shapes_base_path
         )
     summary_base_path = (
-        Path(__file__).resolve().parent.parent / "results" / "convolution_share.csv"
+        results_dir(experiments_dir) / "convolution_share.csv"
     )
 
     for dtype in dtypes:

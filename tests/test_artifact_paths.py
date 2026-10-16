@@ -1,0 +1,72 @@
+import argparse
+import ast
+import csv
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import artifact_paths as paths
+from analysis import analyse_end2end
+
+
+class ArtifactPathsTests(unittest.TestCase):
+    def test_native_and_fconv_share_explicit_label(self):
+        for enabled in ("0", "1"):
+            with patch.dict(os.environ, {"COMMIT_LABEL": "snake-abc123", "FCONV_ENABLE": enabled}, clear=True):
+                self.assertEqual(paths.experiments_dir().name, "experiments_snake-abc123")
+
+    def test_full_sha_and_source_checkout_use_same_label(self):
+        sha = "a" * 40
+        with patch.dict(os.environ, {"FCONV_GIT_COMMIT": sha}, clear=True):
+            self.assertEqual(paths.commit_label(), sha[:12])
+        with patch.dict(os.environ, {"FCONV_SOURCE_PATH": "/source"}, clear=True):
+            with patch.object(paths.subprocess, "check_output", return_value=sha[:12] + "\n") as git:
+                self.assertEqual(paths.commit_label(), sha[:12])
+                self.assertIn("/source", git.call_args.args[0])
+
+    def test_results_follow_old_dataset_not_current_commit(self):
+        with patch.dict(os.environ, {"COMMIT_LABEL": "new"}, clear=True):
+            self.assertEqual(paths.results_dir(Path("experiments_old")).name, "results_old")
+            self.assertEqual(paths.results_dir(Path("experiments")).name, "results")
+
+    def test_unsafe_labels_rejected(self):
+        for label in ("../other", "a/b", "/tmp/foo", "a b"):
+            with patch.dict(os.environ, {"COMMIT_LABEL": label}, clear=True):
+                with self.assertRaises(ValueError):
+                    paths.experiments_dir()
+
+    def test_end2end_writes_to_dataset_directory_without_content_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            experiments = root / "experiments_old"
+            experiments.mkdir()
+            with patch.object(paths, "REPO_DIR", root), patch.object(sys, "argv", ["analyse_end2end", "--experiments-dir", str(experiments)]):
+                self.assertEqual(analyse_end2end.main(), 0)
+            output = root / "results_old" / "end2end_comparison.csv"
+            with output.open() as handle:
+                columns = next(csv.reader(handle))
+            self.assertIn("end2end_speedup", columns)
+            self.assertFalse(any("commit" in column for column in columns))
+            self.assertFalse((root / "results").exists())
+
+    def test_shapes_flag_keeps_explicit_paths_and_default_sentinel(self):
+        # Exercise the actual CLI parser without requiring plotting dependencies.
+        filename = paths.REPO_DIR / "analysis/analyse_traces.py"
+        tree = ast.parse(filename.read_text())
+        parser = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "parse_args")
+        namespace = {
+            "argparse": argparse, "Path": Path, "__file__": str(filename),
+            "CLI_DTYPE_TO_PROFILER_DTYPE": {"FP32": "FLOAT", "BF16": "BF16", "FP16": "FP16"},
+        }
+        exec(compile(ast.Module(body=[parser], type_ignores=[]), str(filename), "exec"), namespace)
+        with patch.object(sys, "argv", ["analyse_traces", "--shapes-csv"]):
+            self.assertIs(namespace["parse_args"]().shapes_csv, True)
+        with patch.object(sys, "argv", ["analyse_traces", "--shapes-csv", "custom.csv"]):
+            self.assertEqual(namespace["parse_args"]().shapes_csv, Path("custom.csv"))
+
+
+if __name__ == "__main__":
+    unittest.main()

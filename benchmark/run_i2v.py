@@ -16,6 +16,10 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+# Support both direct script execution and package imports.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from artifact_paths import experiments_dir as default_experiments_dir
+
 
 SKIPPED_EXISTING_RETURN_CODE = 3
 FCONV_ENVIRONMENT_NAMES = (
@@ -115,6 +119,10 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
         help="Skip when an equivalent completed run.json already exists.",
     )
     parser.add_argument("--run-manifest", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--experiments-dir", type=Path,
+        help="Override the default experiments_<commit_label> directory.",
+    )
     return parser, parser.parse_args()
 
 
@@ -397,16 +405,20 @@ def main() -> int:
         torch_profiler_enabled=args.torch_profiler,
         fconv_environment=fconv_environment,
     )
+    experiments_path = (
+        args.experiments_dir.expanduser().resolve()
+        if args.experiments_dir else default_experiments_dir()
+    )
     # A previously cleaned run cannot satisfy a request for the complete
     # profiler artifact set, so preservation requests always execute.
     if args.skip_existing and not args.keep_msprof_output:
-        existing_manifest = find_completed_run(repo_dir / "experiments", identity)
+        existing_manifest = find_completed_run(experiments_path, identity)
         if existing_manifest is not None:
             print(f"Skipping existing completed experiment: {existing_manifest.parent}")
             return SKIPPED_EXISTING_RETURN_CODE
 
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")
-    run_dir = repo_dir / "experiments" / timestamp
+    run_dir = experiments_path / timestamp
     output_path = run_dir / "output.mp4"
     manifest_path = run_dir / "run.json"
     run_dir.mkdir(parents=True, exist_ok=False)

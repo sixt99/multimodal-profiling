@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 
 import argparse
+import sys
 from pathlib import Path
+
+# Support both direct script execution and package imports.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from artifact_paths import experiments_dir as default_experiments_dir, results_dir
 
 try:
     import analyse_traces as traces
@@ -23,15 +28,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--experiments-dir",
         type=Path,
-        default=repo_dir / "experiments",
-        help="Directory searched recursively for op_summary*.csv files.",
+        default=None,
+        help="Defaults to experiments_<commit_label>. Directory searched recursively for op_summary*.csv files.",
     )
     parser.add_argument(
         "--output",
         type=Path,
         help=(
             "Base plot path; the dtype is appended to its stem "
-            "(default: <repo-dir>/results/trace_histograms_<DTYPE>.png)."
+            "(default: <repo-dir>/results_<commit_label>/trace_histograms_<DTYPE>.png)."
         ),
     )
     parser.add_argument(
@@ -183,12 +188,11 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
 def main() -> int:
     args = parse_args()
     dtypes = traces.selected_dtypes(args.dtype)
-    experiments_dir = args.experiments_dir.expanduser().resolve()
+    experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
     output_base_path = (
         args.output.expanduser().resolve()
         if args.output
-        else Path(__file__).resolve().parent.parent
-        / "results"
+        else results_dir(experiments_dir)
         / "trace_histograms.png"
     )
 

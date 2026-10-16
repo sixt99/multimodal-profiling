@@ -7,6 +7,7 @@ set -uo pipefail
 #   - SEED=42
 #   - SKIP_EXISTING=1 (0 or 1)
 #   - FCONV_SOURCE_PATH=/workspace/ops-nn-fconv-9.1.0
+#   - COMMIT_LABEL=<commit> (same label for native and Fconv sweeps)
 #   - FCONV_ENABLE=0 (0 or 1)
 #   - ASCEND_RT_VISIBLE_DEVICES=0
 #   - RUNNER=/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py
@@ -20,7 +21,7 @@ set -uo pipefail
 REPETITIONS="${REPETITIONS:-1}"
 SEED="${SEED:-42}"
 SKIP_EXISTING="${SKIP_EXISTING:-1}"
-FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-/workspace/ops-nn-fconv-9.1.0}"
+export FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-/workspace/ops-nn-fconv-9.1.0}"
 export FCONV_ENABLE="${FCONV_ENABLE:-0}"
 export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0}"
 RUNNER="${RUNNER:-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
@@ -169,6 +170,11 @@ fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER_SCRIPT="${SCRIPT_DIR}/run_i2v.py"
+# Freeze the directory label once for the entire sweep, including native runs.
+if ! COMMIT_LABEL="$(python3 "${SCRIPT_DIR}/../artifact_paths.py")"; then
+    exit 2
+fi
+export COMMIT_LABEL
 
 TOTAL_RUNS=0
 for model in "${MODELS[@]}"; do
