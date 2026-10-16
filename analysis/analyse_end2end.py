@@ -14,7 +14,10 @@ from pathlib import Path
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact_paths import experiments_dir as default_experiments_dir, results_dir
+from artifact_paths import (
+    add_native_arguments, analysis_roots,
+    experiments_dir as default_experiments_dir, relative_path, results_dir,
+)
 
 try:
     from trace_shapes import (
@@ -67,7 +70,7 @@ def parse_args() -> argparse.Namespace:
         "--experiments-dir",
         type=Path,
         default=None,
-        help="Defaults to experiments_<commit_label>. Directory searched recursively for timestamped run directories.",
+        help="Defaults to experiments_<commit_label>. Fconv directory searched recursively for timestamped run directories.",
     )
     parser.add_argument(
         "--output",
@@ -92,6 +95,7 @@ def parse_args() -> argparse.Namespace:
             "instead of plotting individual experiment configurations."
         ),
     )
+    add_native_arguments(parser)
     return parser.parse_args()
 
 
@@ -146,6 +150,13 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
             normalized.pop("fconv", None)
 
     run_paths = {str(run_dir), str(run_dir.resolve())}
+    # Migrated runs retain their original commands and output paths as provenance.
+    recorded = manifest.get("profiler_output_directory")
+    if isinstance(recorded, str) and recorded:
+        run_paths.add(recorded)
+    output = manifest.get("output")
+    if isinstance(output, str) and output and Path(output).parent != Path("."):
+        run_paths.add(str(Path(output).parent))
 
     def normalize_value(value):
         if isinstance(value, dict):
@@ -366,7 +377,7 @@ def restrict_to_eligible_convolutions(
 
 
 def relative_paths(paths: list[Path], experiments_dir: Path) -> str:
-    return ";".join(str(path.relative_to(experiments_dir)) for path in paths)
+    return ";".join(relative_path(path, experiments_dir) for path in paths)
 
 
 def experiment_details(
@@ -416,8 +427,8 @@ def comparison_row(before: Run, after: Run, experiments_dir: Path) -> dict[str, 
 
     row: dict[str, object] = {
         "model": model,
-        "run": str(before.directory.relative_to(experiments_dir)),
-        "fconv_run": str(after.directory.relative_to(experiments_dir)),
+        "run": relative_path(before.directory, experiments_dir),
+        "fconv_run": relative_path(after.directory, experiments_dir),
         "trace": relative_paths(before_traces, experiments_dir),
         "fconv_trace": relative_paths(after_traces, experiments_dir),
         "unique_conv_shapes": len(eligible_shapes),
@@ -739,8 +750,10 @@ def main() -> int:
         print("--max-pairs must be a positive integer", file=sys.stderr)
         return 2
     experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
-    if not experiments_dir.is_dir():
-        print(f"Experiments directory does not exist: {experiments_dir}", file=sys.stderr)
+    try:
+        roots = analysis_roots(experiments_dir, args.native_experiments_dir, include_native=not args.no_native)
+    except FileNotFoundError as error:
+        print(error, file=sys.stderr)
         return 2
     output_path = (
         args.output.expanduser().resolve()
@@ -755,7 +768,8 @@ def main() -> int:
         / "end2end_comparison.png"
     )
 
-    runs = discover_runs(experiments_dir)
+    runs_by_path = {run.directory: run for root in roots for run in discover_runs(root)}
+    runs = list(runs_by_path.values())
     rows = build_comparisons(runs, experiments_dir, args.max_pairs)
     write_csv(rows, output_path)
     try:

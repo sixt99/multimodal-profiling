@@ -8,7 +8,10 @@ from pathlib import Path
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact_paths import experiments_dir as default_experiments_dir, results_dir
+from artifact_paths import (
+    add_native_arguments, analysis_roots, discover_files,
+    experiments_dir as default_experiments_dir, relative_path, results_dir,
+)
 
 try:
     from trace_shapes import (
@@ -59,6 +62,7 @@ DTYPE_ALIASES = {
     "FP16": {"FP16", "DT_FP16", "FLOAT16", "DT_FLOAT16", "HALF", "DT_HALF"},
 }
 NATIVE_INPUT_FORMATS = {
+    "NDC1HWC0:1;FRACTAL_Z_3D:1",
     "NDC1HWC0:1;FRACTAL_Z_3D:1;ND",
     "NCDHW;NCDHW",
     "NCDHW;NCDHW;ND",
@@ -82,6 +86,8 @@ SHAPE_COLUMNS = (
     "native_tflops",
     "fconv_tflops",
     "speedup",
+    "native_time_us",
+    "fconv_time_us",
 )
 CSV_COLUMNS = {
     "Output Formats",
@@ -118,7 +124,7 @@ def parse_args() -> argparse.Namespace:
         "--experiments-dir",
         type=Path,
         default=None,
-        help="Defaults to experiments_<commit_label>. Directory searched recursively for op_summary*.csv files.",
+        help="Defaults to experiments_<commit_label>. Fconv directory searched recursively for op_summary*.csv files.",
     )
     parser.add_argument(
         "--output",
@@ -159,6 +165,7 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Open the plot interactively after saving it.",
     )
+    add_native_arguments(parser)
     return parser.parse_args()
 
 
@@ -428,7 +435,7 @@ def summarize_trace(
     conv_us = native_conv_us + fconv_us
 
     return {
-        "trace": str(path.relative_to(experiments_dir)),
+        "trace": relative_path(path, experiments_dir),
         "total_ms": total_us / 1e3,
         "conv_ms": conv_us / 1e3,
         "conv_%": 100 * conv_us / total_us if total_us else 0.0,
@@ -533,7 +540,7 @@ def load_trace(
             overhead_us = sum(durations[i] for i in assignments[position])
         records.append(
             {
-                "trace": str(path.relative_to(experiments_dir)),
+                "trace": relative_path(path, experiments_dir),
                 GROUP_COL: shape,
                 BIAS_COL: has_bias,
                 KERNEL_COL: kernel,
@@ -568,7 +575,7 @@ def build_combined_profiler_df(
     for trace_number, path in enumerate(paths, start=1):
         print(
             f"[{trace_number}/{trace_count}] Processing "
-            f"{path.relative_to(experiments_dir)}",
+            f"{relative_path(path, experiments_dir)}",
             flush=True,
         )
         try:
@@ -712,6 +719,7 @@ def grouped_throughput(combined_df: pd.DataFrame) -> pd.DataFrame:
         .agg(
             tflops=("tflops", harmonic_mean),
             occurrences=("tflops", "size"),
+            time_us=("duration_with_overhead_us", "mean"),
         )
         .reset_index()
     )
@@ -728,6 +736,9 @@ def shape_performance(
         columns=KERNEL_COL,
         values="tflops",
     ).reindex(columns=SUPPORTED_KERNELS)
+    times = grouped.pivot(
+        index=[GROUP_COL, BIAS_COL], columns=KERNEL_COL, values="time_us",
+    ).reindex(index=throughput.index, columns=SUPPORTED_KERNELS)
     speedup = throughput[FCONV_KERNEL_NAME] / throughput[NATIVE_KERNEL_NAME]
     speedup = speedup.where(throughput[NATIVE_KERNEL_NAME] > 0)
     output = pd.DataFrame(
@@ -739,6 +750,8 @@ def shape_performance(
             "native_tflops": throughput[NATIVE_KERNEL_NAME].to_numpy(),
             "fconv_tflops": throughput[FCONV_KERNEL_NAME].to_numpy(),
             "speedup": speedup.to_numpy(),
+            "native_time_us": times[NATIVE_KERNEL_NAME].to_numpy(),
+            "fconv_time_us": times[FCONV_KERNEL_NAME].to_numpy(),
         }
     )
     return output.sort_values(
@@ -908,6 +921,11 @@ def main() -> int:
     args = parse_args()
     dtypes = selected_dtypes(args.dtype)
     experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
+    try:
+        roots = analysis_roots(experiments_dir, args.native_experiments_dir, include_native=not args.no_native)
+    except FileNotFoundError as error:
+        print(error, file=sys.stderr)
+        return 2
     output_base_path = (
         args.output.expanduser().resolve()
         if args.output
@@ -929,10 +947,13 @@ def main() -> int:
     else:
         progress_callback = None
 
-    paths = discover_trace_paths(experiments_dir)
-    print(f"Discovered {len(paths)} op_summary file(s) below {experiments_dir}")
+    paths = discover_files(roots, "op_summary*.csv")
+    if not paths:
+        print(f"No op_summary*.csv files found in {roots}", file=sys.stderr)
+        return 2
+    print(f"Discovered {len(paths)} op_summary file(s) in {roots}")
     for path in paths:
-        print(f"  {path.relative_to(experiments_dir)}")
+        print(f"  {relative_path(path, experiments_dir)}")
 
     combined_df, all_summary_rows = build_combined_profiler_df(
         paths,

@@ -18,7 +18,7 @@ from pathlib import Path
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact_paths import experiments_dir as default_experiments_dir
+from artifact_paths import run_experiments_dir as default_experiments_dir
 
 
 SKIPPED_EXISTING_RETURN_CODE = 3
@@ -120,8 +120,12 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     )
     parser.add_argument("--run-manifest", help=argparse.SUPPRESS)
     parser.add_argument(
+        "--remove-incomplete", action="store_true",
+        help="Remove newly finished runs missing run.json, output.mp4, or (with --msprof) op_summary CSVs.",
+    )
+    parser.add_argument(
         "--experiments-dir", type=Path,
-        help="Override the default experiments_<commit_label> directory.",
+        help="Override the default experiments_native (FCONV_ENABLE=0) or experiments_<commit_label> directory.",
     )
     return parser, parser.parse_args()
 
@@ -156,6 +160,10 @@ def normalize_fconv_environment(fconv: object) -> dict[str, object]:
     enabled_text = str(enabled).strip() if enabled is not None else ""
     if enabled_text in {"", "0"}:
         normalized["FCONV_ENABLE"] = "0"
+        # Fconv build/options do not affect native inference; retain allocator settings.
+        for name in FCONV_ENVIRONMENT_NAMES:
+            if name.startswith("FCONV_") and name != "FCONV_ENABLE":
+                normalized[name] = None
     elif enabled_text == "1":
         normalized["FCONV_ENABLE"] = "1"
     else:
@@ -197,6 +205,8 @@ def find_completed_run(
             continue
         if not isinstance(manifest, dict) or manifest.get("status") != "completed":
             continue
+        if missing_run_artifacts(manifest_path.parent, msprof=bool(manifest.get("msprof_enabled"))):
+            continue
         parameters = manifest.get("parameters")
         if not isinstance(parameters, dict):
             continue
@@ -209,6 +219,22 @@ def find_completed_run(
         if existing_identity == identity:
             return manifest_path
     return None
+
+
+def missing_run_artifacts(run_dir: Path, *, msprof: bool) -> list[str]:
+    missing = [name for name in ("run.json", "output.mp4") if not (run_dir / name).is_file()]
+    if msprof and not any(path.is_file() for path in run_dir.rglob("op_summary*.csv")):
+        missing.append("op_summary*.csv")
+    return missing
+
+
+def remove_incomplete_run(run_dir: Path, *, msprof: bool) -> bool:
+    missing = missing_run_artifacts(run_dir, msprof=msprof)
+    if not missing:
+        return False
+    print(f"Removing incomplete experiment {run_dir}: missing {', '.join(missing)}", file=sys.stderr, flush=True)
+    shutil.rmtree(run_dir)
+    return True
 
 
 def collect_hardware_metadata() -> dict[str, object]:
@@ -535,6 +561,8 @@ def main() -> int:
     manifest["status"] = "completed" if return_code == 0 else "failed"
     manifest["return_code"] = return_code
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    if args.remove_incomplete and remove_incomplete_run(run_dir, msprof=args.msprof):
+        return 1
     return return_code
 
 

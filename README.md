@@ -27,10 +27,11 @@ It should print `True`.
 - `fconv/` contains the guarded Fconv integration.
 - `analysis/` contains the trace and end-to-end analysis scripts.
 - `examples/` contains smaller vLLM-Omni, Diffusers, SGLang, and Helios examples.
-- `experiments_<commit_label>/` contains raw benchmark runs.
+- `experiments_<commit_label>/` contains Fconv runs for that revision.
+- `experiments_native/` contains reusable native inference runs.
 - `results_<commit_label>/` contains generated plots and CSV summaries.
 
-Both output directories are ignored by Git.
+Experiment and result directories are ignored by Git.
 
 ## Setup
 
@@ -201,9 +202,18 @@ ENABLE_CPU_OFFLOAD=1
 ENABLE_TORCH_PROFILER=0
 ```
 
-Each run gets its own directory under `experiments_<commit_label>/`, containing `run.json`, the
+Each run gets its own timestamped directory under `experiments_native/` when
+`FCONV_ENABLE=0` (the default), or `experiments_<commit_label>/` when enabled, containing `run.json`, the
 generated video, and any profiler output. The sweep prints progress as it runs
 and continues if one configuration fails.
+
+After each experiment, the sweep checks for `run.json` and `output.mp4`, plus
+at least one `op_summary*.csv` when msprof is enabled. If any required file is
+missing, it removes that experiment's entire directory, counts the run as
+failed, and continues. Unprofiled and Torch-profiler runs do not require a CSV.
+Incomplete existing runs are not reused by `SKIP_EXISTING`; the lookup leaves
+their folders in place. The individual runner enables automatic removal with
+`--remove-incomplete` (the sweep passes this flag automatically).
 
 By default, successful `msprof` runs keep the operation-summary CSV files and
 remove the rest of the much larger profiler export. To keep everything:
@@ -222,26 +232,50 @@ RUNNER=/path/to/image_to_video.py bash benchmark/run_i2v_sweep.sh
 
 ## Artifact directories
 
-Set `COMMIT_LABEL` to use one directory pair for a native/Fconv comparison:
+Native inference runs use `experiments_native/`, independently of the Fconv
+commit. Fconv-enabled runs use `experiments_<commit_label>/`. The default
+`SKIP_EXISTING=1` reuses completed native experiments with the same benchmark
+parameters and profiler settings across Fconv commits. `SKIP_EXISTING=0` forces
+a rerun; requests to retain the complete msprof export also rerun.
+
+Set the Fconv label for a sweep and subsequent analysis:
 
 ```bash
-export COMMIT_LABEL=c5ad48fd6
-# Both native and Fconv sweeps now write to experiments_c5ad48fd6/.
+export COMMIT_LABEL=c5ad48fd6b8d
+FCONV_ENABLE=0 bash benchmark/run_i2v_sweep.sh  # experiments_native/
+FCONV_ENABLE=1 bash benchmark/run_i2v_sweep.sh  # experiments_c5ad48fd6b8d/
 ```
 
 If unset, the label comes from `FCONV_GIT_COMMIT`, then the HEAD of
 `FCONV_SOURCE_PATH` (when set), otherwise this profiling repository's HEAD.
-Full 40-character SHAs are shortened to 12 characters. Use the same label for
-both sweeps and subsequent analysis. In particular, select the Fconv commit
-also for the native baseline. The sweep exports `FCONV_SOURCE_PATH` for both
-modes; set it to the actual source checkout, or supply `COMMIT_LABEL` explicitly.
+Full 40-character SHAs are shortened to 12 characters. Native runs do not need
+a label or a Fconv checkout. The sweep exports `FCONV_SOURCE_PATH`; set it to
+the actual source checkout for Fconv runs, or supply `COMMIT_LABEL` explicitly.
 
-No symlinks or unversioned directories are required. Analysis follows the label
-of an explicit `--experiments-dir experiments_<label>` even if HEAD has changed.
-All analysis scripts accept `--experiments-dir`; the individual benchmark also
-accepts it. Existing explicit output paths still override the defaults.
-For legacy data, `--experiments-dir experiments` keeps writing to `results/`.
-Existing artifacts are not renamed or assigned a commit retroactively.
+All analysis scripts search the selected `--experiments-dir` **plus its sibling
+`experiments_native/`**, when present. They keep results in `results_<label>/`
+for the selected Fconv dataset, even when HEAD has changed. For example:
+
+```bash
+python3 analysis/analyse_traces.py --experiments-dir experiments_c5ad48fd6b8d --shapes-csv
+python3 analysis/analyse_end2end.py --experiments-dir experiments_c5ad48fd6b8d
+```
+
+Use `--native-experiments-dir PATH` for a baseline stored elsewhere, or
+`--no-native` to analyze only the selected directory. The histogram, experiment
+summary, and pair-finder scripts support these options too. When finding the
+Fconv counterpart of a shared native run, select its revision explicitly with
+`analysis/find_fconv_pair.py RUN --experiments-dir experiments_<label>`.
+End-to-end comparisons still require matching experiment metadata and explicit
+convolution bias settings; sharing a folder does not relax those checks. Keep
+baselines representative of the same hardware, software, and benchmark settings.
+
+The individual inference benchmark's `--experiments-dir` overrides run storage.
+Explicit analysis output paths still override the defaults. For legacy data,
+`--experiments-dir experiments` keeps writing to `results/`. Native-only analysis
+with `--experiments-dir experiments_native` writes to `results_native/`.
+CSV paths for shared runs are relative to the selected experiments directory,
+so they may start with `../experiments_native/`.
 
 ## Sweep individual convolution shapes
 
@@ -265,7 +299,7 @@ Each invocation writes:
 
 - `results_<commit_label>/fconv_sweep/<timestamp>/shapes_FP32.csv` (and BF16/FP16
   files for the dtypes present), with columns
-  `dtype,shape,arithmetic_intensity,native_tflops,fconv_tflops,speedup`.
+  `dtype,shape,has_bias,arithmetic_intensity,native_tflops,fconv_tflops,speedup,native_time_us,fconv_time_us`.
 - `experiments_<commit_label>/fconv_sweep/<timestamp>/` with per-case logs and
   `run.json` recording commands and failures.
 
@@ -274,6 +308,11 @@ the other sweeps. Otherwise it comes from `--fconv-source`, `FCONV_SOURCE_PATH`,
 or the Git checkout containing the executable. This labels the source revision;
 run the executable with the corresponding built and installed Fconv package.
 Run from your configured CANN environment; the sweep inherits it.
+
+The standalone executable currently benchmarks both implementations **without
+bias**, so sweep CSVs explicitly report `has_bias=False`. Input CSVs supply
+shapes and dtypes only; a `has_bias` input column does not enable bias in the
+standalone executable. Inference-trace CSVs retain the recorded bias setting.
 
 Both throughputs come from the executable's native/Fconv comparison, and speedup
 is `fconv_tflops / native_tflops`. Arithmetic intensity uses FLOPs per tensor
@@ -352,3 +391,10 @@ from per-shape comparisons. FLOP accounting remains convolution-only.
 All generated plots and CSV files default to the `results_<commit_label>/`
 directory matching the selected `experiments_<commit_label>/` input. Use the scripts'
 output options to choose different paths.
+
+Shape CSVs for all dtypes include `native_time_us` and `fconv_time_us` in
+microseconds. Trace analysis reports the arithmetic mean duration per occurrence
+for each shape and bias setting, including the same attributed layout overhead
+as the throughput calculation. Standalone sweeps use the executable’s reported
+event timings (converted from milliseconds). Missing or failed measurements
+leave time cells empty. Regenerate existing CSVs to obtain the new columns.

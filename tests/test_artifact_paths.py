@@ -13,7 +13,7 @@ from analysis import analyse_end2end
 
 
 class ArtifactPathsTests(unittest.TestCase):
-    def test_native_and_fconv_share_explicit_label(self):
+    def test_analysis_label_is_independent_of_run_mode(self):
         for enabled in ("0", "1"):
             with patch.dict(os.environ, {"COMMIT_LABEL": "snake-abc123", "FCONV_ENABLE": enabled}, clear=True):
                 self.assertEqual(paths.experiments_dir().name, "experiments_snake-abc123")
@@ -59,6 +59,7 @@ class ArtifactPathsTests(unittest.TestCase):
         parser = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "parse_args")
         namespace = {
             "argparse": argparse, "Path": Path, "__file__": str(filename),
+            "add_native_arguments": paths.add_native_arguments,
             "CLI_DTYPE_TO_PROFILER_DTYPE": {"FP32": "FLOAT", "BF16": "BF16", "FP16": "FP16"},
         }
         exec(compile(ast.Module(body=[parser], type_ignores=[]), str(filename), "exec"), namespace)

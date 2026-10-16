@@ -10,7 +10,7 @@ REPO_DIR = Path(__file__).resolve().parent
 
 
 def commit_label() -> str:
-    """Allow a common label for native and Fconv runs of one comparison."""
+    """Select the Fconv dataset and analysis output label."""
     label = os.environ.get("COMMIT_LABEL") or os.environ.get("FCONV_GIT_COMMIT")
     if not label:
         source = Path(os.environ.get("FCONV_SOURCE_PATH", REPO_DIR))
@@ -29,6 +29,46 @@ def commit_label() -> str:
 
 def experiments_dir() -> Path:
     return REPO_DIR / f"experiments_{commit_label()}"
+
+
+def native_experiments_dir() -> Path:
+    return REPO_DIR / "experiments_native"
+
+
+def run_experiments_dir() -> Path:
+    """Native inference runs are independent of the Fconv checkout."""
+    return experiments_dir() if os.environ.get("FCONV_ENABLE", "0") == "1" else native_experiments_dir()
+
+
+def add_native_arguments(parser) -> None:
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--native-experiments-dir", type=Path,
+                       help="Shared native runs (default: experiments_native beside --experiments-dir).")
+    group.add_argument("--no-native", action="store_true",
+                       help="Search only --experiments-dir, without the shared native directory.")
+
+
+def analysis_roots(source: Path, native: Path | None = None, *, include_native: bool = True) -> list[Path]:
+    source = source.expanduser().resolve()
+    if not source.is_dir():
+        raise FileNotFoundError(f"Experiments directory does not exist: {source}")
+    roots = [source]
+    if include_native:
+        shared = native.expanduser().resolve() if native is not None else source.parent / "experiments_native"
+        if native is not None and not shared.is_dir():
+            raise FileNotFoundError(f"Native experiments directory does not exist: {shared}")
+        if shared.is_dir() and shared != source:
+            roots.append(shared)
+    return roots
+
+
+def discover_files(roots: list[Path], pattern: str) -> list[Path]:
+    """Deduplicate files when explicitly selected roots overlap."""
+    return sorted({p.resolve() for root in roots for p in root.rglob(pattern) if p.is_file()})
+
+
+def relative_path(path: Path, source: Path) -> str:
+    return os.path.relpath(path, source)
 
 
 def results_dir(source_dir: Path) -> Path:

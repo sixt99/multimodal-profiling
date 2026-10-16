@@ -17,6 +17,18 @@ SHAPE = "1,16,1,6,6 16,16,1,1,1 1,16,1,6,6"
 
 
 class FconvSweepTests(unittest.TestCase):
+    def test_reported_times_are_converted_to_microseconds(self):
+        times = sweep.parse_times(
+            "Native convolution time: 0.0356174 ms\nFconv time: 0.0197994 ms"
+        )
+        self.assertAlmostEqual(times[0], 35.6174)
+        self.assertAlmostEqual(times[1], 19.7994)
+        for value in ("nan", "0", "-1", "inf"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                sweep.parse_times(f"Native convolution time: {value} ms\nFconv time: 1 ms")
+        with self.assertRaises(ValueError):
+            sweep.parse_times("Fconv time: 1 ms")
+
     def make_csv(self, path, rows):
         with path.open("w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=("dtype", "shape"))
@@ -63,6 +75,8 @@ class FconvSweepTests(unittest.TestCase):
             exe = root / "test_aclnn_fconv"
             exe.write_text(f"#!{sys.executable}\n" + '''import sys
 print('ARGS', repr(sys.argv[1:]))
+print('Native convolution time: 0.015 ms')
+print('Fconv time: 0.005 ms')
 print('Native convolution TFLOP/s: 2 TFLOP/s')
 print('Fconv TFLOP/s: 6 TFLOP/s')
 print('Correctness check ' + ('FAILED (1 mismatches)' if sys.argv[-1] == 'bf16' else 'PASSED'))
@@ -80,10 +94,15 @@ print('Correctness check ' + ('FAILED (1 mismatches)' if sys.argv[-1] == 'bf16' 
                 self.assertEqual(tuple(reader.fieldnames), sweep.COLUMNS)
                 row = next(reader)
             self.assertEqual(row["shape"], SHAPE)
+            self.assertEqual(row["has_bias"], "False")
             self.assertAlmostEqual(float(row["arithmetic_intensity"]), 13.090909090909092)
             self.assertEqual(float(row["speedup"]), 3)
+            self.assertEqual(float(row["native_time_us"]), 15)
+            self.assertEqual(float(row["fconv_time_us"]), 5)
             with (result_dir / "shapes_BF16.csv").open() as handle:
-                self.assertEqual(next(csv.DictReader(handle))["speedup"], "")
+                failed = next(csv.DictReader(handle))
+                for column in ("speedup", "native_time_us", "fconv_time_us"):
+                    self.assertEqual(failed[column], "")
             raw_dir = next((root / "experiments_snake-test/fconv_sweep").iterdir())
             manifest = json.loads((raw_dir / "run.json").read_text())
             self.assertEqual(manifest["runs"][0]["command"][1:], SHAPE.split() + ["fp32"])

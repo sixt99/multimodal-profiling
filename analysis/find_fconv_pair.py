@@ -6,7 +6,12 @@ import json
 import sys
 from pathlib import Path
 
-from analyse_end2end import fconv_setting, normalized_manifest
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from artifact_paths import add_native_arguments, analysis_roots, discover_files, experiments_dir as default_experiments_dir
+try:
+    from analyse_end2end import fconv_setting, normalized_manifest
+except ModuleNotFoundError:
+    from .analyse_end2end import fconv_setting, normalized_manifest
 
 
 def load_manifest(run_dir: Path) -> dict[str, object]:
@@ -63,18 +68,22 @@ def main() -> int:
     parser.add_argument(
         "--experiments-dir",
         type=Path,
-        help="Directory to search (default: the run directory's parent)",
+        help="Fconv directory to search (default: the run's parent, or current commit for a native run)",
     )
+    add_native_arguments(parser)
     args = parser.parse_args()
 
     run_dir = args.run_dir.resolve()
-    experiments_dir = (args.experiments_dir or run_dir.parent).resolve()
 
     try:
         manifest = load_manifest(run_dir)
         enabled = fconv_setting(manifest)
         if enabled is None:
             raise ValueError(f"{run_dir}/run.json has an unrecognized FCONV_ENABLE value")
+        source = args.experiments_dir or (
+            default_experiments_dir() if run_dir.parent.name == "experiments_native" else run_dir.parent
+        )
+        roots = analysis_roots(source, args.native_experiments_dir, include_native=not args.no_native)
         match_key = normalized_manifest(manifest, recorded_run_dir(manifest, run_dir))
         identity = experiment_identity(manifest)
     except (OSError, ValueError) as error:
@@ -83,7 +92,7 @@ def main() -> int:
 
     exact_matches: list[Path] = []
     identity_matches: list[Path] = []
-    for manifest_path in sorted(experiments_dir.rglob("run.json")):
+    for manifest_path in discover_files(roots, "run.json"):
         candidate_dir = manifest_path.parent.resolve()
         if candidate_dir == run_dir:
             continue

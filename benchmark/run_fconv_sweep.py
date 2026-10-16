@@ -17,7 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import artifact_paths
 
 
-COLUMNS = ("dtype", "shape", "arithmetic_intensity", "native_tflops", "fconv_tflops", "speedup")
+COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "native_tflops", "fconv_tflops", "speedup",
+           "native_time_us", "fconv_time_us")
 DTYPES = {"FP32": "FP32", "FLOAT": "FP32", "FLOAT32": "FP32",
           "BF16": "BF16", "BFLOAT16": "BF16", "FP16": "FP16", "FLOAT16": "FP16"}
 
@@ -98,6 +99,20 @@ def save_rows(rows, directory):
         temporary.replace(output)
 
 
+def parse_times(output):
+    """Use the executable's reported event timings, converting ms to us."""
+    times = []
+    for label in ("Native convolution time", "Fconv time"):
+        matches = re.findall(re.escape(label) + r":\s*([^\s]+)\s+ms\b", output)
+        if not matches:
+            raise ValueError(f"missing {label}")
+        value = float(matches[-1]) * 1000
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"invalid {label}: {value}")
+        times.append(value)
+    return times
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inputs", nargs="+", type=Path, help="CSV files or folders containing CSVs")
@@ -142,8 +157,9 @@ def main(argv=None):
             continue
         inputs, weights, outputs = shapes
         flops = 2 * math.prod(outputs) * math.prod(weights[1:])
-        row = dict(zip(COLUMNS, (dtype, " ".join(shape_args),
-                                flops / sum(map(math.prod, shapes)), "", "", "")))
+        row = dict.fromkeys(COLUMNS, "")
+        row.update(dtype=dtype, shape=" ".join(shape_args), has_bias=False,
+                   arithmetic_intensity=flops / sum(map(math.prod, shapes)))
         record = {"command": command, "log": f"{index:05d}_{dtype}.log", "error": None}
         output = ""
         try:
@@ -151,7 +167,9 @@ def main(argv=None):
                                        text=True, errors="replace", timeout=args.timeout)
             output = completed.stdout
             metrics = parse_metrics(output, completed.returncode)
-            row.update(zip(COLUMNS[3:], metrics))
+            times = parse_times(output)
+            row.update(zip(("native_tflops", "fconv_tflops", "speedup", "native_time_us", "fconv_time_us"),
+                           (*metrics, *times)))
         except subprocess.TimeoutExpired as error:
             output = error.stdout or b""
             if isinstance(output, bytes):

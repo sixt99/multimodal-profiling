@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from analysis.analyse_end2end import analyze_trace, convolution_durations
+from analysis.analyse_end2end import Run, analyze_trace, comparison_row, convolution_durations
 from analysis.trace_shapes import convolution_has_bias
 
 X = '1,32,1,32,12'
@@ -26,6 +26,28 @@ def write_trace(path, rows):
 
 
 class BiasPairingTests(unittest.TestCase):
+    def test_end2end_keeps_both_bias_categories_and_rejects_mismatches(self):
+        cases = [([True, False], [True, False]), ([True], [False]), ([False], [True])]
+        for native_biases, fconv_biases in cases:
+            with self.subTest(native=native_biases, fconv=fconv_biases), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                runs = []
+                for enabled, biases in enumerate((native_biases, fconv_biases)):
+                    directory = root / str(enabled)
+                    profiler = directory / 'PROF_test'
+                    profiler.mkdir(parents=True)
+                    kernel = 'Fconv' if enabled else 'Conv3DV2'
+                    write_trace(profiler / 'op_summary_test.csv', [task(kernel, bias, 10 if enabled else 30) for bias in biases])
+                    runs.append(Run(directory, (profiler,), {'parameters': {}}, enabled, 'same'))
+                if native_biases == fconv_biases:
+                    row = comparison_row(*runs, root)
+                    self.assertEqual(row['unique_conv_shapes'], 2)
+                    self.assertAlmostEqual(row['conv_speedup'], 3)
+                    self.assertAlmostEqual(row['end2end_speedup'], 3)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'no matching shapes and bias'):
+                        comparison_row(*runs, root)
+
     def test_explicit_optional_bias_and_blocked_shapes(self):
         self.assertFalse(convolution_has_bias(f'{X};{W}', X))
         for absent in ('', 'N/A'):
@@ -95,16 +117,23 @@ class ThroughputBiasPairingTests(unittest.TestCase):
         rows = [{"shape": "same", "kernel": "Conv3DV2", "has_bias": True, "tflops": 2.0},
                 {"shape": "same", "kernel": "Fconv", "has_bias": False, "tflops": 4.0}]
         def performance(data):
-            grouped = namespace["grouped_throughput"](pd.DataFrame(data))
+            frame = pd.DataFrame(data)
+            frame["duration_with_overhead_us"] = 60 / frame["tflops"]
+            grouped = namespace["grouped_throughput"](frame)
             return namespace["shape_performance"](grouped, "FP32", {"same": 10.0})
         mismatched = performance(rows)
         self.assertEqual(len(mismatched), 2)
         self.assertTrue(mismatched["speedup"].isna().all())
+        self.assertTrue(mismatched.loc[mismatched["has_bias"], "fconv_time_us"].isna().all())
         rows += [{"shape": "same", "kernel": "Fconv", "has_bias": True, "tflops": 6.0},
                  {"shape": "same", "kernel": "Conv3DV2", "has_bias": False, "tflops": 1.0}]
         paired = performance(rows).set_index("has_bias")
         self.assertEqual(paired.loc[True, "speedup"], 3.0)
         self.assertEqual(paired.loc[False, "speedup"], 4.0)
+        self.assertEqual(paired.loc[True, "native_time_us"], 30.0)
+        self.assertEqual(paired.loc[True, "fconv_time_us"], 10.0)
+        self.assertEqual(paired.loc[False, "native_time_us"], 60.0)
+        self.assertEqual(paired.loc[False, "fconv_time_us"], 15.0)
 
 
 if __name__ == '__main__':

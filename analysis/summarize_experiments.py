@@ -7,7 +7,10 @@ from pathlib import Path
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact_paths import experiments_dir as default_experiments_dir
+from artifact_paths import (
+    add_native_arguments, analysis_roots, discover_files,
+    experiments_dir as default_experiments_dir,
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -19,8 +22,9 @@ def parse_args() -> argparse.Namespace:
         "--experiments-dir",
         type=Path,
         default=None,
-        help="Defaults to experiments_<commit_label>. Directory searched recursively for run.json files.",
+        help="Defaults to experiments_<commit_label>. Fconv directory searched recursively for run.json files.",
     )
+    add_native_arguments(parser)
     return parser.parse_args()
 
 
@@ -72,12 +76,14 @@ def summarize(manifest_path: Path, manifest: dict[str, object]) -> str:
 def main() -> int:
     args = parse_args()
     experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
-    if not experiments_dir.is_dir():
-        print(f"Experiments directory does not exist: {experiments_dir}", file=sys.stderr)
+    try:
+        roots = analysis_roots(experiments_dir, args.native_experiments_dir, include_native=not args.no_native)
+    except FileNotFoundError as error:
+        print(error, file=sys.stderr)
         return 2
 
     found = 0
-    for manifest_path in sorted(experiments_dir.rglob("run.json")):
+    for manifest_path in discover_files(roots, "run.json"):
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as error:

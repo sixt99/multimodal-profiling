@@ -7,7 +7,7 @@ set -uo pipefail
 #   - SEED=42
 #   - SKIP_EXISTING=1 (0 or 1)
 #   - FCONV_SOURCE_PATH=/workspace/ops-nn-fconv-9.1.0
-#   - COMMIT_LABEL=<commit> (same label for native and Fconv sweeps)
+#   - COMMIT_LABEL=<commit> (Fconv runs only)
 #   - FCONV_ENABLE=0 (0 or 1)
 #   - ASCEND_RT_VISIBLE_DEVICES=0
 #   - RUNNER=/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py
@@ -170,11 +170,13 @@ fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER_SCRIPT="${SCRIPT_DIR}/run_i2v.py"
-# Freeze the directory label once for the entire sweep, including native runs.
-if ! COMMIT_LABEL="$(python3 "${SCRIPT_DIR}/../artifact_paths.py")"; then
-    exit 2
+# Freeze the Fconv label once; native runs always use experiments_native.
+if [[ "${FCONV_ENABLE}" == 1 ]]; then
+    if ! COMMIT_LABEL="$(python3 "${SCRIPT_DIR}/../artifact_paths.py")"; then
+        exit 2
+    fi
+    export COMMIT_LABEL
 fi
-export COMMIT_LABEL
 
 TOTAL_RUNS=0
 for model in "${MODELS[@]}"; do
@@ -249,6 +251,7 @@ for model in "${MODELS[@]}"; do
                                     --fps "${fps}"
                                     --seed "${SEED}"
                                     --repetition "${repetition}"
+                                    --remove-incomplete
                                 )
 
                                 [[ -n "${MODEL_GUIDANCE_SCALE}" ]] && command+=(--guidance-scale "${MODEL_GUIDANCE_SCALE}")

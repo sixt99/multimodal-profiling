@@ -6,7 +6,10 @@ from pathlib import Path
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact_paths import experiments_dir as default_experiments_dir, results_dir
+from artifact_paths import (
+    add_native_arguments, analysis_roots, discover_files,
+    experiments_dir as default_experiments_dir, results_dir,
+)
 
 try:
     import analyse_traces as traces
@@ -29,7 +32,7 @@ def parse_args() -> argparse.Namespace:
         "--experiments-dir",
         type=Path,
         default=None,
-        help="Defaults to experiments_<commit_label>. Directory searched recursively for op_summary*.csv files.",
+        help="Defaults to experiments_<commit_label>. Fconv directory searched recursively for op_summary*.csv files.",
     )
     parser.add_argument(
         "--output",
@@ -59,6 +62,7 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Open the plot interactively after saving it.",
     )
+    add_native_arguments(parser)
     args = parser.parse_args()
     if args.bins <= 0:
         parser.error("--bins must be a positive integer")
@@ -68,7 +72,7 @@ def parse_args() -> argparse.Namespace:
 def aggregate_shape_throughput(combined_df):
     grouped = (
         combined_df.groupby(
-            [traces.GROUP_COL, traces.KERNEL_COL],
+            [traces.GROUP_COL, traces.BIAS_COL, traces.KERNEL_COL],
             sort=False,
             observed=True,
         )
@@ -88,7 +92,7 @@ def aggregate_shape_throughput(combined_df):
 
 def paired_speedups(grouped):
     throughput_by_kernel = grouped.pivot(
-        index=traces.GROUP_COL,
+        index=[traces.GROUP_COL, traces.BIAS_COL],
         columns=traces.KERNEL_COL,
         values="tflops",
     )
@@ -189,6 +193,11 @@ def main() -> int:
     args = parse_args()
     dtypes = traces.selected_dtypes(args.dtype)
     experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
+    try:
+        roots = analysis_roots(experiments_dir, args.native_experiments_dir, include_native=not args.no_native)
+    except FileNotFoundError as error:
+        print(error, file=sys.stderr)
+        return 2
     output_base_path = (
         args.output.expanduser().resolve()
         if args.output
@@ -196,8 +205,11 @@ def main() -> int:
         / "trace_histograms.png"
     )
 
-    paths = traces.discover_trace_paths(experiments_dir)
-    print(f"Discovered {len(paths)} op_summary file(s) below {experiments_dir}")
+    paths = discover_files(roots, "op_summary*.csv")
+    if not paths:
+        print(f"No op_summary*.csv files found in {roots}", file=sys.stderr)
+        return 2
+    print(f"Discovered {len(paths)} op_summary file(s) in {roots}")
     combined_df, summaries = traces.build_combined_profiler_df(
         paths,
         experiments_dir,
