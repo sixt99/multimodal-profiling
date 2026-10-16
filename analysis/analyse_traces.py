@@ -13,11 +13,13 @@ from artifact_paths import experiments_dir as default_experiments_dir, results_d
 try:
     from trace_shapes import (
         canonical_convolution_shape,
+        convolution_has_bias,
         clean_shape_string,
     )
 except ModuleNotFoundError:
     from .trace_shapes import (
         canonical_convolution_shape,
+        convolution_has_bias,
         clean_shape_string,
     )
 
@@ -67,6 +69,7 @@ KERNEL_STYLES = {
 }
 GROUP_COL = "Joined Shapes"
 KERNEL_COL = "Kernel"
+BIAS_COL = "has_bias"
 DTYPE_COL = "Dtype"
 INTENSITY_COL = "Arithmetic Intensity"
 KERNEL_VOLUME_COL = "Kernel Volume"
@@ -74,6 +77,7 @@ REDUCTION_SIZE_COL = "Reduction Size"
 SHAPE_COLUMNS = (
     "dtype",
     "shape",
+    "has_bias",
     "arithmetic_intensity",
     "native_tflops",
     "fconv_tflops",
@@ -476,7 +480,7 @@ def load_trace(
     valid_native = is_native & has_selected_dtype & np.isin(
         formats, list(NATIVE_INPUT_FORMATS)
     )
-    valid_fconv = is_fconv & has_selected_dtype & (formats == "ND;ND")
+    valid_fconv = is_fconv & has_selected_dtype & np.isin(formats, ["ND;ND", "ND;ND;ND"])
     positions = np.flatnonzero((valid_native | valid_fconv) & (durations > 0))
     input_shapes = df["Input Shapes"].to_numpy()
     output_shapes = df["Output Shapes"].to_numpy()
@@ -490,6 +494,7 @@ def load_trace(
         output_shape = output_shapes[position]
         cache_key = (kernel, str(input_shape), str(output_shape))
         try:
+            has_bias = convolution_has_bias(input_shape, output_shape)
             if cache_key not in shape_cache:
                 shape_parts = clean_shape_string(input_shape).split(";")
                 is_direct_shape = (
@@ -530,6 +535,7 @@ def load_trace(
             {
                 "trace": str(path.relative_to(experiments_dir)),
                 GROUP_COL: shape,
+                BIAS_COL: has_bias,
                 KERNEL_COL: kernel,
                 DTYPE_COL: row_dtypes[position],
                 "flops": flops,
@@ -702,7 +708,7 @@ def harmonic_mean(values: pd.Series) -> float:
 def grouped_throughput(combined_df: pd.DataFrame) -> pd.DataFrame:
     """Return the per-shape throughput values used by the plot."""
     return (
-        combined_df.groupby([GROUP_COL, KERNEL_COL], sort=False, observed=True)
+        combined_df.groupby([GROUP_COL, BIAS_COL, KERNEL_COL], sort=False, observed=True)
         .agg(
             tflops=("tflops", harmonic_mean),
             occurrences=("tflops", "size"),
@@ -718,7 +724,7 @@ def shape_performance(
 ) -> pd.DataFrame:
     """Return the union of native and Fconv shapes and their throughput."""
     throughput = grouped.pivot(
-        index=GROUP_COL,
+        index=[GROUP_COL, BIAS_COL],
         columns=KERNEL_COL,
         values="tflops",
     ).reindex(columns=SUPPORTED_KERNELS)
@@ -727,8 +733,9 @@ def shape_performance(
     output = pd.DataFrame(
         {
             "dtype": [dtype_display_name(dtype)] * len(throughput),
-            "shape": throughput.index,
-            "arithmetic_intensity": throughput.index.map(shape_intensities),
+            "shape": throughput.index.get_level_values(GROUP_COL),
+            "has_bias": throughput.index.get_level_values(BIAS_COL),
+            "arithmetic_intensity": throughput.index.get_level_values(GROUP_COL).map(shape_intensities),
             "native_tflops": throughput[NATIVE_KERNEL_NAME].to_numpy(),
             "fconv_tflops": throughput[FCONV_KERNEL_NAME].to_numpy(),
             "speedup": speedup.to_numpy(),
@@ -812,7 +819,7 @@ def plot_merged_trace(
             s=MARKERSIZE * 3,
             color=style["color"],
             marker=style["marker"],
-            label=kernel,
+            label=f"{kernel} ({len(rows)} points)",
             zorder=5,
         )
 
@@ -869,7 +876,7 @@ def plot_merged_trace(
     speedup_axis.set_ylabel("Speedup (Fconv / Conv3DV2)")
     speedup_axis.set_xlabel(
         "Arithmetic intensity "
-        f"(one point per shape; unique across {trace_count} trace file(s))"
+        f"(one point per shape and bias setting; unique across {trace_count} trace file(s))"
     )
     speedup_axis.set_xscale("log")
     speedup_axis.set_yscale("log")
@@ -889,6 +896,7 @@ def plot_merged_trace(
         color="gray",
     )
     speedup_axis.minorticks_off()
+    speedup_axis.legend(loc="upper left")
     figure.tight_layout()
 
     output_path.parent.mkdir(parents=True, exist_ok=True)

@@ -19,10 +19,12 @@ from artifact_paths import experiments_dir as default_experiments_dir, results_d
 try:
     from trace_shapes import (
         canonical_convolution_shape,
+        convolution_has_bias,
     )
 except ModuleNotFoundError:
     from .trace_shapes import (
         canonical_convolution_shape,
+        convolution_has_bias,
     )
 
 
@@ -217,7 +219,7 @@ def find_column(fieldnames: list[str], alternatives: tuple[str, ...], path: Path
 @lru_cache(maxsize=None)
 def analyze_trace(
     path: Path,
-) -> tuple[dict[str, float], dict[str, dict[str, float]]]:
+) -> tuple[dict[str, float], dict[str, dict[tuple[str, bool], float]]]:
     """Parse one trace once and return both run and per-shape statistics."""
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
@@ -268,7 +270,7 @@ def analyze_trace(
         "fconv_%": 100 * fconv_us / total_us if total_us else 0.0,
     }
 
-    convolution_stats: dict[str, dict[str, float]] = {
+    convolution_stats: dict[str, dict[tuple[str, bool], float]] = {
         NATIVE_KERNEL_NAME: defaultdict(float),
         FCONV_KERNEL_NAME: defaultdict(float),
     }
@@ -284,8 +286,9 @@ def analyze_trace(
             else FCONV_KERNEL_NAME
         )
         try:
-            shape = canonical_convolution_shape(
-                row.get(input_shapes_col), row.get(output_shapes_col)
+            shape = (
+                canonical_convolution_shape(row.get(input_shapes_col), row.get(output_shapes_col)),
+                convolution_has_bias(row.get(input_shapes_col), row.get(output_shapes_col)),
             )
         except ValueError:
             continue
@@ -329,9 +332,9 @@ def summarize_run(run: Run) -> tuple[list[Path], dict[str, float]]:
     }
 
 
-def convolution_durations(trace_paths: list[Path]) -> dict[str, dict[str, float]]:
-    """Return milliseconds grouped by kernel and canonical convolution shape."""
-    result: dict[str, dict[str, float]] = {
+def convolution_durations(trace_paths: list[Path]) -> dict[str, dict[tuple[str, bool], float]]:
+    """Return milliseconds grouped by kernel, canonical shape and explicit bias presence."""
+    result: dict[str, dict[tuple[str, bool], float]] = {
         NATIVE_KERNEL_NAME: defaultdict(float),
         FCONV_KERNEL_NAME: defaultdict(float),
     }
@@ -397,7 +400,7 @@ def comparison_row(before: Run, after: Run, experiments_dir: Path) -> dict[str, 
     after_shapes = set(after_durations[FCONV_KERNEL_NAME])
     eligible_shapes = before_shapes & after_shapes
     if not eligible_shapes:
-        raise ValueError("pair has no shapes executed by both Conv3DV2 and Fconv")
+        raise ValueError("pair has no matching shapes and bias settings executed by both Conv3DV2 and Fconv")
     after_only_shapes = after_shapes - before_shapes
     before_eligible_ms = sum(
         before_durations[NATIVE_KERNEL_NAME][shape] for shape in eligible_shapes

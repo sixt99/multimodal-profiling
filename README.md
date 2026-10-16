@@ -338,6 +338,17 @@ statistics still measure its kernel alone, excluding separate bias Add and
 conversion tasks; the speedup is not a complete operation latency comparison.
 Existing result files must be regenerated to apply this correction.
 
+Convolution pairing also requires matching explicit bias presence. The shapes
+CSV includes `has_bias`: identical shapes with and without bias are separate
+rows, and speedup stays empty unless both implementations have the same bias
+setting. The end-to-end script uses the same distinction for eligible
+convolution comparisons; total operation-time speedup still uses the full trace.
+A valid third convolution input `[Cout]` identifies bias. Historical two-input
+Fconv tasks are bias-free kernels, even if a later Add applies layer bias;
+adjacent Adds are never guessed to be bias. Malformed bias shapes are excluded
+from per-shape comparisons. FLOP accounting remains convolution-only.
+
+
 All generated plots and CSV files default to the `results_<commit_label>/`
 directory matching the selected `experiments_<commit_label>/` input. Use the scripts'
 output options to choose different paths.

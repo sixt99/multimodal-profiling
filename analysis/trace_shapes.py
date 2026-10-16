@@ -54,3 +54,27 @@ def canonical_convolution_shape(input_shapes: object, output_shapes: object) -> 
     return " -> ".join(
         f"({','.join(map(str, dimensions))})" for dimensions in logical_shapes
     )
+
+
+def convolution_has_bias(input_shapes: object, output_shapes: object) -> bool:
+    """Read an explicit optional channel-bias operand, never infer it from Adds.
+
+    Two-input historical Fconv tasks compute the bias-free kernel even when a
+    separate Add later applies a layer bias. Unknown third operands are rejected
+    rather than accidentally pairing them with either bias category.
+    """
+    parts = clean_shape_string(input_shapes).split(";")
+    if len(parts) < 2 or len(parts) > 3:
+        raise ValueError("expected activation, weights and optional channel bias")
+    if len(parts) == 2 or clean_shape_string(parts[2]).strip().casefold() in {"", "n/a", "none", "null", "nan"}:
+        return False
+    outputs = shape_integers(clean_shape_string(output_shapes))
+    if len(outputs) == 5:
+        channels = outputs[1]
+    elif len(outputs) == 6:
+        channels = outputs[2] * outputs[5]
+    else:
+        raise ValueError("unsupported output shape for bias detection")
+    if shape_integers(clean_shape_string(parts[2])) != [channels]:
+        raise ValueError("bias must be a vector with one value per output channel")
+    return True
