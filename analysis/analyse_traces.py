@@ -33,6 +33,9 @@ except ModuleNotFoundError as error:
     ) from error
 
 
+from analysis.layout_overhead import native_layout_assignments
+
+
 MARKERSIZE = 8
 NATIVE_KERNEL_NAME = "Conv3DV2"
 FCONV_KERNEL_NAME = "Fconv"
@@ -77,6 +80,9 @@ SHAPE_COLUMNS = (
     "speedup",
 )
 CSV_COLUMNS = {
+    "Output Formats",
+    "Device_id", "Device ID", "Device Id",
+    "Stream ID", "Stream Id", "Stream_id",
     "Task Duration(us)",
     "Duration(us)",
     "Op Name",
@@ -400,39 +406,16 @@ def kernel_masks(
     return is_native, is_fconv
 
 
-def native_layout_overhead_positions(
-    is_native: np.ndarray, is_layout_overhead: np.ndarray
-) -> set[int]:
-    """Return layout-overhead rows belonging to native convolutions.
-
-    A native convolution may have up to three layout conversions immediately before
-    it and one immediately after it.  Rows in those slots only count as overhead
-    when their composite profiler name contains ``TransData``; this includes the
-    associated ``MemSet`` operation.
-    """
-    positions: set[int] = set()
-    for position in np.flatnonzero(is_native):
-        for neighbour in (position - 3, position - 2, position - 1, position + 1):
-            if (
-                0 <= neighbour < len(is_layout_overhead)
-                and is_layout_overhead[neighbour]
-            ):
-                positions.add(neighbour)
-    return positions
-
-
 def summarize_trace(
     path: Path,
     experiments_dir: Path,
     durations: np.ndarray,
     is_native: np.ndarray,
     is_fconv: np.ndarray,
-    is_layout_overhead: np.ndarray,
+    assignments: dict[int, set[int]],
 ) -> dict[str, object]:
     total_us = durations.sum()
-    overhead_positions = native_layout_overhead_positions(
-        is_native, is_layout_overhead
-    )
+    overhead_positions = set().union(*assignments.values()) if assignments else set()
     overhead_us = (
         durations[list(overhead_positions)].sum() if overhead_positions else 0.0
     )
@@ -473,12 +456,11 @@ def load_trace(
     ) = trace_columns(df, path)
     durations = pd.to_numeric(df[duration_col], errors="coerce").fillna(0).to_numpy()
     is_native, is_fconv = kernel_masks(df, type_col, name_col)
-    op_names = df[name_col].astype(str).str.strip().str.casefold()
-    is_layout_overhead = op_names.str.contains(
-        "TransData".casefold(), regex=False, na=False
-    ).to_numpy()
+    assignments, ambiguous = native_layout_assignments(
+        df.to_dict("records"), np.flatnonzero(is_native), name_col, type_col
+    )
     summary = summarize_trace(
-        path, experiments_dir, durations, is_native, is_fconv, is_layout_overhead
+        path, experiments_dir, durations, is_native, is_fconv, assignments
     )
 
     formats = df["Input Formats"].astype(str).str.strip().to_numpy()
@@ -501,6 +483,8 @@ def load_trace(
     records: list[dict[str, object]] = []
 
     for position in positions:
+        if position in ambiguous:
+            continue
         kernel = FCONV_KERNEL_NAME if valid_fconv[position] else NATIVE_KERNEL_NAME
         input_shape = input_shapes[position]
         output_shape = output_shapes[position]
@@ -541,12 +525,7 @@ def load_trace(
 
         overhead_us = 0.0
         if kernel == NATIVE_KERNEL_NAME:
-            neighbours = (position - 3, position - 2, position - 1, position + 1)
-            overhead_us = sum(
-                durations[neighbour]
-                for neighbour in neighbours
-                if 0 <= neighbour < len(df) and is_layout_overhead[neighbour]
-            )
+            overhead_us = sum(durations[i] for i in assignments[position])
         records.append(
             {
                 "trace": str(path.relative_to(experiments_dir)),

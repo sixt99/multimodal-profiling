@@ -316,8 +316,27 @@ python3 analysis/analyse_end2end.py --experiments-dir experiments_c5ad48fd6 --ma
 The end-to-end script matches runs with the same model and generation settings.
 Its total time is the sum of the hardware-operation durations reported by
 `msprof`, not wall-clock time. Convolution time is shown as a percentage of
-that total. Native convolution accounting also includes the nearby `TransData`
-operations selected by the analysis.
+that total. Both analysis scripts use the same conservative native layout
+attribution: inspect three rows before and one after each convolution, require
+`TransData` in the task name, and match the physical shape, format, and dtype
+of the conversion output to a convolution input (or the conversion input to
+its output for a following conversion). Device and stream columns, when present,
+must agree. Attribution never crosses another Conv3DV2 or Fconv on the same
+stream, and each conversion can belong to at most one convolution.
+
+When a conversion matches multiple convolutions (including an output conversion
+that also matches the next convolution's input), every candidate convolution is
+excluded from per-shape throughput, speedup, and per-shape timing results. Its
+kernel duration remains in the run timing totals.
+
+Ambiguous conversions, missing tensor metadata, and shapeless
+`TransData_MemSet` tasks are left unassigned. Their durations remain in total
+time but are excluded from convolution overhead. CSV metadata cannot prove
+ownership without tensor addresses or invocation IDs, so this intentionally
+under-counts uncertain overhead instead of assigning it arbitrarily. Fconv
+statistics still measure its kernel alone, excluding separate bias Add and
+conversion tasks; the speedup is not a complete operation latency comparison.
+Existing result files must be regenerated to apply this correction.
 
 All generated plots and CSV files default to the `results_<commit_label>/`
 directory matching the selected `experiments_<commit_label>/` input. Use the scripts'

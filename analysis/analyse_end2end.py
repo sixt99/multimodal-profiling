@@ -26,6 +26,9 @@ except ModuleNotFoundError:
     )
 
 
+from analysis.layout_overhead import native_layout_assignments
+
+
 RUN_DIRECTORY_RE = re.compile(r"\d{8}_\d{6}_\d{6}Z")
 PROFILER_DIRECTORY_RE = re.compile(r"PROF_.+")
 NATIVE_KERNEL_NAME = "Conv3DV2"
@@ -231,7 +234,6 @@ def analyze_trace(
     durations: list[float] = []
     native_positions: list[int] = []
     fconv_positions: list[int] = []
-    layout_overhead: list[bool] = []
     native_name = NATIVE_KERNEL_NAME.casefold()
     fconv_name = FCONV_KERNEL_NAME.casefold()
 
@@ -247,13 +249,9 @@ def analyze_trace(
             native_positions.append(position)
         if op_name == fconv_name or op_type == fconv_name:
             fconv_positions.append(position)
-        layout_overhead.append("transdata" in op_name)
 
-    overhead_positions: set[int] = set()
-    for position in native_positions:
-        for neighbour in (position - 3, position - 2, position - 1, position + 1):
-            if 0 <= neighbour < len(rows) and layout_overhead[neighbour]:
-                overhead_positions.add(neighbour)
+    assignments, ambiguous = native_layout_assignments(rows, native_positions, name_col, type_col)
+    overhead_positions = set().union(*assignments.values()) if assignments else set()
 
     total_us = sum(durations)
     native_us = sum(durations[position] for position in native_positions)
@@ -277,6 +275,8 @@ def analyze_trace(
     native_position_set = set(native_positions)
     fconv_position_set = set(fconv_positions)
     for position in sorted(native_position_set | fconv_position_set):
+        if position in ambiguous:
+            continue
         row = rows[position]
         kernel = (
             NATIVE_KERNEL_NAME
@@ -291,19 +291,7 @@ def analyze_trace(
             continue
         duration_us = durations[position]
         if kernel == NATIVE_KERNEL_NAME:
-            # Deliberately preserve the original per-kernel accounting: a
-            # neighbouring TransData row can contribute to more than one
-            # native convolution when their neighbourhoods overlap.
-            duration_us += sum(
-                durations[neighbour]
-                for neighbour in (
-                    position - 3,
-                    position - 2,
-                    position - 1,
-                    position + 1,
-                )
-                if 0 <= neighbour < len(rows) and layout_overhead[neighbour]
-            )
+            duration_us += sum(durations[i] for i in assignments[position])
         convolution_stats[kernel][shape] += duration_us / 1e3
 
     return stats, convolution_stats
