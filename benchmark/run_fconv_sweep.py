@@ -4,6 +4,7 @@
 import argparse
 import csv
 import json
+import importlib.util
 import math
 import os
 import re
@@ -21,6 +22,20 @@ COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "native_tflops"
            "native_time_us", "fconv_time_us")
 DTYPES = {"FP32": "FP32", "FLOAT": "FP32", "FLOAT32": "FP32",
           "BF16": "BF16", "BFLOAT16": "BF16", "FP16": "FP16", "FLOAT16": "FP16"}
+
+
+def load_shape_check(source):
+    """Load the bridge's pure shape rules from the benchmarked checkout."""
+    source = Path(source).resolve()
+    for root in (source, *source.parents):
+        path = root / "conv/fconv/pytorch/fconv_npu/shape_support.py"
+        if path.is_file():
+            spec = importlib.util.spec_from_file_location("fconv_shape_support", path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module.shape_unsupported_reason
+    raise ValueError(f"Bridge shape rules not found under {source}; update the Fconv checkout "
+                     "and pass --fconv-source PATH")
 
 
 def parse_shape(value):
@@ -142,6 +157,7 @@ def main(argv=None):
             source = exe.parent
         if source:
             os.environ["FCONV_SOURCE_PATH"] = str(source)
+        shape_check = load_shape_check(source or exe.parent)
         label = artifact_paths.commit_label()
     except (OSError, ValueError) as error:
         parser.error(str(error))
@@ -158,6 +174,9 @@ def main(argv=None):
         shape_args = [",".join(map(str, shape)) for shape in shapes]
         command = [str(exe), *shape_args, dtype.lower()]
         print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
+        reason = shape_check(*shapes[:2])
+        if reason:
+            print(f"  SKIPPED: {reason}")
         if args.dry_run:
             continue
         inputs, weights, outputs = shapes
@@ -165,16 +184,20 @@ def main(argv=None):
         row = dict.fromkeys(COLUMNS, "")
         row.update(dtype=dtype, shape=" ".join(shape_args), has_bias=False,
                    arithmetic_intensity=flops / sum(map(math.prod, shapes)))
-        record = {"case": index, "command": command, "log": log_path.name, "error": None}
+        record = {"case": index, "command": command, "log": log_path.name, "error": None,
+                  "skip_reason": reason}
         output = ""
         try:
-            completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                       text=True, errors="replace", timeout=args.timeout)
-            output = completed.stdout
-            metrics = parse_metrics(output, completed.returncode)
-            times = parse_times(output)
-            row.update(zip(("native_tflops", "fconv_tflops", "speedup", "native_time_us", "fconv_time_us"),
-                           (*metrics, *times)))
+            if reason:
+                output = f"SKIPPED: {reason}\n"
+            else:
+                completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                           text=True, errors="replace", timeout=args.timeout)
+                output = completed.stdout
+                metrics = parse_metrics(output, completed.returncode)
+                times = parse_times(output)
+                row.update(zip(("native_tflops", "fconv_tflops", "speedup", "native_time_us", "fconv_time_us"),
+                               (*metrics, *times)))
         except subprocess.TimeoutExpired as error:
             output = error.stdout or b""
             if isinstance(output, bytes):
@@ -191,7 +214,7 @@ def main(argv=None):
             log.write("\n")
         if record["error"]:
             print(f"  FAILED: {record['error']} (see case {index} in {log_path})", file=sys.stderr)
-        else:
+        elif not reason:
             print(f"  Speedup: {row['speedup']:.3f}x")
         rows.append(row)
         runs.append(record)

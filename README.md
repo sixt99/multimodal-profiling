@@ -312,6 +312,9 @@ the other sweeps. Otherwise it comes from `--fconv-source`, `FCONV_SOURCE_PATH`,
 or the Git checkout containing the executable. This labels the source revision;
 run the executable with the corresponding built and installed Fconv package.
 Run from your configured CANN environment; the sweep inherits it.
+Update the Fconv checkout too: the sweep uses its bridge shape checks directly.
+Unsupported shapes are skipped with a reason in `sweep.log` and `run.json`;
+their CSV timings stay empty. Supported shapes run both native and Fconv.
 
 The sweep currently invokes both implementations **without bias**, so sweep
 CSVs explicitly report `has_bias=False`. Input CSVs supply shapes and dtypes

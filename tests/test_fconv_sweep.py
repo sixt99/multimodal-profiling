@@ -17,6 +17,11 @@ SHAPE = "1,16,1,6,6 16,16,1,1,1 1,16,1,6,6"
 
 
 class FconvSweepTests(unittest.TestCase):
+    def setUp(self):
+        checker = patch.object(sweep, "load_shape_check", return_value=lambda *_: None)
+        checker.start()
+        self.addCleanup(checker.stop)
+
     def test_reported_times_are_converted_to_microseconds(self):
         times = sweep.parse_times(
             "Native convolution time: 0.0356174 ms\nFconv time: 0.0197994 ms"
@@ -136,6 +141,30 @@ print('Correctness check ' + ('FAILED (1 mismatches)' if sys.argv[-1] == 'bf16' 
             self.assertIn("fp32", output.getvalue())
             self.assertEqual(list(root.glob("results_*")), [])
             self.assertEqual(list(root.glob("experiments_*")), [])
+
+    def test_unsupported_shape_is_skipped_without_running_executable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root / "test_aclnn_fconv"
+            exe.write_text("#!/bin/sh\nexit 99\n")
+            exe.chmod(0o755)
+            path = root / "input.csv"
+            self.make_csv(path, [{"dtype": "BF16", "shape": SHAPE}])
+            output = io.StringIO()
+            with patch.dict(os.environ, {"COMMIT_LABEL": "skip"}, clear=True), \
+                 patch.object(artifact_paths, "REPO_DIR", root), \
+                 patch.object(sweep, "load_shape_check", return_value=lambda *_: "direct_cin_unaligned"), \
+                 patch.object(sweep.subprocess, "run") as run, \
+                 contextlib.redirect_stdout(output):
+                self.assertEqual(sweep.main([str(path), "--exe", str(exe)]), 0)
+                run.assert_not_called()
+            self.assertIn("SKIPPED: direct_cin_unaligned", output.getvalue())
+            manifest = json.loads(next(root.rglob("run.json")).read_text())
+            self.assertEqual(manifest["runs"][0]["skip_reason"], "direct_cin_unaligned")
+            self.assertIsNone(manifest["runs"][0]["error"])
+            with next(root.rglob("shapes_BF16.csv")).open() as handle:
+                self.assertEqual(next(csv.DictReader(handle))["speedup"], "")
+            self.assertIn("SKIPPED: direct_cin_unaligned", next(root.rglob("sweep.log")).read_text())
 
     def test_timeout_keeps_partial_log_and_blank_metrics(self):
         with tempfile.TemporaryDirectory() as tmp:
