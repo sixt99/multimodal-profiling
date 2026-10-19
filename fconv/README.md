@@ -19,6 +19,13 @@ is loaded. Supported calls use `aclnnFconv`; unsupported calls fall back to
 the standard Conv3d path. The process prints Fconv and fallback counts when it
 exits.
 
+Automatic initialization skips Python's multiprocessing forkserver and resource
+tracker entrypoints. This keeps TorchNPU initialization out of infrastructure
+helpers without changing signal handlers. Ordinary Python scripts and `python -c`
+commands still enable Fconv. Workers created through a forkserver do not inherit
+the patch; an inference worker using that start method must initialize the bridge
+explicitly in its own entrypoint.
+
 All boolean environment variables accept only `0` or `1`:
 
 - `FCONV_ENABLE=1` enables the bridge. The launcher uses this by default.

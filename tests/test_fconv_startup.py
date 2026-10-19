@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class FconvStartupTests(unittest.TestCase):
-    def run_python(self, enabled="1", *, failing_module=None, driver=False):
+    def run_python(self, enabled="1", *, failing_module=None, driver=False,
+                   command_prefix=None, script_source=None):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             modules = {
@@ -23,15 +24,17 @@ class FconvStartupTests(unittest.TestCase):
             for name, source in modules.items():
                 (directory / f"{name}.py").write_text(source)
             script = directory / ("run_i2v.py" if driver else "inference.py")
-            script.write_text(
+            script.write_text(script_source or (
                 'import sys\n'
                 'module = sys.modules.get("fconv_npu")\n'
                 'print("PATCHED=" + str(bool(module and module.patched)))\n'
                 'print("SCRIPT_STARTED")\n'
-            )
+            ))
             env = dict(os.environ, FCONV_ENABLE=enabled,
                        PYTHONPATH=str(ROOT / "fconv") + os.pathsep + tmp)
-            return subprocess.run([sys.executable, str(script)], env=env,
+            arguments = (["-c", command_prefix + "\n" + script.read_text()]
+                         if command_prefix is not None else [str(script)])
+            return subprocess.run([sys.executable, *arguments], env=env,
                                   capture_output=True, text=True, timeout=10)
 
     def test_inference_starts_with_patch_enabled(self):
@@ -43,6 +46,46 @@ class FconvStartupTests(unittest.TestCase):
         result = self.run_python(enabled="0", failing_module="torch_npu")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PATCHED=False", result.stdout)
+
+    def test_multiprocessing_helpers_do_not_load_bridge(self):
+        for helper in ("forkserver", "resource_tracker"):
+            with self.subTest(helper=helper):
+                result = self.run_python(
+                    failing_module="torch_npu",
+                    command_prefix=f"from multiprocessing.{helper} import main;",
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("PATCHED=False", result.stdout)
+
+    def test_ordinary_python_c_still_loads_bridge(self):
+        result = self.run_python(command_prefix="import sys;")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PATCHED=True", result.stdout)
+
+    def test_forkserver_child_starts_without_inherited_bridge(self):
+        result = self.run_python(script_source='''import multiprocessing as mp
+import sys
+
+def worker(connection):
+    connection.send("torch_npu" in sys.modules)
+    connection.close()
+
+if __name__ == "__main__":
+    assert "torch_npu" in sys.modules
+    context = mp.get_context("forkserver")
+    receiver, sender = context.Pipe(duplex=False)
+    process = context.Process(target=worker, args=(sender,))
+    process.start()
+    sender.close()
+    assert receiver.poll(5), "forkserver child did not respond"
+    assert receiver.recv() is False, "forkserver initialized TorchNPU"
+    process.join(5)
+    assert process.exitcode == 0, process.exitcode
+    receiver.close()
+    print("CHILD_STARTED")
+''')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("CHILD_STARTED", result.stdout)
 
     def test_benchmark_driver_does_not_load_bridge(self):
         result = self.run_python(driver=True, failing_module="torch_npu")
