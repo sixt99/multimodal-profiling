@@ -251,7 +251,7 @@ FCONV_ENABLE=1 bash benchmark/run_i2v_sweep.sh  # experiments_c5ad48fd6b8d/
 ```
 
 If unset, the label comes from `FCONV_GIT_COMMIT`, then the HEAD of
-`FCONV_SOURCE_PATH` (when set), otherwise this profiling repository's HEAD.
+`FCONV_SOURCE_PATH` (default: the sibling `ops-nn-fconv-9.1.0` checkout).
 Full 40-character SHAs are shortened to 12 characters. Native runs do not need
 a label or a Fconv checkout. The sweep exports `FCONV_SOURCE_PATH`; set it to
 the actual source checkout for Fconv runs, or supply `COMMIT_LABEL` explicitly.

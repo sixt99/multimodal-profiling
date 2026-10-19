@@ -13,6 +13,15 @@ from analysis import analyse_end2end
 
 
 class ArtifactPathsTests(unittest.TestCase):
+    def test_default_label_uses_sibling_fconv_checkout(self):
+        repo = Path('/workspace/multimodal-profiling')
+        with patch.dict(os.environ, {}, clear=True), patch.object(paths, 'REPO_DIR', repo), \
+             patch.object(paths.subprocess, 'check_output', return_value='657c3da35ee0\n') as git:
+            self.assertEqual(paths.experiments_dir(), repo / 'experiments_657c3da35ee0')
+            self.assertEqual(git.call_args.args[0], [
+                'git', '-C', '/workspace/ops-nn-fconv-9.1.0', 'rev-parse', '--short=12', 'HEAD',
+            ])
+
     def test_analysis_label_is_independent_of_run_mode(self):
         for enabled in ("0", "1"):
             with patch.dict(os.environ, {"COMMIT_LABEL": "snake-abc123", "FCONV_ENABLE": enabled}, clear=True):
