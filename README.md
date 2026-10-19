@@ -285,9 +285,11 @@ Run the built `test_aclnn_fconv` over a CSV containing a `shape` column:
 
 ```bash
 python3 benchmark/run_fconv_sweep.py results_old/shapes_FP32.csv \
-  --exe /workspace/ops-nn-fconv-9.1.0/build/test_aclnn_fconv \
   --fconv-source /workspace/ops-nn-fconv-9.1.0
 ```
+
+The executable defaults to `/workspace/ops-nn-fconv-9.1.0/build/test_aclnn_fconv`.
+Use `--exe PATH` to override it.
 
 The input can also be a folder: the sweep reads its immediate `*.csv` files
 with a `shape` column. It accepts shapes such as

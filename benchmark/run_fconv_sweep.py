@@ -116,7 +116,11 @@ def parse_times(output):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inputs", nargs="+", type=Path, help="CSV files or folders containing CSVs")
-    parser.add_argument("--exe", required=True, type=Path, help="Built test_aclnn_fconv executable")
+    parser.add_argument(
+        "--exe", type=Path,
+        default=Path("/workspace/ops-nn-fconv-9.1.0/build/test_aclnn_fconv"),
+        help="Executable (default: /workspace/ops-nn-fconv-9.1.0/build/test_aclnn_fconv)",
+    )
     parser.add_argument("--dtype", type=str.upper, choices=("FP32", "BF16", "FP16"),
                         help="Override CSV dtypes (otherwise use dtype column, filename, then FP32)")
     parser.add_argument("--fconv-source", type=Path, help="Fconv Git checkout; otherwise use FCONV_SOURCE_PATH or infer from --exe")
