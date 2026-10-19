@@ -145,7 +145,8 @@ def main(argv=None):
     raw_dir = artifact_paths.REPO_DIR / f"experiments_{label}" / "fconv_sweep" / timestamp
     output_dir = (args.output_dir.expanduser().resolve() if args.output_dir else
                   artifact_paths.REPO_DIR / f"results_{label}" / "fconv_sweep" / timestamp)
-    print(f"Commit label: {label}\nResults: {output_dir}\nLogs: {raw_dir}")
+    log_path = raw_dir / "sweep.log"
+    print(f"Commit label: {label}\nResults: {output_dir}\nLog: {log_path}")
     if not args.dry_run:
         raw_dir.mkdir(parents=True, exist_ok=False)
     rows, runs = [], []
@@ -160,7 +161,7 @@ def main(argv=None):
         row = dict.fromkeys(COLUMNS, "")
         row.update(dtype=dtype, shape=" ".join(shape_args), has_bias=False,
                    arithmetic_intensity=flops / sum(map(math.prod, shapes)))
-        record = {"command": command, "log": f"{index:05d}_{dtype}.log", "error": None}
+        record = {"case": index, "command": command, "log": log_path.name, "error": None}
         output = ""
         try:
             completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -177,9 +178,15 @@ def main(argv=None):
             record["error"] = f"timeout after {args.timeout}s"
         except (OSError, ValueError) as error:
             record["error"] = str(error)
-        (raw_dir / record["log"]).write_text(output, encoding="utf-8")
+        with log_path.open("a", encoding="utf-8") as log:
+            log.write(f"----- [{index}/{len(cases)}] {dtype} -----\n")
+            log.write(shlex.join(command) + "\n")
+            log.write(output.rstrip("\n") + "\n")
+            if record["error"]:
+                log.write(f"ERROR: {record['error']}\n")
+            log.write("\n")
         if record["error"]:
-            print(f"  FAILED: {record['error']} (see {raw_dir / record['log']})", file=sys.stderr)
+            print(f"  FAILED: {record['error']} (see case {index} in {log_path})", file=sys.stderr)
         else:
             print(f"  Speedup: {row['speedup']:.3f}x")
         rows.append(row)

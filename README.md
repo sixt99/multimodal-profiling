@@ -302,8 +302,8 @@ Each invocation writes:
 - `results_<commit_label>/fconv_sweep/<timestamp>/shapes_FP32.csv` (and BF16/FP16
   files for the dtypes present), with columns
   `dtype,shape,has_bias,arithmetic_intensity,native_tflops,fconv_tflops,speedup,native_time_us,fconv_time_us`.
-- `experiments_<commit_label>/fconv_sweep/<timestamp>/` with per-case logs and
-  `run.json` recording commands and failures.
+- `experiments_<commit_label>/fconv_sweep/<timestamp>/sweep.log` with all case
+  outputs separated by `-----`, plus `run.json` recording commands and failures.
 
 The commit label uses the same `COMMIT_LABEL` / `FCONV_GIT_COMMIT` overrides as
 the other sweeps. Otherwise it comes from `--fconv-source`, `FCONV_SOURCE_PATH`,

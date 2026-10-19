@@ -108,7 +108,15 @@ print('Correctness check ' + ('FAILED (1 mismatches)' if sys.argv[-1] == 'bf16' 
             self.assertEqual(manifest["runs"][0]["command"][1:], SHAPE.split() + ["fp32"])
             self.assertIsNone(manifest["runs"][0]["error"])
             self.assertIsNotNone(manifest["runs"][1]["error"])
-            self.assertEqual(len(list(raw_dir.glob("*.log"))), 2)
+            self.assertEqual(list(raw_dir.glob("*.log")), [raw_dir / "sweep.log"])
+            log = (raw_dir / 'sweep.log').read_text()
+            self.assertIn('----- [1/2] FP32 -----', log)
+            self.assertIn('----- [2/2] BF16 -----', log)
+            self.assertIn('Correctness check PASSED', log)
+            self.assertIn('Correctness check FAILED', log)
+            self.assertIn('ERROR: correctness check did not pass', log)
+            self.assertEqual([run['log'] for run in manifest['runs']], ['sweep.log', 'sweep.log'])
+            self.assertEqual([run['case'] for run in manifest['runs']], [1, 2])
 
     def test_dry_run_uses_target_commit_without_creating_directories(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -144,7 +152,10 @@ print('Correctness check ' + ('FAILED (1 mismatches)' if sys.argv[-1] == 'bf16' 
                  contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(sweep.main([str(path), "--exe", str(exe)]), 1)
             log = next((root / "experiments_timeout").rglob("*.log"))
-            self.assertEqual(log.read_text(), "partial output\n")
+            self.assertEqual(log.name, 'sweep.log')
+            self.assertIn('----- [1/1] FP32 -----', log.read_text())
+            self.assertIn('partial output\n', log.read_text())
+            self.assertIn('ERROR: timeout after', log.read_text())
             result = next((root / "results_timeout").rglob("shapes_FP32.csv"))
             with result.open() as handle:
                 self.assertEqual(next(csv.DictReader(handle))["fconv_tflops"], "")
