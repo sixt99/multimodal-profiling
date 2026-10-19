@@ -6,7 +6,7 @@ import sys
 
 enabled = os.getenv("FCONV_ENABLE", "1")
 if enabled not in {"0", "1"}:
-    raise RuntimeError(f"FCONV_ENABLE must be 0 or 1, got: {enabled}")
+    sys.exit(f"FCONV_ENABLE must be 0 or 1, got: {enabled}")
 
 # The benchmark driver checks manifests before spawning the inference process.
 # Avoid importing TorchNPU here so skipped experiments remain inexpensive; the
@@ -14,9 +14,14 @@ if enabled not in {"0", "1"}:
 is_benchmark_driver = os.path.basename(sys.argv[0]) == "run_i2v.py"
 
 if enabled == "1" and not is_benchmark_driver:
-    # Initialize TorchNPU before loading the custom NPU extension.
-    import torch_npu  # noqa: F401
+    try:
+        # Initialize TorchNPU before loading the custom NPU extension.
+        import torch_npu  # noqa: F401
 
-    from fconv_npu import enable_conv3d_patch
+        from fconv_npu import enable_conv3d_patch
 
-    enable_conv3d_patch()
+        enable_conv3d_patch()
+    except Exception as error:
+        # Python swallows ordinary sitecustomize exceptions and runs the script.
+        # Exit explicitly so a broken bridge cannot produce a native benchmark.
+        sys.exit(f"Cannot enable Fconv: {error}")

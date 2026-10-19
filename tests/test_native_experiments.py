@@ -91,6 +91,18 @@ class NativeExperimentsTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 paths.analysis_roots(source, root / 'missing')
 
+    def test_failed_or_running_experiments_are_not_comparison_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            native = self.make_run(root, '20261012_150721_662445Z', 0)
+            failed = self.make_run(root, '20261012_151555_411680Z', 1, status='failed', return_code=1)
+            self.make_run(root, '20261012_151556_411680Z', 1, status='running', return_code=None)
+            self.assertEqual([run.directory for run in analyse_end2end.discover_runs(root)], [native])
+            with patch.object(sys, 'argv', ['find_fconv_pair', str(native), '--no-native']), \
+                 contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(find_fconv_pair.main(), 1)
+            self.assertNotIn(str(failed), out.getvalue())
+
     def test_cross_folder_pairing_preserves_recorded_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

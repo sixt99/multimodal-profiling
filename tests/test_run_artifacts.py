@@ -13,6 +13,18 @@ from benchmark import run_i2v
 
 
 class RunArtifactsTests(unittest.TestCase):
+    def test_cleanup_preserves_all_summary_names_accepted_by_analysis(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            profiler = root / 'PROF_test'
+            profiler.mkdir()
+            for name in ('op_summary.csv', 'op_summary_test.csv', 'unneeded.json'):
+                (profiler / name).write_text('data')
+            deleted, preserved = run_i2v.clean_msprof_output(root)
+            self.assertEqual((deleted, preserved), (1, 2))
+            self.assertTrue((profiler / 'op_summary.csv').is_file())
+            self.assertTrue((profiler / 'op_summary_test.csv').is_file())
+
     def make_run(self, root, msprof=True):
         run = root / 'run'
         run.mkdir()
@@ -65,7 +77,7 @@ class RunArtifactsTests(unittest.TestCase):
             self.assertTrue(run.exists())  # Existing history is not deleted by a skip lookup.
 
     def test_runner_returns_failure_after_removing_incomplete_experiment(self):
-        for complete in (False, True):
+        for complete in (False, True, 'launch-error'):
             with self.subTest(complete=complete), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 model = root / 'model'
@@ -80,6 +92,8 @@ class RunArtifactsTests(unittest.TestCase):
                         '--num-inference-steps', '1', '--fps', '8', '--seed', '42', '--msprof',
                         '--experiments-dir', str(experiments), '--remove-incomplete']
                 def finish(*args, **kwargs):
+                    if complete == 'launch-error':
+                        raise FileNotFoundError('msprof not found')
                     if complete:
                         self.make_outputs(next(experiments.iterdir()))
                     return SimpleNamespace(pid=123, wait=lambda: 0, poll=lambda: 0)
@@ -88,8 +102,14 @@ class RunArtifactsTests(unittest.TestCase):
                      patch.object(run_i2v.subprocess, 'Popen', side_effect=finish), \
                      patch.object(run_i2v, 'terminate_process_group'), \
                      contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                    self.assertEqual(run_i2v.main(), 0 if complete else 1)
+                    expected = 2 if complete == 'launch-error' else (0 if complete else 1)
+                    self.assertEqual(run_i2v.main(), expected)
                 self.assertEqual(len(list(experiments.iterdir())), 1 if complete else 0)
+                if complete == 'launch-error':
+                    manifest = json.loads(next(experiments.glob('*/run.json')).read_text())
+                    self.assertEqual(manifest['status'], 'failed')
+                    self.assertEqual(manifest['return_code'], 2)
+                    self.assertIn('msprof not found', manifest['error'])
 
     def make_outputs(self, run):
         (run / 'output.mp4').write_bytes(b'video')

@@ -14,7 +14,6 @@ from artifact_paths import (
 
 
 def parse_args() -> argparse.Namespace:
-    repo_dir = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
         description="Print one summary line for every recorded experiment."
     )

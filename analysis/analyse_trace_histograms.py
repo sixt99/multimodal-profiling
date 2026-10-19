@@ -11,17 +11,13 @@ from artifact_paths import (
     experiments_dir as default_experiments_dir, results_dir,
 )
 
-try:
-    import analyse_traces as traces
-except ModuleNotFoundError:
-    from . import analyse_traces as traces
+from analysis import analyse_traces as traces
 
 
 DEFAULT_BINS = 150
 
 
 def parse_args() -> argparse.Namespace:
-    repo_dir = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
         description=(
             "Plot histograms of combined per-shape convolution throughput and "

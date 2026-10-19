@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+from math import prod
 import sys
 import re
 from collections.abc import Callable
@@ -13,18 +14,9 @@ from artifact_paths import (
     experiments_dir as default_experiments_dir, relative_path, results_dir,
 )
 
-try:
-    from trace_shapes import (
-        canonical_convolution_shape,
-        convolution_has_bias,
-        clean_shape_string,
-    )
-except ModuleNotFoundError:
-    from .trace_shapes import (
-        canonical_convolution_shape,
-        convolution_has_bias,
-        clean_shape_string,
-    )
+from analysis.trace_shapes import (
+    canonical_convolution_shape, convolution_has_bias, clean_shape_string,
+)
 
 try:
     import matplotlib.pyplot as plt
@@ -112,7 +104,6 @@ CSV_COLUMNS = {
 
 
 def parse_args() -> argparse.Namespace:
-    repo_dir = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
         description=(
             "Analyse FLOAT, BF16, and FP16 Conv3DV2 and Fconv shapes from msprof "
@@ -186,30 +177,8 @@ def dtype_selection_label(dtypes: tuple[str, ...]) -> str:
     return "/".join(dtype_display_name(dtype) for dtype in dtypes)
 
 
-def discover_trace_paths(experiments_dir: Path) -> list[Path]:
-    """Return every exported msprof op_summary CSV below experiments_dir."""
-    if not experiments_dir.is_dir():
-        raise FileNotFoundError(f"Experiments directory does not exist: {experiments_dir}")
-
-    paths = sorted(
-        path for path in experiments_dir.rglob("op_summary*.csv") if path.is_file()
-    )
-    if not paths:
-        raise FileNotFoundError(
-            f"No op_summary*.csv files found below {experiments_dir}."
-        )
-    return paths
-
-
 def integer(values) -> list[int]:
     return [int(x.strip()) for x in values]
-
-
-def prod(values) -> int:
-    result = 1
-    for value in values:
-        result *= value
-    return result
 
 
 def shapesconv2flops(input_shapes, output_shapes) -> int:
@@ -360,22 +329,6 @@ def trace_columns(
         path,
     )
     return duration_col, name_col, type_col, input_dtypes_col, output_dtypes_col
-
-
-def profiler_dtype(value: object) -> str | None:
-    """Return the common supported dtype in a profiler dtype list, if any."""
-    dtypes = [part.strip().upper() for part in str(value).split(";")]
-    if not dtypes:
-        return None
-    for dtype, aliases in DTYPE_ALIASES.items():
-        if all(item in aliases for item in dtypes):
-            return dtype
-    return None
-
-
-def all_float_dtypes(value: object) -> bool:
-    """Return whether every semicolon-separated profiler dtype is FLOAT."""
-    return profiler_dtype(value) == "FLOAT"
 
 
 def primary_profiler_dtype(value: object) -> str | None:

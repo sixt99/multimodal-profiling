@@ -19,16 +19,7 @@ from artifact_paths import (
     experiments_dir as default_experiments_dir, relative_path, results_dir,
 )
 
-try:
-    from trace_shapes import (
-        canonical_convolution_shape,
-        convolution_has_bias,
-    )
-except ModuleNotFoundError:
-    from .trace_shapes import (
-        canonical_convolution_shape,
-        convolution_has_bias,
-    )
+from analysis.trace_shapes import canonical_convolution_shape, convolution_has_bias
 
 
 from analysis.layout_overhead import native_layout_assignments
@@ -59,7 +50,6 @@ class Run:
 
 
 def parse_args() -> argparse.Namespace:
-    repo_dir = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
         description=(
             "Match otherwise-identical profiled runs with FCONV_ENABLE=0 and 1 "
@@ -200,6 +190,8 @@ def discover_runs(experiments_dir: Path) -> list[Run]:
             continue
         if not isinstance(manifest, dict):
             print(f"Skipping {directory}: run.json is not an object", file=sys.stderr)
+            continue
+        if manifest.get("status", "completed") != "completed" or manifest.get("return_code", 0) != 0:
             continue
         enabled = fconv_setting(manifest)
         if enabled is None:

@@ -16,7 +16,7 @@ set -uo pipefail
 #   - KEEP_MSPROF_OUTPUT=0 (0 or 1)
 #   - VAE_USE_TILING=1 (0 or 1)
 #   - ENABLE_CPU_OFFLOAD=1 (0 or 1)
-# When FCONV_ENABLE=1, use fconv/run_with_fconv.sh to load the Python bridge.
+# FCONV_ENABLE=1 automatically loads the Python bridge for inference.
 
 REPETITIONS="${REPETITIONS:-1}"
 SEED="${SEED:-42}"
@@ -152,6 +152,10 @@ if [[ "${KEEP_MSPROF_OUTPUT}" == 1 && "${ENABLE_MSPROF}" != 1 ]]; then
     echo "KEEP_MSPROF_OUTPUT=1 requires ENABLE_MSPROF=1" >&2
     exit 2
 fi
+if [[ ! "${REPETITIONS}" =~ ^[1-9][0-9]*$ ]]; then
+    echo "REPETITIONS must be a positive integer, got: ${REPETITIONS}" >&2
+    exit 2
+fi
 if [[ "${ENABLE_MSPROF}" == 1 && "${ENABLE_TORCH_PROFILER}" == 1 ]]; then
     echo "ENABLE_MSPROF and ENABLE_TORCH_PROFILER cannot both be 1" >&2
     exit 2
@@ -172,10 +176,13 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER_SCRIPT="${SCRIPT_DIR}/run_i2v.py"
 # Freeze the Fconv label once; native runs always use experiments_native.
 if [[ "${FCONV_ENABLE}" == 1 ]]; then
-    if ! COMMIT_LABEL="$(python3 "${SCRIPT_DIR}/../artifact_paths.py")"; then
+    # This metadata process must not load the bridge or capture its stdout logs.
+    if ! COMMIT_LABEL="$(FCONV_ENABLE=0 python3 "${SCRIPT_DIR}/../artifact_paths.py")"; then
         exit 2
     fi
     export COMMIT_LABEL
+    export PYTHONPATH="${SCRIPT_DIR}/../fconv${PYTHONPATH:+:${PYTHONPATH}}"
+    export PYTORCH_NPU_ALLOC_CONF="${PYTORCH_NPU_ALLOC_CONF:-expandable_segments:True}"
 fi
 
 TOTAL_RUNS=0

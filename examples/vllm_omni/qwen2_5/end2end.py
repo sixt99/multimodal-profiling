@@ -323,6 +323,12 @@ def main(args):
         query_result = query_func(audio_path=audio_path, sampling_rate=sampling_rate)
     else:
         query_result = query_func()
+    profiler_directory = os.environ.get("VLLM_TORCH_PROFILER_DIR")
+    profiler_config = {
+        "profiler": "torch",
+        "torch_profiler_dir": profiler_directory,
+        "torch_profiler_with_stack": args.flame,
+    } if profiler_directory else None
     omni = Omni(
         model=model_name,
         log_stats=args.log_stats,
@@ -331,11 +337,7 @@ def main(args):
         init_timeout=args.init_timeout,
         shm_threshold_bytes=args.shm_threshold_bytes,
         #stage_configs_path="stage_config.yaml"
-        profiler_config={
-            "profiler": "torch",
-            "torch_profiler_dir": os.environ["VLLM_TORCH_PROFILER_DIR"], 
-            "torch_profiler_with_stack": True if args.flame else False
-        },
+        profiler_config=profiler_config,
     )
     thinker_sampling_params = SamplingParams(
         temperature=0.0,  # Deterministic - no randomness

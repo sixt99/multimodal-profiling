@@ -143,7 +143,7 @@ python3 -m unittest tests.test_fconv
 ```
 
 Source both CANN environment scripts again in each new shell before using
-Fconv. The benchmark launcher then loads the bridge and routes supported
+Fconv. With `FCONV_ENABLE=1`, the sweep loads the bridge and routes supported
 `Conv3d` calls to the installed operator; unsupported shapes use native
 `Conv3d`.
 
@@ -191,6 +191,10 @@ bash fconv/run_with_fconv.sh \
 it does not change which package is installed.
 
 All boolean environment variables use `0` for disabled and `1` for enabled.
+The sweep defaults to `FCONV_ENABLE=1` and `ENABLE_MSPROF=1`. It loads the
+bridge automatically, so you can also launch it directly with
+`bash benchmark/run_i2v_sweep.sh`. Set `FCONV_ENABLE=0` for a native baseline.
+`REPETITIONS` must be a positive integer.
 
 Useful options:
 

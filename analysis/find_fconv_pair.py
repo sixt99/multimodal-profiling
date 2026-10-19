@@ -1,17 +1,13 @@
 #!/usr/bin/env python3
 
 import argparse
-import copy
 import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from artifact_paths import add_native_arguments, analysis_roots, discover_files, experiments_dir as default_experiments_dir
-try:
-    from analyse_end2end import fconv_setting, normalized_manifest
-except ModuleNotFoundError:
-    from .analyse_end2end import fconv_setting, normalized_manifest
+from analysis.analyse_end2end import fconv_setting, normalized_manifest
 
 
 def load_manifest(run_dir: Path) -> dict[str, object]:
@@ -42,7 +38,7 @@ def experiment_identity(manifest: dict[str, object]) -> str | None:
     if not isinstance(parameters, dict):
         return None
     parameters = {
-        key: copy.deepcopy(value)
+        key: value
         for key, value in parameters.items()
         if value is not None
     }
@@ -99,6 +95,8 @@ def main() -> int:
         try:
             candidate = load_manifest(candidate_dir)
         except (OSError, ValueError):
+            continue
+        if candidate.get("status", "completed") != "completed" or candidate.get("return_code", 0) != 0:
             continue
         if fconv_setting(candidate) != 1 - enabled:
             continue

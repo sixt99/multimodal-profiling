@@ -315,7 +315,7 @@ def clean_msprof_output(run_dir: Path) -> tuple[int, int]:
                 if (
                     not path.is_symlink()
                     and path.is_file()
-                    and fnmatch.fnmatchcase(file_name, "op_summary_*.csv")
+                    and fnmatch.fnmatchcase(file_name, "op_summary*.csv")
                 ):
                     preserved += 1
                     continue
@@ -534,12 +534,18 @@ def main() -> int:
 
     print(f"Run directory: {run_dir}")
     print(f"Command: {shlex.join(command)}")
-    process = subprocess.Popen(
-        command,
-        cwd=repo_dir,
-        env=process_environment,
-        start_new_session=True,
-    )
+    try:
+        process = subprocess.Popen(
+            command,
+            cwd=repo_dir,
+            env=process_environment,
+            start_new_session=True,
+        )
+    except OSError as error:
+        manifest.update(status="failed", return_code=2, error=str(error))
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        print(f"Could not start inference: {error}", file=sys.stderr)
+        return 2
     try:
         return_code = process.wait()
     except BaseException:
