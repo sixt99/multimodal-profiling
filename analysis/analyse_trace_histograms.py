@@ -180,6 +180,8 @@ def main() -> int:
         print(f"No op_summary*.csv files found in {roots}", file=sys.stderr)
         return 2
     print(f"Discovered {len(paths)} op_summary file(s) in {', '.join(map(str, roots))}")
+    for path in paths:
+        print(f"  {path.resolve()}")
     combined_df, summaries = traces.build_combined_profiler_df(
         paths,
         experiments_dir,
