@@ -601,7 +601,7 @@ def summaries_for_dtype(
     return dtype_summaries
 
 
-def print_convolution_share(rows: list[dict[str, object]]) -> pd.DataFrame:
+def print_convolution_share(rows: list[dict[str, object]], experiments_dir: Path) -> pd.DataFrame:
     output = pd.DataFrame.from_records(rows)
     total_ms = output["total_ms"].sum()
     aggregate = {
@@ -617,7 +617,11 @@ def print_convolution_share(rows: list[dict[str, object]]) -> pd.DataFrame:
         "fconv_%": 100 * output["fconv_ms"].sum() / total_ms if total_ms else 0.0,
     }
     output = pd.concat([output, pd.DataFrame([aggregate])], ignore_index=True)
-    print(output.to_string(index=False, float_format=lambda value: f"{value:.2f}"))
+    display = output.copy()
+    display["trace"] = display["trace"].map(
+        lambda trace: str((experiments_dir / trace).resolve()) if trace != "ALL" else trace
+    )
+    print(display.to_string(index=False, float_format=lambda value: f"{value:.2f}"))
     return output
 
 
@@ -898,7 +902,7 @@ def main() -> int:
 
         trace_names = set(dtype_df["trace"].unique())
         summary_rows = summaries_for_dtype(combined_df, all_summary_rows, dtype)
-        summary = print_convolution_share(summary_rows)
+        summary = print_convolution_share(summary_rows, experiments_dir)
         summary_path = dtype_output_path(summary_base_path, dtype)
         summary_path.parent.mkdir(parents=True, exist_ok=True)
         summary.to_csv(summary_path, index=False)
