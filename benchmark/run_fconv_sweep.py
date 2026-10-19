@@ -19,7 +19,8 @@ import artifact_paths
 
 
 COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "native_tflops", "fconv_tflops", "speedup",
-           "native_time_us", "fconv_time_us")
+           "native_time_us", "fconv_time_us", "correctness", "mismatches",
+           "mismatch_percent", "matches", "max_abs_error", "l2_error")
 DTYPES = {"FP32": "FP32", "FLOAT": "FP32", "FLOAT32": "FP32",
           "BF16": "BF16", "BFLOAT16": "BF16", "FP16": "FP16", "FLOAT16": "FP16"}
 
@@ -85,10 +86,28 @@ def read_cases(inputs, dtype_override=None):
     return list(cases)
 
 
+def parse_correctness(output):
+    match = re.search(
+        r"Correctness check (PASSED|FAILED) \((\d+) mismatches \(([^%]+)%\), "
+        r"(\d+) matches, max abs error=([^,]+), L2 error=([^\)]+)\)", output,
+    )
+    if not match:
+        return {}
+    status, mismatches, percent, matches, maximum, l2 = match.groups()
+    return dict(correctness=status, mismatches=int(mismatches),
+                mismatch_percent=float(percent), matches=int(matches),
+                max_abs_error=float(maximum), l2_error=float(l2))
+
+
 def parse_metrics(output, returncode):
-    if returncode:
+    comparison_failed = (
+        parse_correctness(output).get("correctness") == "FAILED"
+        and returncode == 500000 % 256
+        and "aclnnFconvTest failed. ERROR: 500000" in output
+    )
+    if returncode and not comparison_failed:
         raise ValueError(f"executable exited with code {returncode}")
-    if "Correctness check PASSED" not in output or "Correctness check FAILED" in output:
+    if not comparison_failed and ("Correctness check PASSED" not in output or "Correctness check FAILED" in output):
         raise ValueError("correctness check did not pass")
     metrics = []
     for label in ("Native convolution TFLOP/s", "Fconv TFLOP/s"):
@@ -197,10 +216,13 @@ def main(argv=None):
                 completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                            text=True, errors="replace", timeout=args.timeout)
                 output = completed.stdout
+                row.update(parse_correctness(output))
                 metrics = parse_metrics(output, completed.returncode)
                 times = parse_times(output)
                 row.update(zip(("native_tflops", "fconv_tflops", "speedup", "native_time_us", "fconv_time_us"),
                                (*metrics, *times)))
+                if row["correctness"] == "FAILED":
+                    record["error"] = "correctness check failed (measurements saved)"
         except subprocess.TimeoutExpired as error:
             output = error.stdout or b""
             if isinstance(output, bytes):

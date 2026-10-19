@@ -324,9 +324,12 @@ for the default behavior). Inference-trace CSVs retain the recorded bias setting
 
 Both throughputs come from the executable's native/Fconv comparison, and speedup
 is `fconv_tflops / native_tflops`. Arithmetic intensity uses FLOPs per tensor
-element, matching the analysis CSVs. Results are saved after each shape. A failed
-or timed-out case leaves throughput cells blank, records its error in the logs,
-and makes the sweep exit nonzero after processing the remaining cases.
+element, matching the analysis CSVs. Results are saved after each shape.
+CSVs include `correctness`, `mismatches`, `mismatch_percent`, `matches`,
+`max_abs_error`, and `l2_error`. A completed numerical comparison that fails
+keeps its measured throughput and timings, marked `FAILED`. Execution errors
+and timeouts leave measurements blank. Failures are logged and make the sweep
+exit nonzero after processing the remaining cases.
 Use `--timeout SECONDS` to change the default 600-second limit per shape,
 `--output-dir PATH` to override the summary destination, and `--dry-run` to
 validate inputs and print commands without running or writing files.
