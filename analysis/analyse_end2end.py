@@ -133,6 +133,11 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
         # Build provenance should not prevent an otherwise identical native
         # run from being paired with its Fconv-enabled counterpart.
         fconv.pop("FCONV_GIT_COMMIT", None)
+        # Older manifests explicitly recorded a disabled cast option; newer
+        # manifests omit it. Both select the same behavior.
+        cast = fconv.get("FCONV_ALLOW_DTYPE_CAST")
+        if cast is None or str(cast).strip().casefold() in {"", "0", "false", "no", "off"}:
+            fconv.pop("FCONV_ALLOW_DTYPE_CAST", None)
         fconv = {key: value for key, value in fconv.items() if value is not None}
         if fconv:
             normalized["fconv"] = fconv

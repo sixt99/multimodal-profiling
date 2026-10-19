@@ -149,6 +149,45 @@ class NativeExperimentsTests(unittest.TestCase):
             self.assertIn(str(moved), out.getvalue())
             self.assertIn(str(fconv), out.getvalue())
 
+    def test_legacy_disabled_dtype_cast_pairs_with_omitted_option(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'experiments_657c3da35ee0'
+            native = self.make_run(root / 'experiments_native', '20261007_172624_967608Z', 0, 30)
+            fconv = self.make_run(source, '20261019_105229_853274Z', 1, 10)
+            before = json.loads((native / 'run.json').read_text())
+            before['fconv']['FCONV_ALLOW_DTYPE_CAST'] = '0'
+            old_path = f'/workspace/multimodal-profiling/results/{native.name}'
+            before['output'] = old_path + '/output.mp4'
+            before['profiler_output_directory'] = old_path
+            before['executed_command'] = ['msprof', '--output=' + old_path,
+                                          '--application=python --run-manifest ' + old_path + '/run.json']
+            after = json.loads((fconv / 'run.json').read_text())
+            after['parameters'].update(model_class_name=None, negative_prompt=None,
+                                       extra_body=None, keep_msprof_output=False)
+            after['fconv'].update(FCONV_LOG_SHAPES=None, FCONV_STRICT_SHAPES=None)
+            for run, manifest in ((native, before), (fconv, after)):
+                (run / 'run.json').write_text(json.dumps(manifest))
+            original_manifests = [(run / 'run.json').read_bytes() for run in (native, fconv)]
+            before_key = analyse_end2end.normalized_manifest(before, native)
+            self.assertEqual(before_key, analyse_end2end.normalized_manifest(after, fconv))
+            # An enabled cast or a different allocator must remain a different experiment.
+            after['fconv']['FCONV_ALLOW_DTYPE_CAST'] = '1'
+            self.assertNotEqual(before_key, analyse_end2end.normalized_manifest(after, fconv))
+            after['fconv'].pop('FCONV_ALLOW_DTYPE_CAST')
+            after['fconv']['PYTORCH_NPU_ALLOC_CONF'] = 'expandable_segments:True'
+            self.assertNotEqual(before_key, analyse_end2end.normalized_manifest(after, fconv))
+            with patch.object(sys, 'argv', ['analyse_end2end', '--experiments-dir', str(source)]), \
+                 patch.object(paths, 'REPO_DIR', root), patch.object(analyse_end2end, 'plot_comparisons'), \
+                 contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(analyse_end2end.main(), 0)
+            self.assertIn('Matched 1 before/after run pair(s)', out.getvalue())
+            with (root / 'results_657c3da35ee0/end2end_comparison.csv').open() as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual(len(rows), 1)
+            self.assertAlmostEqual(float(rows[0]['end2end_speedup']), 3)
+            self.assertEqual(original_manifests, [(run / 'run.json').read_bytes() for run in (native, fconv)])
+
 
 
 if __name__ == '__main__':
