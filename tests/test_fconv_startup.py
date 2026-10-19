@@ -85,7 +85,9 @@ class FconvStartupTests(unittest.TestCase):
                 profiler = directory / "msprof"
                 profiler.write_text(
                     f'#!{sys.executable}\n'
-                    'import shlex, subprocess, sys\nfrom pathlib import Path\n'
+                    'import os, shlex, subprocess, sys\nfrom pathlib import Path\n'
+                    'assert os.environ["FCONV_ENABLE"] == "0", "profiler helpers must not enable Fconv"\n'
+                    'assert "torch_npu" not in sys.modules, "profiler helpers loaded TorchNPU"\n'
                     'options = dict(arg.split("=", 1) for arg in sys.argv[1:])\n'
                     'code = subprocess.call(shlex.split(options["--application"]))\n'
                     'trace = Path(options["--output"]) / "PROF_test/op_summary.csv"\n'

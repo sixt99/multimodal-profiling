@@ -136,6 +136,11 @@ def replay_manifest(manifest_path: str) -> None:
     for name in saved_run.get("unset_environment", []):
         saved_environment.pop(name, None)
     saved_environment.update(saved_run["environment"])
+    # msprof runs with the bridge disabled; restore the recorded mode only
+    # when exec starts the actual inference application.
+    saved_environment["FCONV_ENABLE"] = str(
+        normalize_fconv_environment(saved_run.get("fconv"))["FCONV_ENABLE"]
+    )
     os.chdir(saved_run["working_directory"])
     os.execvpe(
         saved_run["inference_command"][0],
@@ -531,6 +536,9 @@ def main() -> int:
     for name in unset_environment:
         process_environment.pop(name, None)
     process_environment.update(environment)
+    if args.msprof:
+        # Profiler collection/export Python helpers must not initialize TorchNPU.
+        process_environment["FCONV_ENABLE"] = "0"
 
     print(f"Run directory: {run_dir}")
     print(f"Command: {shlex.join(command)}")
