@@ -110,7 +110,10 @@ def save_rows(rows, directory):
         with temporary.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=COLUMNS)
             writer.writeheader()
-            writer.writerows(row for row in rows if row["dtype"] == dtype)
+            writer.writerows(sorted(
+                (row for row in rows if row["dtype"] == dtype),
+                key=lambda row: row["arithmetic_intensity"], reverse=True,
+            ))
         temporary.replace(output)
 
 

@@ -677,7 +677,7 @@ def shape_performance(
         }
     )
     return output.sort_values(
-        "arithmetic_intensity", kind="stable", ignore_index=True
+        "arithmetic_intensity", ascending=False, kind="stable", ignore_index=True
     )
 
 
