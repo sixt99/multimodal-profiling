@@ -493,7 +493,7 @@ def build_combined_profiler_df(
     for trace_number, path in enumerate(paths, start=1):
         print(
             f"[{trace_number}/{trace_count}] Processing "
-            f"{relative_path(path, experiments_dir)}",
+            f"{path.resolve()}",
             flush=True,
         )
         try:
@@ -869,9 +869,9 @@ def main() -> int:
     if not paths:
         print(f"No op_summary*.csv files found in {roots}", file=sys.stderr)
         return 2
-    print(f"Discovered {len(paths)} op_summary file(s) in {roots}")
+    print(f"Discovered {len(paths)} op_summary file(s) in {', '.join(map(str, roots))}")
     for path in paths:
-        print(f"  {relative_path(path, experiments_dir)}")
+        print(f"  {path.resolve()}")
 
     combined_df, all_summary_rows = build_combined_profiler_df(
         paths,
