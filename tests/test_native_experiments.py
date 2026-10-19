@@ -33,9 +33,18 @@ class NativeExperimentsTests(unittest.TestCase):
             with self.subTest(script=name), patch.object(sys, 'argv', [name, '--native-experiments-dir', '/baseline']):
                 args = namespace['parse_args']()
                 self.assertEqual(args.native_experiments_dir, Path('/baseline'))
-                self.assertFalse(args.no_native)
-            with patch.object(sys, 'argv', [name, '--no-native']):
-                self.assertTrue(namespace['parse_args']().no_native)
+            if name in ('analyse_traces', 'analyse_trace_histograms'):
+                with patch.object(sys, 'argv', [name, '--fconv-experiments-dir', '/fconv']):
+                    self.assertEqual(namespace['parse_args']().fconv_experiments_dir, Path('/fconv'))
+                for removed in ('--show', '--no-native', '--experiments-dir', '--paired-shapes-csv', '--print-shapes', '--print_shapes'):
+                    with self.subTest(script=name, removed=removed), \
+                         patch.object(sys, 'argv', [name, removed]), \
+                         contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                        namespace['parse_args']()
+                    self.assertEqual(error.exception.code, 2)
+            else:
+                with patch.object(sys, 'argv', [name, '--no-native']):
+                    self.assertTrue(namespace['parse_args']().no_native)
 
     def make_run(self, root, timestamp, enabled, duration=30, **extra):
         run = root / timestamp

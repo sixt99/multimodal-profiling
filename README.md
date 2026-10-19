@@ -256,18 +256,18 @@ Full 40-character SHAs are shortened to 12 characters. Native runs do not need
 a label or a Fconv checkout. The sweep exports `FCONV_SOURCE_PATH`; set it to
 the actual source checkout for Fconv runs, or supply `COMMIT_LABEL` explicitly.
 
-All analysis scripts search the selected `--experiments-dir` **plus its sibling
-`experiments_native/`**, when present. They keep results in `results_<label>/`
-for the selected Fconv dataset, even when HEAD has changed. For example:
+The trace and histogram scripts take `--fconv-experiments-dir` and
+`--native-experiments-dir`. Native runs default to the sibling
+`experiments_native/` directory. Results go to `results_<label>/` for the
+selected Fconv dataset, even when HEAD has changed. For example:
 
 ```bash
-python3 analysis/analyse_traces.py --experiments-dir experiments_c5ad48fd6b8d --shapes-csv
+python3 analysis/analyse_traces.py --fconv-experiments-dir experiments_c5ad48fd6b8d --native-experiments-dir experiments_native --shapes-csv
 python3 analysis/analyse_end2end.py --experiments-dir experiments_c5ad48fd6b8d
 ```
 
-Use `--native-experiments-dir PATH` for a baseline stored elsewhere, or
-`--no-native` to analyze only the selected directory. The histogram, experiment
-summary, and pair-finder scripts support these options too. When finding the
+The end-to-end, experiment summary, and pair-finder scripts retain
+`--experiments-dir`, `--native-experiments-dir`, and `--no-native`. When finding the
 Fconv counterpart of a shared native run, select its revision explicitly with
 `analysis/find_fconv_pair.py RUN --experiments-dir experiments_<label>`.
 End-to-end comparisons still require matching experiment metadata and explicit
@@ -275,9 +275,7 @@ convolution bias settings; sharing a folder does not relax those checks. Keep
 baselines representative of the same hardware, software, and benchmark settings.
 
 The individual inference benchmark's `--experiments-dir` overrides run storage.
-Explicit analysis output paths still override the defaults. For legacy data,
-`--experiments-dir experiments` keeps writing to `results/`. Native-only analysis
-with `--experiments-dir experiments_native` writes to `results_native/`.
+Explicit analysis output paths override the defaults.
 CSV paths for shared runs are relative to the selected experiments directory,
 so they may start with `../experiments_native/`.
 
@@ -333,7 +331,7 @@ validate inputs and print commands without running or writing files.
 Compare convolution kernels and matched shapes:
 
 ```bash
-python3 analysis/analyse_traces.py --experiments-dir experiments_c5ad48fd6
+python3 analysis/analyse_traces.py --fconv-experiments-dir experiments_c5ad48fd6 --native-experiments-dir experiments_native
 ```
 
 You can restrict this to one dtype with `--dtype BF16` or `--dtype FP32`.
@@ -341,7 +339,7 @@ You can restrict this to one dtype with `--dtype BF16` or `--dtype FP32`.
 Generate histogram views of the same trace data:
 
 ```bash
-python3 analysis/analyse_trace_histograms.py --experiments-dir experiments_c5ad48fd6
+python3 analysis/analyse_trace_histograms.py --fconv-experiments-dir experiments_c5ad48fd6 --native-experiments-dir experiments_native
 ```
 
 Compare matching native and Fconv runs:

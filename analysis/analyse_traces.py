@@ -10,7 +10,7 @@ from pathlib import Path
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from artifact_paths import (
-    add_native_arguments, analysis_roots, discover_files,
+    analysis_roots, discover_files,
     experiments_dir as default_experiments_dir, relative_path, results_dir,
 )
 
@@ -104,59 +104,24 @@ CSV_COLUMNS = {
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description=(
-            "Analyse FLOAT, BF16, and FP16 Conv3DV2 and Fconv shapes from msprof "
-            "traces, plotting each dtype independently and computing speedup only "
-            "for paired shapes."
-        )
+    parser = argparse.ArgumentParser(description="Compare native and Fconv convolution throughput.")
+    parser.add_argument(
+        "--fconv-experiments-dir", type=Path, metavar="DIR",
+        help="Fconv runs (default: experiments_<commit_label>).",
     )
     parser.add_argument(
-        "--experiments-dir",
-        type=Path,
-        default=None,
-        help="Defaults to experiments_<commit_label>. Fconv directory searched recursively for op_summary*.csv files.",
+        "--native-experiments-dir", type=Path, metavar="DIR",
+        help="Native runs (default: sibling experiments_native directory).",
+    )
+    parser.add_argument("--output", type=Path, metavar="PATH", help="Plot path; dtype suffix added.")
+    parser.add_argument(
+        "--dtype", type=str.upper, choices=tuple(CLI_DTYPE_TO_PROFILER_DTYPE),
+        help="Only this dtype (default: all).",
     )
     parser.add_argument(
-        "--output",
-        type=Path,
-        help=(
-            "Base plot path; the dtype is appended to its stem "
-            "(default: <repo-dir>/results_<commit_label>/trace_analysis_<DTYPE>.png)."
-        ),
+        "--shapes-csv", nargs="?", type=Path, const=True, metavar="PATH",
+        help="Write per-shape CSVs; optional output path.",
     )
-    parser.add_argument(
-        "--dtype",
-        type=str.upper,
-        choices=tuple(CLI_DTYPE_TO_PROFILER_DTYPE),
-        help=(
-            "Generate output only for this dtype. If omitted, generate FP32, "
-            "BF16, and FP16 outputs."
-        ),
-    )
-    parser.add_argument(
-        "--shapes-csv",
-        "--paired-shapes-csv",
-        "--print-shapes",
-        "--print_shapes",
-        dest="shapes_csv",
-        nargs="?",
-        type=Path,
-        const=True,
-        help=(
-            "Write one CSV row per native or Fconv shape. Missing native, "
-            "Fconv, or speedup values are left empty. Rows are sorted by "
-            "arithmetic intensity. The dtype is appended to the filename. "
-            "If PATH is omitted, use "
-            "<repo-dir>/results_<commit_label>/shapes_<DTYPE>.csv."
-        ),
-    )
-    parser.add_argument(
-        "--show",
-        action="store_true",
-        help="Open the plot interactively after saving it.",
-    )
-    add_native_arguments(parser)
     return parser.parse_args()
 
 
@@ -873,9 +838,9 @@ def plot_merged_trace(
 def main() -> int:
     args = parse_args()
     dtypes = selected_dtypes(args.dtype)
-    experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
+    experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
-        roots = analysis_roots(experiments_dir, args.native_experiments_dir, include_native=not args.no_native)
+        roots = analysis_roots(experiments_dir, args.native_experiments_dir)
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
         return 2
@@ -947,10 +912,7 @@ def main() -> int:
                 shapes_base_path, dtype
             )
             print(f"Saved shapes: {shapes_path}")
-    if args.show:
-        plt.show()
-    else:
-        plt.close("all")
+    plt.close("all")
     return 0
 
 

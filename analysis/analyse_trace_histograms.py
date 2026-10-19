@@ -7,7 +7,7 @@ from pathlib import Path
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from artifact_paths import (
-    add_native_arguments, analysis_roots, discover_files,
+    analysis_roots, discover_files,
     experiments_dir as default_experiments_dir, results_dir,
 )
 
@@ -18,47 +18,21 @@ DEFAULT_BINS = 150
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description=(
-            "Plot histograms of combined per-shape convolution throughput and "
-            "paired-shape Fconv speedup."
-        )
+    parser = argparse.ArgumentParser(description="Plot convolution throughput and speedup histograms.")
+    parser.add_argument(
+        "--fconv-experiments-dir", type=Path, metavar="DIR",
+        help="Fconv runs (default: experiments_<commit_label>).",
     )
     parser.add_argument(
-        "--experiments-dir",
-        type=Path,
-        default=None,
-        help="Defaults to experiments_<commit_label>. Fconv directory searched recursively for op_summary*.csv files.",
+        "--native-experiments-dir", type=Path, metavar="DIR",
+        help="Native runs (default: sibling experiments_native directory).",
     )
+    parser.add_argument("--output", type=Path, metavar="PATH", help="Plot path; dtype suffix added.")
     parser.add_argument(
-        "--output",
-        type=Path,
-        help=(
-            "Base plot path; the dtype is appended to its stem "
-            "(default: <repo-dir>/results_<commit_label>/trace_histograms_<DTYPE>.png)."
-        ),
+        "--dtype", type=str.upper, choices=tuple(traces.CLI_DTYPE_TO_PROFILER_DTYPE),
+        help="Only this dtype (default: all).",
     )
-    parser.add_argument(
-        "--dtype",
-        type=str.upper,
-        choices=tuple(traces.CLI_DTYPE_TO_PROFILER_DTYPE),
-        help=(
-            "Generate output only for this dtype. If omitted, generate FP32, "
-            "BF16, and FP16 outputs."
-        ),
-    )
-    parser.add_argument(
-        "--bins",
-        type=int,
-        default=DEFAULT_BINS,
-        help=f"Number of histogram bins (default: {DEFAULT_BINS}).",
-    )
-    parser.add_argument(
-        "--show",
-        action="store_true",
-        help="Open the plot interactively after saving it.",
-    )
-    add_native_arguments(parser)
+    parser.add_argument("--bins", type=int, default=DEFAULT_BINS, help="Histogram bins (default: 150).")
     args = parser.parse_args()
     if args.bins <= 0:
         parser.error("--bins must be a positive integer")
@@ -188,9 +162,9 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
 def main() -> int:
     args = parse_args()
     dtypes = traces.selected_dtypes(args.dtype)
-    experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
+    experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
-        roots = analysis_roots(experiments_dir, args.native_experiments_dir, include_native=not args.no_native)
+        roots = analysis_roots(experiments_dir, args.native_experiments_dir)
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
         return 2
@@ -224,10 +198,7 @@ def main() -> int:
         output_path = traces.dtype_output_path(output_base_path, dtype)
         plot_histograms(grouped, output_path, args.bins, dtype)
 
-    if args.show:
-        traces.plt.show()
-    else:
-        traces.plt.close("all")
+    traces.plt.close("all")
     return 0
 
 

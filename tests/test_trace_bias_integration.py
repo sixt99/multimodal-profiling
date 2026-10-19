@@ -80,11 +80,11 @@ class TraceBiasIntegrationTests(unittest.TestCase):
             self.assertTrue((root / 'plot.png').is_file())
             traces.plt.close('all')
 
-    def test_plot_entrypoints_read_shared_native_and_commit_directories(self):
+    def test_plot_entrypoints_read_explicit_native_and_fconv_directories(self):
         from analysis import analyse_traces as traces, analyse_trace_histograms as histograms
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            source, native = root / 'experiments_test', root / 'experiments_native'
+            source, native = root / 'experiments_test', root / 'baseline'
             source.mkdir()
             native.mkdir()
             original = self.make_csv(root)
@@ -95,7 +95,8 @@ class TraceBiasIntegrationTests(unittest.TestCase):
                     writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
                     writer.writeheader()
                     writer.writerows(row for row in rows if row['OP Type'] == kernel)
-            argv = ['analysis', '--experiments-dir', str(source), '--dtype', 'FP32', '--output', str(root / 'plot.png')]
+            argv = ['analysis', '--fconv-experiments-dir', str(source),
+                    '--native-experiments-dir', str(native), '--dtype', 'FP32', '--output', str(root / 'plot.png')]
             with patch.object(sys, 'argv', argv + ['--shapes-csv', str(root / 'shapes.csv')]), \
                  patch.object(traces, 'results_dir', return_value=root / 'results'), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(traces.main(), 0)
