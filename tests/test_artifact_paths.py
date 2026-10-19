@@ -63,6 +63,8 @@ class ArtifactPathsTests(unittest.TestCase):
             "CLI_DTYPE_TO_PROFILER_DTYPE": {"FP32": "FLOAT", "BF16": "BF16", "FP16": "FP16"},
         }
         exec(compile(ast.Module(body=[parser], type_ignores=[]), str(filename), "exec"), namespace)
+        with patch.object(sys, "argv", ["analyse_traces"]):
+            self.assertIs(namespace["parse_args"]().shapes_csv, True)
         with patch.object(sys, "argv", ["analyse_traces", "--shapes-csv"]):
             self.assertIs(namespace["parse_args"]().shapes_csv, True)
         with patch.object(sys, "argv", ["analyse_traces", "--shapes-csv", "custom.csv"]):

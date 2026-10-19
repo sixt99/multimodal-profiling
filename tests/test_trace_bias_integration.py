@@ -97,10 +97,10 @@ class TraceBiasIntegrationTests(unittest.TestCase):
                     writer.writerows(row for row in rows if row['OP Type'] == kernel)
             argv = ['analysis', '--fconv-experiments-dir', str(source),
                     '--native-experiments-dir', str(native), '--dtype', 'FP32', '--output', str(root / 'plot.png')]
-            with patch.object(sys, 'argv', argv + ['--shapes-csv', str(root / 'shapes.csv')]), \
+            with patch.object(sys, 'argv', argv), \
                  patch.object(traces, 'results_dir', return_value=root / 'results'), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(traces.main(), 0)
-            with (root / 'shapes_FP32.csv').open() as handle:
+            with (root / 'results/shapes_FP32.csv').open() as handle:
                 self.assertEqual(sum(bool(row['speedup']) for row in csv.DictReader(handle)), 2)
             with patch.object(sys, 'argv', argv), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(histograms.main(), 0)

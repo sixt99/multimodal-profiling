@@ -262,7 +262,7 @@ The trace and histogram scripts take `--fconv-experiments-dir` and
 selected Fconv dataset, even when HEAD has changed. For example:
 
 ```bash
-python3 analysis/analyse_traces.py --fconv-experiments-dir experiments_c5ad48fd6b8d --native-experiments-dir experiments_native --shapes-csv
+python3 analysis/analyse_traces.py --fconv-experiments-dir experiments_c5ad48fd6b8d --native-experiments-dir experiments_native
 python3 analysis/analyse_end2end.py --experiments-dir experiments_c5ad48fd6b8d
 ```
 
@@ -335,6 +335,8 @@ python3 analysis/analyse_traces.py --fconv-experiments-dir experiments_c5ad48fd6
 ```
 
 You can restrict this to one dtype with `--dtype BF16` or `--dtype FP32`.
+Shape CSVs are written by default to `results_<label>/shapes_<DTYPE>.csv`.
+Use `--shapes-csv PATH` to choose another CSV path.
 
 Generate histogram views of the same trace data:
 

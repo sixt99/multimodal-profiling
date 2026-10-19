@@ -119,8 +119,8 @@ def parse_args() -> argparse.Namespace:
         help="Only this dtype (default: all).",
     )
     parser.add_argument(
-        "--shapes-csv", nargs="?", type=Path, const=True, metavar="PATH",
-        help="Write per-shape CSVs; optional output path.",
+        "--shapes-csv", nargs="?", type=Path, const=True, default=True, metavar="PATH",
+        help="Shape CSV path (default: results_<label>/shapes_<DTYPE>.csv).",
     )
     return parser.parse_args()
 
