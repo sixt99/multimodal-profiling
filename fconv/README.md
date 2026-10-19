@@ -21,7 +21,11 @@ exits.
 
 Automatic initialization skips Python's multiprocessing forkserver and resource
 tracker entrypoints. This keeps TorchNPU initialization out of infrastructure
-helpers without changing signal handlers. Ordinary Python scripts and `python -c`
+helpers without changing signal handlers. When Fconv is enabled in inference,
+the startup hook also calls `multiprocessing.set_forkserver_preload([])` so the
+server does not reimport the inference script and its accelerator dependencies.
+Children still import their main module during normal process preparation.
+Ordinary Python scripts and `python -c`
 commands still enable Fconv. Workers created through a forkserver do not inherit
 the patch; an inference worker using that start method must initialize the bridge
 explicitly in its own entrypoint.

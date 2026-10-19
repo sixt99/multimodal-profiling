@@ -26,6 +26,14 @@ is_multiprocessing_helper = sys.argv[0] == "-c" and any(
 
 if enabled == "1" and not is_benchmark_driver and not is_multiprocessing_helper:
     try:
+        # Forkserver normally preloads __main__, which reimports the inference
+        # script and its accelerator dependencies before saving signal handlers.
+        # Keep the server clean; child processes still import their main module
+        # during normal multiprocessing preparation.
+        import multiprocessing
+
+        multiprocessing.set_forkserver_preload([])
+
         # Initialize TorchNPU before loading the custom NPU extension.
         import torch_npu  # noqa: F401
 

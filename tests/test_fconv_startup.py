@@ -62,9 +62,14 @@ class FconvStartupTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PATCHED=True", result.stdout)
 
-    def test_forkserver_child_starts_without_inherited_bridge(self):
+    def test_forkserver_does_not_preload_inference_script(self):
         result = self.run_python(script_source='''import multiprocessing as mp
 import sys
+
+# Real inference scripts import accelerator libraries at module scope. Detect
+# their accidental execution in the server, while allowing child preparation.
+if __name__ == "__mp_main__" and mp.current_process().name == "MainProcess":
+    raise RuntimeError("inference script was preloaded in the forkserver")
 
 def worker(connection):
     connection.send("torch_npu" in sys.modules)
