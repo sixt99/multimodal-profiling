@@ -20,7 +20,7 @@ import artifact_paths
 
 COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "native_tflops", "fconv_tflops", "speedup",
            "native_time_us", "fconv_time_us", "correctness", "mismatches",
-           "mismatch_percent", "matches", "max_abs_error", "l2_error")
+           "mismatch_percent", "matches", "max_abs_error", "l2_error", "error_code", "return_code")
 DTYPES = {"FP32": "FP32", "FLOAT": "FP32", "FLOAT32": "FP32",
           "BF16": "BF16", "BFLOAT16": "BF16", "FP16": "FP16", "FLOAT16": "FP16"}
 
@@ -197,8 +197,6 @@ def main(argv=None):
         command = [str(exe), *shape_args, dtype.lower()]
         print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
         reason = shape_check(*shapes[:2])
-        if reason:
-            print(f"  SKIPPED: {reason}")
         if args.dry_run:
             continue
         inputs, weights, outputs = shapes
@@ -216,6 +214,9 @@ def main(argv=None):
                 completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                            text=True, errors="replace", timeout=args.timeout)
                 output = completed.stdout
+                codes = re.findall(r"\bERROR:\s*(-?\d+)\b", output)
+                row["error_code"] = int(codes[-1]) if codes else completed.returncode
+                row["return_code"] = completed.returncode
                 row.update(parse_correctness(output))
                 metrics = parse_metrics(output, completed.returncode)
                 times = parse_times(output)
@@ -237,10 +238,6 @@ def main(argv=None):
             if record["error"]:
                 log.write(f"ERROR: {record['error']}\n")
             log.write("\n")
-        if record["error"]:
-            print(f"  FAILED: {record['error']} (see case {index} in {log_path})", file=sys.stderr)
-        elif not reason:
-            print(f"  Speedup: {row['speedup']:.3f}x")
         rows.append(row)
         runs.append(record)
         save_rows(rows, output_dir)

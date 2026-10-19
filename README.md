@@ -326,7 +326,12 @@ Both throughputs come from the executable's native/Fconv comparison, and speedup
 is `fconv_tflops / native_tflops`. Arithmetic intensity uses FLOPs per tensor
 element, matching the analysis CSVs. Results are saved after each shape.
 CSVs include `correctness`, `mismatches`, `mismatch_percent`, `matches`,
-`max_abs_error`, and `l2_error`. A completed numerical comparison that fails
+`max_abs_error`, and `l2_error`. `error_code` preserves the reported operator
+error (for example, `500000`); `return_code` is the process exit code (`32`
+in that example). If no operator error is printed, `error_code` uses the process
+exit code. Skipped and timed-out cases leave codes empty. The console prints
+one command per shape; result details stay in the CSV and log.
+A completed numerical comparison that fails
 keeps its measured throughput and timings, marked `FAILED`. Execution errors
 and timeouts leave measurements blank. Failures are logged and make the sweep
 exit nonzero after processing the remaining cases.
