@@ -36,7 +36,7 @@ class FconvSweepTests(unittest.TestCase):
 
     def make_csv(self, path, rows):
         with path.open("w", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=("dtype", "shape"))
+            writer = csv.DictWriter(handle, fieldnames=("dtype", "shape", "has_bias"))
             writer.writeheader()
             writer.writerows(rows)
 
@@ -65,6 +65,18 @@ class FconvSweepTests(unittest.TestCase):
             path = Path(tmp) / "input.csv"
             path.write_text('shape\n"' + SHAPE + '"\n')
             self.assertEqual(sweep.read_cases([path])[0][0], "FP32")
+            self.assertFalse(sweep.read_cases([path])[0][2])
+
+    def test_bias_parsing_and_deduplication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "input.csv"
+            self.make_csv(path, [{"dtype": "BF16", "shape": SHAPE, "has_bias": bias}
+                                 for bias in ("True", "False", "true", "1", "0")])
+            cases = sweep.read_cases([path])
+            self.assertEqual([case[2] for case in cases], [True, False])
+            self.make_csv(path, [{"dtype": "BF16", "shape": SHAPE, "has_bias": "maybe"}])
+            with self.assertRaisesRegex(ValueError, "input.csv:2:.*has_bias"):
+                sweep.read_cases([path])
 
     def test_rejects_failed_correctness_and_invalid_metrics(self):
         valid = "Native convolution TFLOP/s: 2 TFLOP/s\nFconv TFLOP/s: 6 TFLOP/s\nCorrectness check PASSED"
@@ -100,7 +112,8 @@ print('Native convolution time: 0.015 ms')
 print('Fconv time: 0.005 ms')
 print('Native convolution TFLOP/s: 2 TFLOP/s')
 print('Fconv TFLOP/s: 6 TFLOP/s')
-if sys.argv[-1] == 'bf16':
+assert sys.argv[-1] == ('--bias' if sys.argv[4] == 'bf16' else '--no-bias')
+if sys.argv[4] == 'bf16':
     print('Correctness check FAILED (1215074 mismatches (1.7041%), 70088094 matches, max abs error=6, L2 error=3594.24)')
     print('aclnnFconvTest failed. ERROR: 500000')
     sys.exit(32)
@@ -108,7 +121,8 @@ print('Correctness check PASSED')
 ''')
             exe.chmod(0o755)
             path = root / "input.csv"
-            self.make_csv(path, [{"dtype": dtype, "shape": SHAPE} for dtype in ("FP32", "BF16")])
+            self.make_csv(path, [{"dtype": dtype, "shape": SHAPE, "has_bias": dtype == "BF16"}
+                                 for dtype in ("FP32", "BF16")])
             with patch.dict(os.environ, {"COMMIT_LABEL": "snake-test"}, clear=True), \
                  patch.object(artifact_paths, "REPO_DIR", root), \
                  contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -128,6 +142,7 @@ print('Correctness check PASSED')
             self.assertEqual(float(row["fconv_time_us"]), 5)
             with (result_dir / "shapes_BF16.csv").open() as handle:
                 failed = next(csv.DictReader(handle))
+                self.assertEqual(failed["has_bias"], "True")
                 self.assertEqual(float(failed["speedup"]), 3)
                 self.assertEqual(float(failed["native_time_us"]), 15)
                 self.assertEqual(float(failed["fconv_time_us"]), 5)
@@ -141,7 +156,8 @@ print('Correctness check PASSED')
                 self.assertEqual(float(failed["l2_error"]), 3594.24)
             raw_dir = next((root / "experiments_snake-test/fconv_sweep").iterdir())
             manifest = json.loads((raw_dir / "run.json").read_text())
-            self.assertEqual(manifest["runs"][0]["command"][1:], SHAPE.split() + ["fp32"])
+            self.assertEqual(manifest["runs"][0]["command"][1:], SHAPE.split() + ["fp32", "--no-bias"])
+            self.assertEqual(manifest["runs"][1]["command"][1:], SHAPE.split() + ["bf16", "--bias"])
             self.assertIsNone(manifest["runs"][0]["error"])
             self.assertIsNotNone(manifest["runs"][1]["error"])
             self.assertEqual(list(raw_dir.glob("*.log")), [raw_dir / "sweep.log"])

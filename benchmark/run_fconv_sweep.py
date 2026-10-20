@@ -55,6 +55,16 @@ def parse_shape(value):
     return shapes
 
 
+def parse_bias(value):
+    """Read CSV booleans; legacy files without bias information default to false."""
+    text = str(value).strip().lower() if value is not None else ""
+    if text in ("true", "1", "yes"):
+        return True
+    if text in ("false", "0", "no", ""):
+        return False
+    raise ValueError(f"invalid has_bias value: {value!r}")
+
+
 def read_cases(inputs, dtype_override=None):
     cases = {}
     for source in inputs:
@@ -78,9 +88,10 @@ def read_cases(inputs, dtype_override=None):
                             if raw_dtype not in DTYPES:
                                 raw_dtype = "FP32"
                         dtype = DTYPES[str(raw_dtype).strip().upper()]
+                        has_bias = parse_bias(row.get("has_bias"))
                     except (ValueError, KeyError, TypeError, AttributeError) as error:
-                        raise ValueError(f"{path}:{line}: invalid shape or dtype: {error}") from error
-                    cases.setdefault((dtype, shapes), None)
+                        raise ValueError(f"{path}:{line}: invalid shape, dtype or bias: {error}") from error
+                    cases.setdefault((dtype, shapes, has_bias), None)
     if not cases:
         raise ValueError("No shapes found in the input CSVs")
     return list(cases)
@@ -192,9 +203,9 @@ def main(argv=None):
     if not args.dry_run:
         raw_dir.mkdir(parents=True, exist_ok=False)
     rows, runs = [], []
-    for index, (dtype, shapes) in enumerate(cases, 1):
+    for index, (dtype, shapes, has_bias) in enumerate(cases, 1):
         shape_args = [",".join(map(str, shape)) for shape in shapes]
-        command = [str(exe), *shape_args, dtype.lower()]
+        command = [str(exe), *shape_args, dtype.lower(), "--bias" if has_bias else "--no-bias"]
         print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
         reason = shape_check(*shapes[:2])
         if args.dry_run:
@@ -202,7 +213,7 @@ def main(argv=None):
         inputs, weights, outputs = shapes
         flops = 2 * math.prod(outputs) * math.prod(weights[1:])
         row = dict.fromkeys(COLUMNS, "")
-        row.update(dtype=dtype, shape=" ".join(shape_args), has_bias=False,
+        row.update(dtype=dtype, shape=" ".join(shape_args), has_bias=has_bias,
                    arithmetic_intensity=flops / sum(map(math.prod, shapes)))
         record = {"case": index, "command": command, "log": log_path.name, "error": None,
                   "skip_reason": reason}

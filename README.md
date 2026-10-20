@@ -295,7 +295,7 @@ The input can also be a folder: the sweep reads its immediate `*.csv` files
 with a `shape` column. It accepts shapes such as
 `1,16,1,6,6 16,16,1,1,1 1,16,1,6,6` or the parenthesized `(...) -> (...) -> (...)`
 form. Shapes must describe an unpadded, stride-1 convolution. Duplicate
-shape/dtype pairs are run once. Dtype comes from the `dtype` column, then a
+shape/dtype/bias combinations are run once. Dtype comes from the `dtype` column, then a
 filename suffix such as `_BF16`, otherwise FP32. Use `--dtype BF16` (or FP32/FP16)
 to benchmark all input shapes with a different dtype.
 
@@ -316,11 +316,14 @@ Update the Fconv checkout too: the sweep uses its bridge shape checks directly.
 Unsupported shapes are skipped with a reason in `sweep.log` and `run.json`;
 their CSV timings stay empty. Supported shapes run both native and Fconv.
 
-The sweep currently invokes both implementations **without bias**, so sweep
-CSVs explicitly report `has_bias=False`. Input CSVs supply shapes and dtypes
-only; a `has_bias` input column does not enable bias in the sweep. For a manual
-comparison with bias, the rebuilt executable accepts `--bias` (or `--no-bias`
-for the default behavior). Inference-trace CSVs retain the recorded bias setting.
+The sweep reads each row's `has_bias` and passes `--bias` or `--no-bias` to
+the executable for both native and Fconv. Values are case-insensitive:
+`True`/`1`/`yes` enable bias, and `False`/`0`/`no` disable it. Missing or blank
+values default to no bias; other values raise an error. Output CSVs preserve
+the selected setting. Bias uses the input dtype, matching the executable's
+default. Use a rebuilt executable supporting these flags. Older sweep results
+produced without bias remain no-bias measurements and require rerunning to
+measure bias-enabled performance.
 
 Both throughputs come from the executable's native/Fconv comparison, and speedup
 is `fconv_tflops / native_tflops`. Arithmetic intensity uses FLOPs per tensor
