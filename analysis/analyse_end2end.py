@@ -377,10 +377,11 @@ def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
                 durations[shape] += duration
         measurements.append((counts, durations, stats))
 
-    native_counts, _, _ = measurements[0]
-    fconv_counts, _, _ = measurements[1]
+    _, native_durations, _ = measurements[0]
+    # The Native convolution-time denominator is shared by every shape, so
+    # sorting summed durations also sorts their proportions (including layout).
     ordered = sorted(eligible_shapes,
-                     key=lambda shape: (-fconv_counts[shape], -native_counts[shape], shape))[:5]
+                     key=lambda shape: (-native_durations[shape], shape))[:5]
     result = []
     for shape, has_bias in ordered:
         key = shape, has_bias
@@ -408,7 +409,7 @@ def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
 
 def print_top_convolution_shapes(row):
     print(f"  {row['model']} | {row['_experiment_label']}", flush=True)
-    print("  Top 5 matched shapes by Fconv call count (ties: native count, shape).\n"
+    print("  Top 5 matched shapes by Native convolution time proportion (descending; ties: shape).\n"
           "  Native includes attributable layout conversions; ambiguous calls are excluded.\n"
           "  TFLOP/s uses direct-convolution FLOPs / mean call time; speedup uses mean call times.\n"
           "  Time shares use ALL convolution time and ALL summed operation time in each run.",
@@ -423,8 +424,8 @@ def print_top_convolution_shapes(row):
             throughput_text = f"{throughput:.3f}" if throughput is not None else "N/A"
             print(f"       {label:6s}: calls={stats['count']}, TFLOP/s={throughput_text}, "
                   f"mean={stats['mean_ms']:.6f} ms, "
-                  f"{stats['conv_percent']:.2f}% of conv time, "
-                  f"{stats['total_percent']:.2f}% of total operation time", flush=True)
+                  f"{stats['conv_percent']:.3f}% of conv time, "
+                  f"{stats['total_percent']:.3f}% of total operation time", flush=True)
 
 
 def restrict_to_eligible_convolutions(

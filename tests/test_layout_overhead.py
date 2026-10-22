@@ -21,7 +21,7 @@ def row(kind, inputs, outputs, inf='NCDHW', outf='NCDHW', duration=1):
 
 
 class LayoutTests(unittest.TestCase):
-    def test_top_five_rank_by_count_and_aggregate_trace_files(self):
+    def test_top_five_rank_by_native_time_and_aggregate_trace_files(self):
         with tempfile.TemporaryDirectory() as directory:
             paths = []
             for kernel in ('Conv3DV2', 'Fconv', 'Fconv'):
@@ -29,7 +29,8 @@ class LayoutTests(unittest.TestCase):
                 for channels in range(1, 7):
                     shape = f'1,{channels},1,2,2'
                     tasks.extend([row(kernel, f'{shape};{channels},{channels},1,1,1', shape,
-                                      'NCDHW;NCDHW', duration=channels)] * channels)
+                                      'NCDHW;NCDHW',
+                                      duration=100 / channels**2 if kernel == 'Conv3DV2' else channels)] * channels)
                 path = Path(directory) / f'{len(paths)}.csv'
                 with path.open('w', newline='') as handle:
                     writer = csv.DictWriter(handle, fieldnames=list(tasks[0]))
@@ -40,9 +41,10 @@ class LayoutTests(unittest.TestCase):
             top = top_convolution_shapes(paths[:1], paths[1:],
                                          set(durations['Conv3DV2']), stats, stats)
             self.assertEqual(len(top), 5)
-            self.assertEqual([entry['fconv']['count'] for entry in top], [12, 10, 8, 6, 4])
-            self.assertEqual([entry['native']['count'] for entry in top], [6, 5, 4, 3, 2])
-            self.assertTrue(all(entry['speedup'] == 1 for entry in top))
+            self.assertEqual([entry['fconv']['count'] for entry in top], [2, 4, 6, 8, 10])
+            self.assertEqual([entry['native']['count'] for entry in top], [1, 2, 3, 4, 5])
+            shares = [entry['native']['conv_percent'] for entry in top]
+            self.assertEqual(shares, sorted(shares, reverse=True))
 
     def test_progress_report_uses_layout_time_counts_and_full_denominators(self):
         shape = '1,32,1,32,12'
@@ -87,6 +89,9 @@ class LayoutTests(unittest.TestCase):
             self.assertIn('32x? | ? steps | ? frames', output.getvalue())
             self.assertIn('calls=2', output.getvalue())
             self.assertIn('speedup=3.000x', output.getvalue())
+            self.assertIn('Native convolution time proportion', output.getvalue())
+            self.assertIn('47.368% of conv time', output.getvalue())
+            self.assertIn('13.043% of total operation time', output.getvalue())
 
     def test_reported_sequence(self):
         rows = [
