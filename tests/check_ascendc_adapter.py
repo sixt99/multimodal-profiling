@@ -5,7 +5,9 @@ import os
 import subprocess
 import tempfile
 
-source = (Path(__file__).resolve().parents[1] / "benchmark/convolution/conv3d_ascendc/conv3d_ascendc_plugin.cpp").read_text()
+plugin = Path(__file__).resolve().parents[1] / "benchmark/convolution/conv3d_ascendc/conv3d_ascendc_plugin.cpp"
+original = plugin.read_text()
+source = original
 source = re.sub(r'^#include "[^\n]+"\n', '', source, flags=re.M)
 source = source.replace('__global__', '').replace('__aicore__', '').replace('__gm__', '').replace('__attribute__((aic))', '')
 source = re.sub(r'<<<[^\n]+>>>', '', source)
@@ -125,9 +127,27 @@ int main(){
 }
 '''
 with tempfile.TemporaryDirectory(prefix="fconv_ascendc_adapter_") as tmp:
+    # Model the SDK's host-pass failure: its device-only header must never be
+    # included when __NPU_ARCH__ is absent/zero, but must be included for 2201.
+    include = Path(tmp) / "include"
+    for name in re.findall(r'^#include "([^"]+)"', original, flags=re.M):
+        header = include / name
+        header.parent.mkdir(parents=True, exist_ok=True)
+        header.write_text('#error "device-only Conv3D header reached"\n'
+                          if name.endswith('/conv3d_api.h') else '')
+    preprocess = ["g++", "-E", "-P", "-I", str(include), str(plugin)]
+    for arch in ([], ["-D__NPU_ARCH__=0"]):
+        result = subprocess.run(preprocess + arch, text=True, capture_output=True)
+        assert result.returncode == 0, result.stderr
+        assert 'Conv3dApi::Conv3D' not in result.stdout
+    result = subprocess.run(preprocess + ["-D__NPU_ARCH__=2201"], text=True, capture_output=True)
+    assert result.returncode != 0 and 'device-only Conv3D header reached' in result.stderr
+    result = subprocess.run(preprocess + ["-D__NPU_ARCH__=3510"], text=True, capture_output=True)
+    assert result.returncode != 0 and 'requires the Atlas A2/A3 architecture' in result.stderr
     path = Path(tmp) / "adapter.cpp"
     path.write_text(stub + source + tests)
     executable = path.with_suffix("")
-    subprocess.run(["g++", "-std=c++17", "-O1", "-fsanitize=address,undefined", str(path), "-o", str(executable)], check=True)
+    subprocess.run(["g++", "-std=c++17", "-D__NPU_ARCH__=2201", "-O1", "-fsanitize=address,undefined", str(path), "-o", str(executable)], check=True)
     subprocess.run([str(executable)], check=True, env={**os.environ, "ASAN_OPTIONS": "detect_leaks=0"})
 print("PASS: Ascend C adapter packed offsets and tail coverage across 288 multicore cases (CPU emulation only)")
+print("PASS: host/device Conv3D header separation and unsupported architecture diagnostic")

@@ -4,6 +4,7 @@ Requires a working CANN environment, PyTorch and `torch_npu`. From the profiling
 
 ```bash
 source "$FCONV_SOURCE_PATH/conv/fconv/pytorch/setup.sh"
+bash benchmark/convolution/build.sh
 python3 -m pip download --only-binary=:all: --dest ../flaggems-packages \
   --extra-index-url https://resource.flagos.net/repository/flagos-pypi-ascend/simple \
   flag_gems 'flagtree==0.7.0+ascend3.5' decorator attrs psutil 'cann-shmem==1.6.0'

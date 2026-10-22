@@ -4,7 +4,14 @@
 #include <memory>
 #include "acl/acl.h"
 #include "kernel_operator.h"
+#if defined(__NPU_ARCH__) && __NPU_ARCH__ > 0 && __NPU_ARCH__ != 2201
+#error "The Conv3D adapter requires the Atlas A2/A3 architecture (2201)."
+#endif
+// The ASC compiler also parses this file for the host. CANN's Conv3D
+// implementation refers to helper types that exist only in its device pass.
+#if defined(__NPU_ARCH__) && __NPU_ARCH__ == 2201
 #include "lib/conv/conv3d/conv3d_api.h"
+#endif
 #include "lib/conv/conv3d/conv3d_tiling.h"
 #include "tiling/platform/platform_ascendc.h"
 
@@ -18,6 +25,7 @@ template<class T, class B>
 __global__ __aicore__ __attribute__((aic)) void Conv3dKernel(GM_ADDR input, GM_ADDR weight, GM_ADDR output,
                                      GM_ADDR bias, AscendC::tiling::TConv3DApiTiling tiling, Grid grid)
 {
+#if defined(__NPU_ARCH__) && __NPU_ARCH__ == 2201
     using X = ConvApi::ConvType<AscendC::TPosition::GM, ConvCommonApi::ConvFormat::NDC1HWC0, T>;
     using W = ConvApi::ConvType<AscendC::TPosition::GM, ConvCommonApi::ConvFormat::FRACTAL_Z_3D, T>;
     using Bias = ConvApi::ConvType<AscendC::TPosition::GM, ConvCommonApi::ConvFormat::ND, B>;
@@ -49,6 +57,7 @@ __global__ __aicore__ __attribute__((aic)) void Conv3dKernel(GM_ADDR input, GM_A
                          + co * grid.hout * grid.wout + row * grid.wout * 16]);
         conv.End();
     }
+#endif
 }
 
 struct Plan {
