@@ -41,8 +41,13 @@ class FconvSweepTests(unittest.TestCase):
             writer.writerows(rows)
 
     def test_catlass_metrics_use_catlass_over_fconv_time(self):
-        metrics = sweep.parse_catlass_metrics('CATLASS TFLOP/s: 3\nCATLASS time: 0.010 ms', 5)
-        self.assertEqual(metrics, dict(catlass_tflops=3, catlass_time_us=10, catlass_speedup=2))
+        metrics = sweep.parse_catlass_metrics(
+            'CATLASS TFLOP/s: 3\nCATLASS time: 0.010 ms\n'
+            'CATLASS correctness check PASSED (0 mismatches (0%), 18 matches, max abs error=0, L2 error=0)', 5)
+        self.assertEqual(metrics, dict(catlass_tflops=3, catlass_time_us=10, catlass_speedup=2,
+                                      catlass_correctness='PASSED', catlass_mismatches=0,
+                                      catlass_mismatch_percent=0, catlass_matches=18,
+                                      catlass_max_abs_error=0, catlass_l2_error=0))
         self.assertEqual(sweep.parse_catlass_metrics('CATLASS skipped: unsupported shape', 5), {})
         for output in ('', 'CATLASS TFLOP/s: nan\nCATLASS time: 1 ms',
                        'CATLASS TFLOP/s: 3\nCATLASS time: 0 ms'):
@@ -66,6 +71,7 @@ if '--catlass' in sys.argv:
     else:
         print('CATLASS time: 0.010 ms')
         print('CATLASS TFLOP/s: 3')
+        print('CATLASS correctness check PASSED (0 mismatches (0%), 18 matches, max abs error=0, L2 error=0)')
 ''')
                 exe.chmod(0o755)
                 source = root / 'input.csv'
@@ -84,7 +90,7 @@ if '--catlass' in sys.argv:
                         self.assertEqual(tuple(reader.fieldnames), sweep.COLUMNS + (sweep.CATLASS_COLUMNS if has_catlass else ()))
                         for row in reader:
                             self.assertEqual(float(row['speedup']), 3)
-                            if has_catlass:
+                            if has_catlass and row["has_bias"] == "True":
                                 self.assertEqual(float(row['catlass_time_us']), 10)
                                 self.assertEqual(float(row['catlass_tflops']), 3)
                                 self.assertEqual(float(row['catlass_speedup']), 2)
@@ -92,7 +98,7 @@ if '--catlass' in sys.argv:
                 manifest = json.loads((raw / 'run.json').read_text())
                 self.assertEqual(manifest['catlass'], enabled)
                 for run in manifest['runs']:
-                    self.assertEqual('--catlass' in run['command'], enabled)
+                    self.assertEqual('--catlass' in run['command'], enabled and run['case'] % 2 == 1)
                     self.assertEqual('--bias' in run['command'], run['case'] % 2 == 1)
 
     def test_catlass_failure_keeps_native_fconv_measurements(self):
@@ -111,7 +117,7 @@ sys.exit(500001 % 256)
 ''')
             exe.chmod(0o755)
             source = root / 'input.csv'
-            self.make_csv(source, [dict(dtype='BF16', shape=SHAPE)])
+            self.make_csv(source, [dict(dtype='BF16', shape=SHAPE, has_bias=True)])
             with patch.dict(os.environ, {'COMMIT_LABEL': 'catlass-test'}, clear=True), \
                  patch.object(artifact_paths, 'REPO_DIR', root), \
                  contextlib.redirect_stdout(io.StringIO()):
@@ -144,6 +150,45 @@ sys.exit(500001 % 256)
             with self.subTest(output=invalid), self.assertRaises(ValueError):
                 sweep.parse_metrics(invalid, 500001 % 256)
 
+    def test_catlass_numerical_failure_is_separate_and_keeps_measurements(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root / 'test_aclnn_fconv'
+            exe.write_text(f'#!{sys.executable}\n' + '''import sys
+print('Native convolution time: 0.015 ms')
+print('Native convolution TFLOP/s: 2')
+print('Fconv time: 0.005 ms')
+print('Fconv TFLOP/s: 6')
+print('CATLASS time: 0.010 ms')
+print('CATLASS TFLOP/s: 3')
+print('CATLASS correctness check FAILED (1 mismatches (50%), 1 matches, max abs error=2, L2 error=2)')
+print('Correctness check PASSED (0 mismatches (0%), 2 matches, max abs error=0, L2 error=0)')
+print('aclnnFconvTest failed. ERROR: 500001')
+sys.exit(500001 % 256)
+''')
+            exe.chmod(0o755)
+            source = root / 'input.csv'
+            self.make_csv(source, [dict(dtype='BF16', shape=SHAPE, has_bias=True)])
+            with patch.dict(os.environ, {'COMMIT_LABEL': 'catlass-test'}, clear=True), \
+                 patch.object(artifact_paths, 'REPO_DIR', root), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sweep.main([str(source), '--exe', str(exe), '--catlass']), 1)
+            results = next((root / 'results_catlass-test/fconv_sweep').iterdir())
+            with (results / 'shapes_BF16.csv').open() as handle:
+                saved = next(csv.DictReader(handle))
+            self.assertEqual(saved['correctness'], 'PASSED')
+            self.assertEqual(saved['catlass_correctness'], 'FAILED')
+            self.assertEqual(saved['catlass_mismatches'], '1')
+            self.assertEqual(saved['catlass_matches'], '1')
+            self.assertEqual(float(saved['catlass_mismatch_percent']), 50)
+            self.assertEqual(float(saved['catlass_max_abs_error']), 2)
+            self.assertEqual(float(saved['catlass_l2_error']), 2)
+            self.assertEqual(float(saved['catlass_time_us']), 10)
+            self.assertEqual(float(saved['catlass_speedup']), 2)
+            raw = next((root / 'experiments_catlass-test/fconv_sweep').iterdir())
+            manifest = json.loads((raw / 'run.json').read_text())
+            self.assertEqual(manifest['runs'][0]['error'], 'CATLASS correctness check failed (measurements saved)')
+
     def test_exported_and_canonical_shapes(self):
         expected = ((1, 16, 1, 6, 6), (16, 16, 1, 1, 1), (1, 16, 1, 6, 6))
         self.assertEqual(sweep.parse_shape(SHAPE), expected)
@@ -169,7 +214,7 @@ sys.exit(500001 % 256)
             path = Path(tmp) / "input.csv"
             path.write_text('shape\n"' + SHAPE + '"\n')
             self.assertEqual(sweep.read_cases([path])[0][0], "FP32")
-            self.assertFalse(sweep.read_cases([path])[0][2])
+            self.assertTrue(sweep.read_cases([path])[0][2])
 
     def test_bias_parsing_and_deduplication(self):
         with tempfile.TemporaryDirectory() as tmp:

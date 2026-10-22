@@ -316,16 +316,26 @@ Update the Fconv checkout too: the sweep uses its bridge shape checks directly.
 Unsupported shapes are skipped with a reason in `sweep.log` and `run.json`;
 their CSV timings stay empty. Supported shapes run both native and Fconv.
 
+Use the CSV sweep here as the main benchmark entry point. The older
+Fconv-repository benchmark runners and bundled text shape list have been removed.
+
 Pass `--catlass` to also benchmark CATLASS for BF16/FP16. Build its optional
-plugin using `conv/fconv/benchmark/catlass/README.md` in the Fconv checkout,
+plugin using `conv/fconv/examples/catlass/README.md` in the Fconv checkout,
 set `FCONV_CATLASS_LIBRARY`, and rebuild the example first. CATLASS uses its fixed
 default tiles; measured time includes input/weight layout packing and output
-unpacking on the device. Bias presence follows each CSV case; CATLASS correctness
-is not checked. FP32 prints an unavailable message and retains its original CSV
+unpacking on the device. Bias presence follows each CSV case. CATLASS is checked
+against Native with the same tolerances as Fconv, independently of Fconv's own
+correctness status. FP32 prints an unavailable message and retains its original CSV
 schema. BF16/FP16 files gain `catlass_tflops`, `catlass_time_us`, and
-`catlass_speedup` only with this flag. `speedup` remains Native/Fconv time;
+`catlass_speedup`, plus `catlass_correctness`, `catlass_mismatches`,
+`catlass_mismatch_percent`, `catlass_matches`, `catlass_max_abs_error`, and
+`catlass_l2_error` only with this flag. `speedup` remains Native/Fconv time;
 `catlass_speedup` is CATLASS/Fconv time. Unsupported CATLASS cases keep these
 fields blank with the reason in `sweep.log`.
+The executable also prints each packing/kernel/unpacking stage time and the
+configured Cube-core task counts. Rebuild the executable and V2 CATLASS plugin
+before using these checks. CATLASS numerical failures retain timings and mark
+the case failed.
 
 `analysis/analyse_traces.py` analyzes only profiler `op_summary*.csv` files. It
 does not read or merge the sweep's `shapes_*.csv` benchmark results.
@@ -433,3 +443,5 @@ for each shape and bias setting, including the same attributed layout overhead
 as the throughput calculation. Standalone sweeps use the executable’s reported
 event timings (converted from milliseconds). Missing or failed measurements
 leave time cells empty. Regenerate existing CSVs to obtain the new columns.
+
+CATLASS comparison supports BF16/FP16 with bias only. With `--catlass`, no-bias CSV cases print an unsupported message, retain Native/Fconv measurements, and leave CATLASS fields blank. The sweep reads `has_bias` from each CSV row; missing bias information defaults to true. CATLASS headers are used without patching.

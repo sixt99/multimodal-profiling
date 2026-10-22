@@ -21,7 +21,9 @@ import artifact_paths
 COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "native_tflops", "fconv_tflops", "speedup",
            "native_time_us", "fconv_time_us", "correctness", "mismatches",
            "mismatch_percent", "matches", "max_abs_error", "l2_error", "error_code", "return_code")
-CATLASS_COLUMNS = ("catlass_tflops", "catlass_time_us", "catlass_speedup")
+CATLASS_COLUMNS = ("catlass_tflops", "catlass_time_us", "catlass_speedup",
+                  "catlass_correctness", "catlass_mismatches", "catlass_mismatch_percent",
+                  "catlass_matches", "catlass_max_abs_error", "catlass_l2_error")
 DTYPES = {"FP32": "FP32", "FLOAT": "FP32", "FLOAT32": "FP32",
           "BF16": "BF16", "BFLOAT16": "BF16", "FP16": "FP16", "FLOAT16": "FP16"}
 
@@ -57,11 +59,11 @@ def parse_shape(value):
 
 
 def parse_bias(value):
-    """Read CSV booleans; legacy files without bias information default to false."""
+    """Read CSV booleans; legacy files without bias information default to true."""
     text = str(value).strip().lower() if value is not None else ""
-    if text in ("true", "1", "yes"):
+    if text in ("true", "1", "yes", ""):
         return True
-    if text in ("false", "0", "no", ""):
+    if text in ("false", "0", "no"):
         return False
     raise ValueError(f"invalid has_bias value: {value!r}")
 
@@ -98,9 +100,9 @@ def read_cases(inputs, dtype_override=None):
     return list(cases)
 
 
-def parse_correctness(output):
+def parse_correctness(output, label="Correctness check"):
     match = re.search(
-        r"Correctness check (PASSED|FAILED) \((\d+) mismatches \(([^%]+)%\), "
+        r"(?:^|\n)" + re.escape(label) + r" (PASSED|FAILED) \((\d+) mismatches \(([^%]+)%\), "
         r"(\d+) matches, max abs error=([^,]+), L2 error=([^\)]+)\)", output,
     )
     if not match:
@@ -120,7 +122,8 @@ def parse_metrics(output, returncode):
     catlass_failed = (
         parse_correctness(output).get("correctness") == "PASSED"
         and returncode == 500001 % 256
-        and "CATLASS failed:" in output
+        and ("CATLASS failed:" in output or
+             parse_correctness(output, "CATLASS correctness check").get("correctness") == "FAILED")
         and "aclnnFconvTest failed. ERROR: 500001" in output
     )
     if returncode and not (comparison_failed or catlass_failed):
@@ -155,7 +158,12 @@ def parse_catlass_metrics(output, fconv_time_us):
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"invalid {label}: {value}")
         values.append(value)
-    return dict(zip(CATLASS_COLUMNS, (*values, values[1] / fconv_time_us)))
+    metrics = dict(zip(CATLASS_COLUMNS[:3], (*values, values[1] / fconv_time_us)))
+    correctness = parse_correctness(output, "CATLASS correctness check")
+    if not correctness:
+        raise ValueError("missing CATLASS correctness check; rebuild the executable and plugin")
+    metrics.update({f"catlass_{key}": value for key, value in correctness.items()})
+    return metrics
 
 
 def save_rows(rows, directory, catlass=False):
@@ -202,7 +210,7 @@ def main(argv=None):
     parser.add_argument("--output-dir", type=Path, help="Override the results subdirectory")
     parser.add_argument("--timeout", type=float, default=600, help="Seconds per shape (default: 600)")
     parser.add_argument("--dry-run", action="store_true", help="Validate and print commands without running or writing files")
-    parser.add_argument("--catlass", action="store_true", help="Also benchmark CATLASS for BF16/FP16 (FP32 is unavailable)")
+    parser.add_argument("--catlass", action="store_true", help="Also benchmark CATLASS for BF16/FP16 with bias (FP32 and no-bias are unavailable)")
     args = parser.parse_args(argv)
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be positive and finite")
@@ -234,8 +242,10 @@ def main(argv=None):
     for index, (dtype, shapes, has_bias) in enumerate(cases, 1):
         shape_args = [",".join(map(str, shape)) for shape in shapes]
         command = [str(exe), *shape_args, dtype.lower(), "--bias" if has_bias else "--no-bias"]
-        if args.catlass:
+        if args.catlass and has_bias:
             command.append("--catlass")
+        elif args.catlass:
+            print("CATLASS skipped: convolution without bias is not supported; keeping Native/Fconv measurements.", flush=True)
         print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
         reason = shape_check(*shapes[:2])
         if args.dry_run:
@@ -263,12 +273,14 @@ def main(argv=None):
                 times = parse_times(output)
                 row.update(zip(("native_tflops", "fconv_tflops", "speedup", "native_time_us", "fconv_time_us"),
                                (*metrics, *times)))
-                if args.catlass and dtype != "FP32":
+                if args.catlass and has_bias and dtype != "FP32":
                     row.update(parse_catlass_metrics(output, row["fconv_time_us"]))
-                elif args.catlass:
+                elif args.catlass and has_bias:
                     print("CATLASS FP32 is not available; keeping Native/Fconv measurements.", flush=True)
                 if row["correctness"] == "FAILED":
                     record["error"] = "correctness check failed (measurements saved)"
+                if row.get("catlass_correctness") == "FAILED":
+                    record["error"] = (record["error"] + "; " if record["error"] else "") + "CATLASS correctness check failed (measurements saved)"
         except subprocess.TimeoutExpired as error:
             output = error.stdout or b""
             if isinstance(output, bytes):
