@@ -417,7 +417,8 @@ def print_top_convolution_shapes(row):
     for index, entry in enumerate(row['_top_conv_shapes'], 1):
         speedup = entry['speedup']
         speedup_text = f"{speedup:.3f}x" if speedup is not None else "N/A"
-        print(f"    {index}. {entry['shape']} | bias={entry['has_bias']} | speedup={speedup_text}", flush=True)
+        display_shape = entry['shape'].replace(' -> ', ', ', 1)
+        print(f"    {index}. {display_shape} | bias={entry['has_bias']} | speedup={speedup_text}", flush=True)
         for label in ('native', 'fconv'):
             stats = entry[label]
             throughput = stats['tflops']
@@ -546,7 +547,7 @@ def build_comparisons(
                 row = comparison_row(before, after, experiments_dir)
                 rows.append(row)
                 print(
-                    f"Matched pair {len(rows)}: native: {before.directory} "
+                    f"-------\nMatched pair {len(rows)}: native: {before.directory} "
                     f"Fconv: {after.directory}",
                     flush=True,
                 )

@@ -89,6 +89,7 @@ class LayoutTests(unittest.TestCase):
             self.assertIn('32x? | ? steps | ? frames', output.getvalue())
             self.assertIn('calls=2', output.getvalue())
             self.assertIn('speedup=3.000x', output.getvalue())
+            self.assertIn('(1,32,1,32,12), (32,32,1,1,1) -> (1,32,1,32,12)', output.getvalue())
             self.assertIn('Native convolution time proportion', output.getvalue())
             self.assertIn('47.368% of conv time', output.getvalue())
             self.assertIn('13.043% of total operation time', output.getvalue())
