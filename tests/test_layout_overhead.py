@@ -88,7 +88,7 @@ class LayoutTests(unittest.TestCase):
             self.assertIn('Matched pair 1:', output.getvalue())
             self.assertIn('32x? | ? steps | ? frames', output.getvalue())
             self.assertIn(
-                'Matched convolution time (Native includes layouts): '
+                'Matched convolution time: '
                 'native=0.018 ms, Fconv=0.003 ms, speedup=6.000x', output.getvalue())
             self.assertIn(
                 'Total operation time: native=0.138 ms, Fconv=0.123 ms, '

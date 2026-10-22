@@ -410,7 +410,7 @@ def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
 def print_top_convolution_shapes(row):
     print(f"  {row['model']} | {row['_experiment_label']}", flush=True)
     print(
-        "  Matched convolution time (Native includes layouts): "
+        "  Matched convolution time: "
         f"native={row['conv_ms']:.3f} ms, Fconv={row['fconv_conv_ms']:.3f} ms, "
         f"speedup={row['conv_speedup']:.3f}x",
         flush=True,
