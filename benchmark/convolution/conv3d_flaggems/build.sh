@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PIP_TRUSTED_HOST="resource.flagos.net"
 
 adapter_source=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo_root=$(cd -- "$adapter_source/../../.." && pwd)
 packages=${1:-${FLAGGEMS_PACKAGES:-"$repo_root/../flaggems-packages"}}
 environment="$repo_root/build/conv3d_flaggems-venv"
-python=${FCONV_PYTHON:-python3}
+# FCONV_PYTHON selects the runtime interpreter, which may not exist until setup finishes.
+python=python3
 
 if [[ $# -gt 1 || ! -d "$packages" ]]; then
     echo "Usage: bash $0 [downloaded packages directory]" >&2
@@ -25,11 +27,11 @@ from importlib.metadata import version
 for package in ("torch", "torch-npu", "numpy"):
     print(f"{package}=={version(package)}")
 PY
-# Ascend compiler version from FlagGems' ascend-cann900 dependency configuration.
+# Ascend Triton 3.5 compiler wheel available from the FlagOS Ascend index.
 # Install prebuilt packages; the actual Conv3D kernels compile during warm-up.
 "$python" -m pip install --no-index --find-links "$packages" \
     --constraint "$environment/constraints.txt" \
-    flag_gems 'flagtree==0.7.0+ascend3.5' decorator attrs psutil 'cann-shmem==1.6.0'
+    flag_gems 'flagtree==0.7.1a1+ascend3.5' decorator attrs psutil 'cann-shmem==1.6.0'
 
 "$python" - <<'PY'
 import torch
