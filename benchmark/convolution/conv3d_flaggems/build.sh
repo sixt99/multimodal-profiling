@@ -9,7 +9,7 @@ python=${FCONV_PYTHON:-python3}
 
 if [[ $# -gt 1 || ! -d "$packages" ]]; then
     echo "Usage: bash $0 [downloaded packages directory]" >&2
-    echo "Download packages first; see $adapter_source/README.md." >&2
+    echo "Download packages first; see $repo_root/README.md (FlagGems)." >&2
     exit 1
 fi
 if [[ -z ${ASCEND_HOME_PATH:-} ]]; then

@@ -42,20 +42,86 @@ python3 analysis/analyse_end2end.py --experiments-dir experiments_COMMIT
 Results and shape CSVs go to `results_<commit>/`.
 Trace analysis does not merge standalone convolution sweep results.
 
-## Benchmark individual shapes
+## Convolution benchmarks
+
+Complete [Setup](#setup) first: **build and install Fconv**, then source its environment.
+Build the comparison executable and run one shape:
 
 ```bash
 bash benchmark/convolution/build.sh
+inputs=1,1024,20,42,130
+weights=2048,1024,3,3,3
+output=1,2048,18,40,128
+./build/convolution/convolution_benchmark "$inputs" "$weights" "$output" bf16
+```
+
+Fconv and installed ops-nn always run. Bias defaults to enabled; use `--no-bias`
+or `--bias-dtype=fp32` as needed. Set up any optional backends below, then add
+`--conv3d_catlass`, `--conv3d_ascendc`, and/or `--conv3d_flaggems` to the command.
+The same flags work with CSV sweeps:
+
+```bash
 python3 benchmark/run_fconv_sweep.py results_COMMIT/shapes_BF16.csv --fconv-source "$FCONV_SOURCE_PATH"
 ```
 
-Optional comparisons: `--conv3d_catlass`, `--conv3d_ascendc`, `--conv3d_flaggems`
-(flags can be combined). Comparison code and backend setup live in
-[benchmark/convolution](benchmark/convolution/README.md).
-Optional backend columns appear only when requested; each speedup is backend time / Fconv time.
-Results go to `results_<commit>/fconv_sweep/`; logs go to
-`experiments_<commit>/fconv_sweep/`. Bias defaults to enabled when unspecified.
-Use `--help` for script options.
+| Technique | Input dtypes | Bias |
+|---|---|---|
+| Fconv | BF16, FP16, FP32 (HF32 math) | Optional |
+| ops-nn | BF16, FP16, FP32 (configured for HF32 math) | Optional |
+| CATLASS adapter | BF16, FP16 | Required |
+| Ascend C adapter | BF16, FP16 | Optional |
+| FlagGems adapter | BF16, FP16, FP32 accepted; NPU verification pending | Optional |
+
+Each backend uses two warm-ups and one timed call. Error statistics report mean
+and population variance of absolute errors against ops-nn, without a tolerance verdict.
+CATLASS/Ascend C timings include device packing and unpacking; host tiling is excluded.
+FlagGems compilation and host transfers are outside its NPU event timing.
+Optional CSV columns appear only when requested; speedups are backend time / Fconv time.
+Results: `results_<commit>/fconv_sweep/`. Logs: `experiments_<commit>/fconv_sweep/`.
+
+### CATLASS
+
+Requires Atlas A2/A3. Download the unmodified source, build our plugin, then
+export its path in each terminal where you run the benchmark:
+
+```bash
+git clone https://gitcode.com/cann/catlass.git ../catlass
+bash benchmark/convolution/conv3d_catlass/build.sh
+export FCONV_CONV3D_CATLASS_LIBRARY="$PWD/build/conv3d_catlass-current/libconv3d_catlass.so"
+```
+
+The build accepts a checkout path as its argument, otherwise uses `CATLASS_ROOT`
+or sibling `../catlass`. Unsupported cases print a skip message.
+
+### Ascend C API
+
+Uses Conv3D headers/libraries already included in CANN 9.1.0; no extra download.
+Cin/Cout must be multiples of 16; unsupported cases print a skip message.
+
+```bash
+bash benchmark/convolution/conv3d_ascendc/build.sh
+export FCONV_CONV3D_ASCENDC_LIBRARY="$PWD/build/conv3d_ascendc-current/libconv3d_ascendc.so"
+```
+
+### FlagGems
+
+Requires working PyTorch/`torch_npu`. Download packages on the target machine
+using the same Python version as the installation, then install locally:
+
+```bash
+python3 -m pip download --only-binary=:all: --dest ../flaggems-packages \
+  --extra-index-url https://resource.flagos.net/repository/flagos-pypi-ascend/simple \
+  flag_gems 'flagtree==0.7.0+ascend3.5' decorator attrs psutil 'cann-shmem==1.6.0'
+bash benchmark/convolution/conv3d_flaggems/build.sh
+export FCONV_PYTHON="$PWD/build/conv3d_flaggems-venv/bin/python"
+```
+
+The script installs from local packages into a separate environment, reusing
+PyTorch/NPU. Pass a package directory or set `FLAGGEMS_PACKAGES` to override
+`../flaggems-packages`. Dependencies follow upstream's CANN 9.0 configuration;
+the setup checks one BF16 shape. Other shapes compile on first use.
+The adapter calls the unmodified Python operator; no C++ plugin is needed.
+[Upstream installation](https://flagos-ai.github.io/FlagGems/getting-started/install/).
 
 - [Fconv inference bridge](fconv/README.md)
 - [Model examples](examples/README.md)
