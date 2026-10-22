@@ -21,6 +21,7 @@ import artifact_paths
 COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "native_tflops", "fconv_tflops", "speedup",
            "native_time_us", "fconv_time_us", "correctness", "mismatches",
            "mismatch_percent", "matches", "max_abs_error", "l2_error", "error_code", "return_code")
+CATLASS_COLUMNS = ("catlass_tflops", "catlass_time_us", "catlass_speedup")
 DTYPES = {"FP32": "FP32", "FLOAT": "FP32", "FLOAT32": "FP32",
           "BF16": "BF16", "BFLOAT16": "BF16", "FP16": "FP16", "FLOAT16": "FP16"}
 
@@ -116,7 +117,13 @@ def parse_metrics(output, returncode):
         and returncode == 500000 % 256
         and "aclnnFconvTest failed. ERROR: 500000" in output
     )
-    if returncode and not comparison_failed:
+    catlass_failed = (
+        parse_correctness(output).get("correctness") == "PASSED"
+        and returncode == 500001 % 256
+        and "CATLASS failed:" in output
+        and "aclnnFconvTest failed. ERROR: 500001" in output
+    )
+    if returncode and not (comparison_failed or catlass_failed):
         raise ValueError(f"executable exited with code {returncode}")
     if not comparison_failed and ("Correctness check PASSED" not in output or "Correctness check FAILED" in output):
         raise ValueError("correctness check did not pass")
@@ -132,13 +139,33 @@ def parse_metrics(output, returncode):
     return *metrics, metrics[1] / metrics[0]
 
 
-def save_rows(rows, directory):
+def parse_catlass_metrics(output, fconv_time_us):
+    """CATLASS/Fconv speedup is a time ratio, just like Native/Fconv."""
+    if "CATLASS skipped:" in output:
+        return {}
+    failure = re.search(r"CATLASS failed:\s*(.+)", output)
+    if failure:
+        raise ValueError(failure.group(0))
+    values = []
+    for label, suffix, scale in (("CATLASS TFLOP/s", "", 1), ("CATLASS time", r"\s+ms\b", 1000)):
+        matches = re.findall(re.escape(label) + r":\s*([^\s]+)" + suffix, output)
+        if not matches:
+            raise ValueError(f"missing {label}")
+        value = float(matches[-1]) * scale
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"invalid {label}: {value}")
+        values.append(value)
+    return dict(zip(CATLASS_COLUMNS, (*values, values[1] / fconv_time_us)))
+
+
+def save_rows(rows, directory, catlass=False):
     directory.mkdir(parents=True, exist_ok=True)
     for dtype in sorted({row["dtype"] for row in rows}):
         output = directory / f"shapes_{dtype}.csv"
         temporary = output.with_suffix(".csv.tmp")
         with temporary.open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.DictWriter(handle, fieldnames=COLUMNS)
+            columns = COLUMNS + (CATLASS_COLUMNS if catlass and dtype != "FP32" else ())
+            writer = csv.DictWriter(handle, fieldnames=columns)
             writer.writeheader()
             writer.writerows(sorted(
                 (row for row in rows if row["dtype"] == dtype),
@@ -175,6 +202,7 @@ def main(argv=None):
     parser.add_argument("--output-dir", type=Path, help="Override the results subdirectory")
     parser.add_argument("--timeout", type=float, default=600, help="Seconds per shape (default: 600)")
     parser.add_argument("--dry-run", action="store_true", help="Validate and print commands without running or writing files")
+    parser.add_argument("--catlass", action="store_true", help="Also benchmark CATLASS for BF16/FP16 (FP32 is unavailable)")
     args = parser.parse_args(argv)
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be positive and finite")
@@ -206,6 +234,8 @@ def main(argv=None):
     for index, (dtype, shapes, has_bias) in enumerate(cases, 1):
         shape_args = [",".join(map(str, shape)) for shape in shapes]
         command = [str(exe), *shape_args, dtype.lower(), "--bias" if has_bias else "--no-bias"]
+        if args.catlass:
+            command.append("--catlass")
         print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
         reason = shape_check(*shapes[:2])
         if args.dry_run:
@@ -233,6 +263,10 @@ def main(argv=None):
                 times = parse_times(output)
                 row.update(zip(("native_tflops", "fconv_tflops", "speedup", "native_time_us", "fconv_time_us"),
                                (*metrics, *times)))
+                if args.catlass and dtype != "FP32":
+                    row.update(parse_catlass_metrics(output, row["fconv_time_us"]))
+                elif args.catlass:
+                    print("CATLASS FP32 is not available; keeping Native/Fconv measurements.", flush=True)
                 if row["correctness"] == "FAILED":
                     record["error"] = "correctness check failed (measurements saved)"
         except subprocess.TimeoutExpired as error:
@@ -251,9 +285,10 @@ def main(argv=None):
             log.write("\n")
         rows.append(row)
         runs.append(record)
-        save_rows(rows, output_dir)
+        save_rows(rows, output_dir, catlass=args.catlass)
         (raw_dir / "run.json").write_text(json.dumps({
             "commit_label": label, "fconv_source": str(source) if source else None,
+            "catlass": args.catlass,
             "inputs": [str(path.resolve()) for path in args.inputs],
             "results_dir": str(output_dir), "runs": runs,
         }, indent=2) + "\n", encoding="utf-8")

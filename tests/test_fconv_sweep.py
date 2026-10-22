@@ -40,6 +40,110 @@ class FconvSweepTests(unittest.TestCase):
             writer.writeheader()
             writer.writerows(rows)
 
+    def test_catlass_metrics_use_catlass_over_fconv_time(self):
+        metrics = sweep.parse_catlass_metrics('CATLASS TFLOP/s: 3\nCATLASS time: 0.010 ms', 5)
+        self.assertEqual(metrics, dict(catlass_tflops=3, catlass_time_us=10, catlass_speedup=2))
+        self.assertEqual(sweep.parse_catlass_metrics('CATLASS skipped: unsupported shape', 5), {})
+        for output in ('', 'CATLASS TFLOP/s: nan\nCATLASS time: 1 ms',
+                       'CATLASS TFLOP/s: 3\nCATLASS time: 0 ms'):
+            with self.subTest(output=output), self.assertRaises(ValueError):
+                sweep.parse_catlass_metrics(output, 5)
+
+    def test_catlass_opt_in_columns_bias_and_fp32_skip(self):
+        for enabled in (False, True):
+            with self.subTest(catlass=enabled), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                exe = root / 'test_aclnn_fconv'
+                exe.write_text(f'#!{sys.executable}\n' + '''import sys
+print('Native convolution time: 0.015 ms')
+print('Native convolution TFLOP/s: 2')
+print('Fconv time: 0.005 ms')
+print('Fconv TFLOP/s: 6')
+print('Correctness check PASSED')
+if '--catlass' in sys.argv:
+    if 'fp32' in sys.argv:
+        print('CATLASS FP32 is not available.')
+    else:
+        print('CATLASS time: 0.010 ms')
+        print('CATLASS TFLOP/s: 3')
+''')
+                exe.chmod(0o755)
+                source = root / 'input.csv'
+                self.make_csv(source, [dict(dtype=dtype, shape=SHAPE, has_bias=bias)
+                                      for dtype in ('FP32', 'BF16', 'FP16') for bias in (True, False)])
+                args = [str(source), '--exe', str(exe)] + (['--catlass'] if enabled else [])
+                with patch.dict(os.environ, {'COMMIT_LABEL': 'catlass-test'}, clear=True), \
+                     patch.object(artifact_paths, 'REPO_DIR', root), \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(sweep.main(args), 0)
+                results = next((root / 'results_catlass-test/fconv_sweep').iterdir())
+                for dtype in ('FP32', 'BF16', 'FP16'):
+                    with (results / f'shapes_{dtype}.csv').open() as handle:
+                        reader = csv.DictReader(handle)
+                        has_catlass = enabled and dtype != 'FP32'
+                        self.assertEqual(tuple(reader.fieldnames), sweep.COLUMNS + (sweep.CATLASS_COLUMNS if has_catlass else ()))
+                        for row in reader:
+                            self.assertEqual(float(row['speedup']), 3)
+                            if has_catlass:
+                                self.assertEqual(float(row['catlass_time_us']), 10)
+                                self.assertEqual(float(row['catlass_tflops']), 3)
+                                self.assertEqual(float(row['catlass_speedup']), 2)
+                raw = next((root / 'experiments_catlass-test/fconv_sweep').iterdir())
+                manifest = json.loads((raw / 'run.json').read_text())
+                self.assertEqual(manifest['catlass'], enabled)
+                for run in manifest['runs']:
+                    self.assertEqual('--catlass' in run['command'], enabled)
+                    self.assertEqual('--bias' in run['command'], run['case'] % 2 == 1)
+
+    def test_catlass_failure_keeps_native_fconv_measurements(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root / 'test_aclnn_fconv'
+            exe.write_text(f'#!{sys.executable}\n' + '''import sys
+print('Native convolution time: 0.015 ms')
+print('Native convolution TFLOP/s: 2')
+print('Fconv time: 0.005 ms')
+print('Fconv TFLOP/s: 6')
+print('CATLASS failed: missing plugin')
+print('Correctness check PASSED (0 mismatches (0%), 18 matches, max abs error=0, L2 error=0)')
+print('aclnnFconvTest failed. ERROR: 500001')
+sys.exit(500001 % 256)
+''')
+            exe.chmod(0o755)
+            source = root / 'input.csv'
+            self.make_csv(source, [dict(dtype='BF16', shape=SHAPE)])
+            with patch.dict(os.environ, {'COMMIT_LABEL': 'catlass-test'}, clear=True), \
+                 patch.object(artifact_paths, 'REPO_DIR', root), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sweep.main([str(source), '--exe', str(exe), '--catlass']), 1)
+            results = next((root / 'results_catlass-test/fconv_sweep').iterdir())
+            with (results / 'shapes_BF16.csv').open() as handle:
+                saved = next(csv.DictReader(handle))
+            self.assertEqual(float(saved['fconv_tflops']), 6)
+            self.assertEqual(float(saved['native_time_us']), 15)
+            self.assertEqual(float(saved['fconv_time_us']), 5)
+            self.assertEqual(saved['error_code'], '500001')
+            self.assertEqual(int(saved['return_code']), 500001 % 256)
+            self.assertEqual(saved['catlass_tflops'], '')
+            raw = next((root / 'experiments_catlass-test/fconv_sweep').iterdir())
+            manifest = json.loads((raw / 'run.json').read_text())
+            self.assertEqual(manifest['runs'][0]['error'], 'CATLASS failed: missing plugin')
+
+    def test_catlass_failure_exit_preserves_completed_metrics_only(self):
+        output = (
+            'Native convolution TFLOP/s: 2\nFconv TFLOP/s: 6\n'
+            'Correctness check PASSED (0 mismatches (0%), 18 matches, max abs error=0, L2 error=0)\n'
+            'CATLASS failed: missing plugin\naclnnFconvTest failed. ERROR: 500001\n'
+        )
+        self.assertEqual(sweep.parse_metrics(output, 500001 % 256), (2, 6, 3))
+        with self.assertRaisesRegex(ValueError, 'CATLASS failed: missing plugin'):
+            sweep.parse_catlass_metrics(output, 5)
+        for invalid in (output.replace('ERROR: 500001', 'ERROR: 123'),
+                        output.replace('Correctness check PASSED', 'Incomplete correctness'),
+                        output.replace('CATLASS failed:', 'Unrelated failure:')):
+            with self.subTest(output=invalid), self.assertRaises(ValueError):
+                sweep.parse_metrics(invalid, 500001 % 256)
+
     def test_exported_and_canonical_shapes(self):
         expected = ((1, 16, 1, 6, 6), (16, 16, 1, 1, 1), (1, 16, 1, 6, 6))
         self.assertEqual(sweep.parse_shape(SHAPE), expected)

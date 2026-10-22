@@ -316,6 +316,20 @@ Update the Fconv checkout too: the sweep uses its bridge shape checks directly.
 Unsupported shapes are skipped with a reason in `sweep.log` and `run.json`;
 their CSV timings stay empty. Supported shapes run both native and Fconv.
 
+Pass `--catlass` to also benchmark CATLASS for BF16/FP16. Build its optional
+plugin using `conv/fconv/benchmark/catlass/README.md` in the Fconv checkout,
+set `FCONV_CATLASS_LIBRARY`, and rebuild the example first. CATLASS uses its fixed
+default tiles; measured time includes input/weight layout packing and output
+unpacking on the device. Bias presence follows each CSV case; CATLASS correctness
+is not checked. FP32 prints an unavailable message and retains its original CSV
+schema. BF16/FP16 files gain `catlass_tflops`, `catlass_time_us`, and
+`catlass_speedup` only with this flag. `speedup` remains Native/Fconv time;
+`catlass_speedup` is CATLASS/Fconv time. Unsupported CATLASS cases keep these
+fields blank with the reason in `sweep.log`.
+
+`analysis/analyse_traces.py` analyzes only profiler `op_summary*.csv` files. It
+does not read or merge the sweep's `shapes_*.csv` benchmark results.
+
 The sweep reads each row's `has_bias` and passes `--bias` or `--no-bias` to
 the executable for both native and Fconv. Values are case-insensitive:
 `True`/`1`/`yes` enable bias, and `False`/`0`/`no` disable it. Missing or blank
