@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark CSV convolution shapes with test_aclnn_fconv (no Python dependencies)."""
+"""Benchmark CSV shapes with the standalone convolution comparison harness."""
 
 import argparse
 import csv
@@ -21,8 +21,11 @@ import artifact_paths
 ERROR_COLUMNS = ("elements", "nonfinite_errors", "mean_abs_error", "variance_abs_error")
 COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "conv3d_ops_nn_tflops", "fconv_tflops", "speedup",
            "conv3d_ops_nn_time_us", "fconv_time_us", *ERROR_COLUMNS, "error_code", "return_code")
-CONV3D_CATLASS_COLUMNS = ("conv3d_catlass_tflops", "conv3d_catlass_time_us", "conv3d_catlass_speedup",
-                         *("conv3d_catlass_" + name for name in ERROR_COLUMNS))
+OPTIONAL_COLUMNS = {
+    backend: (f"{backend}_tflops", f"{backend}_time_us", f"{backend}_speedup",
+              *(f"{backend}_{name}" for name in ERROR_COLUMNS))
+    for backend in ("conv3d_catlass", "conv3d_ascendc", "conv3d_flaggems")
+}
 DTYPES = {"FP32": "FP32", "FLOAT": "FP32", "FLOAT32": "FP32",
           "BF16": "BF16", "BFLOAT16": "BF16", "FP16": "FP16", "FLOAT16": "FP16"}
 
@@ -121,7 +124,8 @@ def parse_error_stats(output, backend="Fconv"):
 def parse_metrics(output, returncode):
     parse_error_stats(output)
     # Keep completed Fconv measurements if only the optional plugin could not execute.
-    plugin_error = returncode == 500001 % 256 and "conv3d_catlass execution error:" in output
+    plugin_error = returncode == 500001 % 256 and any(
+        f"{backend} execution error:" in output for backend in OPTIONAL_COLUMNS)
     if returncode and not plugin_error:
         raise ValueError(f"executable exited with code {returncode}")
     metrics = []
@@ -136,15 +140,15 @@ def parse_metrics(output, returncode):
     return *metrics, metrics[1] / metrics[0]
 
 
-def parse_conv3d_catlass_metrics(output, fconv_time_us):
-    """conv3d_catlass/Fconv speedup is a time ratio, just like conv3d_ops_nn/Fconv."""
-    if "conv3d_catlass skipped:" in output:
+def parse_optional_metrics(output, fconv_time_us, backend):
+    """Optional backend/Fconv ratios use measured call times."""
+    if f"{backend} skipped:" in output or f"{backend} FP32 is not available" in output:
         return {}
-    failure = re.search(r"conv3d_catlass execution error:\s*(.+)", output)
+    failure = re.search(re.escape(backend) + r" execution error:\s*(.+)", output)
     if failure:
         raise ValueError(failure.group(0))
     values = []
-    for label, suffix, scale in (("conv3d_catlass TFLOP/s", "", 1), ("conv3d_catlass time", r"\s+ms\b", 1000)):
+    for label, suffix, scale in ((f"{backend} TFLOP/s", "", 1), (f"{backend} time", r"\s+ms\b", 1000)):
         matches = re.findall(re.escape(label) + r":\s*([^\s]+)" + suffix, output)
         if not matches:
             raise ValueError(f"missing {label}")
@@ -152,19 +156,21 @@ def parse_conv3d_catlass_metrics(output, fconv_time_us):
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"invalid {label}: {value}")
         values.append(value)
-    metrics = dict(zip(CONV3D_CATLASS_COLUMNS[:3], (*values, values[1] / fconv_time_us)))
-    metrics.update({f"conv3d_catlass_{key}": value
-                    for key, value in parse_error_stats(output, "conv3d_catlass").items()})
+    metrics = dict(zip(OPTIONAL_COLUMNS[backend][:3], (*values, values[1] / fconv_time_us)))
+    metrics.update({f"{backend}_{key}": value for key, value in parse_error_stats(output, backend).items()})
     return metrics
 
 
-def save_rows(rows, directory, conv3d_catlass=False):
+def save_rows(rows, directory, backends=()):
     directory.mkdir(parents=True, exist_ok=True)
     for dtype in sorted({row["dtype"] for row in rows}):
         output = directory / f"shapes_{dtype}.csv"
         temporary = output.with_suffix(".csv.tmp")
         with temporary.open("w", newline="", encoding="utf-8") as handle:
-            columns = COLUMNS + (CONV3D_CATLASS_COLUMNS if conv3d_catlass and dtype != "FP32" else ())
+            columns = COLUMNS
+            for backend in backends:
+                if dtype != "FP32" or backend == "conv3d_flaggems":
+                    columns += OPTIONAL_COLUMNS[backend]
             writer = csv.DictWriter(handle, fieldnames=columns)
             writer.writeheader()
             writer.writerows(sorted(
@@ -193,17 +199,20 @@ def main(argv=None):
     parser.add_argument("inputs", nargs="+", type=Path, help="CSV files or folders containing CSVs")
     parser.add_argument(
         "--exe", type=Path,
-        default=Path("/workspace/ops-nn-fconv-9.1.0/build/test_aclnn_fconv"),
-        help="Executable (default: /workspace/ops-nn-fconv-9.1.0/build/test_aclnn_fconv)",
+        default=Path(__file__).resolve().parents[1] / "build/convolution/convolution_benchmark",
+        help="Executable (default: build/convolution/convolution_benchmark in this repository)",
     )
     parser.add_argument("--dtype", type=str.upper, choices=("FP32", "BF16", "FP16"),
                         help="Override CSV dtypes (otherwise use dtype column, filename, then FP32)")
-    parser.add_argument("--fconv-source", type=Path, help="Fconv Git checkout; otherwise use FCONV_SOURCE_PATH or infer from --exe")
+    parser.add_argument("--fconv-source", type=Path, help="Fconv Git checkout; defaults to FCONV_SOURCE_PATH or the sibling ops-nn-fconv-9.1.0 checkout")
     parser.add_argument("--output-dir", type=Path, help="Override the results subdirectory")
     parser.add_argument("--timeout", type=float, default=600, help="Seconds per shape (default: 600)")
     parser.add_argument("--dry-run", action="store_true", help="Validate and print commands without running or writing files")
     parser.add_argument("--conv3d_catlass", action="store_true", help="Also benchmark conv3d_catlass for BF16/FP16 with bias (FP32 and no-bias are unavailable)")
+    parser.add_argument("--conv3d_ascendc", action="store_true", help="Also benchmark the official Ascend C Conv3D API (BF16/FP16)")
+    parser.add_argument("--conv3d_flaggems", action="store_true", help="Also benchmark FlagGems (requires Ascend FlagTree/Triton and FlagGems)")
     args = parser.parse_args(argv)
+    optional = {name: getattr(args, name) for name in OPTIONAL_COLUMNS}
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be positive and finite")
     exe = args.exe.expanduser().resolve()
@@ -211,14 +220,10 @@ def main(argv=None):
         cases = read_cases([path.expanduser() for path in args.inputs], args.dtype)
         if not exe.is_file() or not os.access(exe, os.X_OK):
             raise ValueError(f"Executable not found or not executable: {exe}")
-        source = args.fconv_source or os.environ.get("FCONV_SOURCE_PATH")
-        if source:
-            source = Path(source).expanduser().resolve()
-        elif not (os.environ.get("COMMIT_LABEL") or os.environ.get("FCONV_GIT_COMMIT")):
-            source = exe.parent
-        if source:
-            os.environ["FCONV_SOURCE_PATH"] = str(source)
-        shape_check = load_shape_check(source or exe.parent)
+        source = Path(args.fconv_source or os.environ.get("FCONV_SOURCE_PATH") or
+                      Path(__file__).resolve().parents[2] / "ops-nn-fconv-9.1.0").expanduser().resolve()
+        os.environ["FCONV_SOURCE_PATH"] = str(source)
+        shape_check = load_shape_check(source)
         label = artifact_paths.commit_label()
     except (OSError, ValueError) as error:
         parser.error(str(error))
@@ -234,10 +239,12 @@ def main(argv=None):
     for index, (dtype, shapes, has_bias) in enumerate(cases, 1):
         shape_args = [",".join(map(str, shape)) for shape in shapes]
         command = [str(exe), *shape_args, dtype.lower(), "--bias" if has_bias else "--no-bias"]
-        if args.conv3d_catlass and has_bias:
-            command.append("--conv3d_catlass")
-        elif args.conv3d_catlass:
-            print("conv3d_catlass skipped: convolution without bias is not supported; keeping conv3d_ops_nn/Fconv measurements.", flush=True)
+        for backend, enabled in optional.items():
+            if enabled:
+                if backend == "conv3d_catlass" and not has_bias:
+                    print("conv3d_catlass skipped: convolution without bias is not supported; keeping conv3d_ops_nn/Fconv measurements.", flush=True)
+                else:
+                    command.append(f"--{backend}")
         print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
         reason = shape_check(*shapes[:2])
         if args.dry_run:
@@ -265,10 +272,16 @@ def main(argv=None):
                 times = parse_times(output)
                 row.update(zip(("conv3d_ops_nn_tflops", "fconv_tflops", "speedup", "conv3d_ops_nn_time_us", "fconv_time_us"),
                                (*metrics, *times)))
-                if args.conv3d_catlass and has_bias and dtype != "FP32":
-                    row.update(parse_conv3d_catlass_metrics(output, row["fconv_time_us"]))
-                elif args.conv3d_catlass and has_bias:
-                    print("conv3d_catlass FP32 is not available; keeping conv3d_ops_nn/Fconv measurements.", flush=True)
+                for backend, enabled in optional.items():
+                    if not enabled or (backend == "conv3d_catlass" and not has_bias):
+                        continue
+                    if dtype == "FP32" and backend != "conv3d_flaggems":
+                        print(f"{backend} FP32 is not available; keeping conv3d_ops_nn/Fconv measurements.", flush=True)
+                        continue
+                    try:
+                        row.update(parse_optional_metrics(output, row["fconv_time_us"], backend))
+                    except ValueError as error:
+                        record["error"] = "; ".join(filter(None, (record["error"], str(error))))
         except subprocess.TimeoutExpired as error:
             output = error.stdout or b""
             if isinstance(output, bytes):
@@ -285,10 +298,10 @@ def main(argv=None):
             log.write("\n")
         rows.append(row)
         runs.append(record)
-        save_rows(rows, output_dir, conv3d_catlass=args.conv3d_catlass)
+        save_rows(rows, output_dir, [name for name, enabled in optional.items() if enabled])
         (raw_dir / "run.json").write_text(json.dumps({
             "commit_label": label, "fconv_source": str(source) if source else None,
-            "conv3d_catlass": args.conv3d_catlass,
+            **optional,
             "inputs": [str(path.resolve()) for path in args.inputs],
             "results_dir": str(output_dir), "runs": runs,
         }, indent=2) + "\n", encoding="utf-8")

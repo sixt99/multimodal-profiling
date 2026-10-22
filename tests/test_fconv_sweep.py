@@ -97,6 +97,21 @@ class FconvSweepTests(unittest.TestCase):
             self.assertEqual(list(root.glob("results_*")), [])
             self.assertEqual(list(root.glob("experiments_*")), [])
 
+    def test_default_executable_and_fconv_checkout_are_separate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "input.csv"
+            self.make_csv(source, [{"dtype": "BF16", "shape": SHAPE}])
+            repo = Path(sweep.__file__).resolve().parents[1]
+            output = io.StringIO()
+            with patch.dict(os.environ, {"COMMIT_LABEL": "separate"}, clear=True), \
+                 patch.object(Path, "is_file", return_value=True), \
+                 patch.object(sweep.os, "access", return_value=True), \
+                 patch.object(sweep, "load_shape_check", return_value=lambda *_: None) as checker, \
+                 contextlib.redirect_stdout(output):
+                self.assertEqual(sweep.main([str(source), "--dry-run"]), 0)
+                checker.assert_called_once_with(repo.parent / "ops-nn-fconv-9.1.0")
+            self.assertIn(str(repo / "build/convolution/convolution_benchmark"), output.getvalue())
+
     def test_unsupported_shape_is_skipped_without_running_executable(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -148,7 +163,7 @@ class FconvSweepTests(unittest.TestCase):
                 self.assertEqual(next(csv.DictReader(handle))["fconv_tflops"], "")
 
 
-    def run_fixture(self, body, rows, *, catlass=False):
+    def run_fixture(self, body, rows, *, catlass=False, extra_flags=()):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             exe = root / 'test_aclnn_fconv'
@@ -159,7 +174,7 @@ class FconvSweepTests(unittest.TestCase):
             with patch.dict(os.environ, {'COMMIT_LABEL': 'stats'}, clear=True), \
                  patch.object(artifact_paths, 'REPO_DIR', root), \
                  contextlib.redirect_stdout(io.StringIO()):
-                status = sweep.main([str(source), '--exe', str(exe)] + (['--conv3d_catlass'] if catlass else []))
+                status = sweep.main([str(source), '--exe', str(exe)] + (['--conv3d_catlass'] if catlass else []) + list(extra_flags))
             results = {}
             for path in root.rglob('shapes_*.csv'):
                 with path.open() as handle:
@@ -168,6 +183,50 @@ class FconvSweepTests(unittest.TestCase):
             manifest = json.loads(next(root.rglob('run.json')).read_text())
             log = next(root.rglob('sweep.log')).read_text()
             return status, results, manifest, log
+
+    def test_new_backends_keep_independent_metrics_and_columns(self):
+        for backend in ("conv3d_ascendc", "conv3d_flaggems"):
+            optional = (f"  {backend} time: 0.010 ms\n  {backend} TFLOP/s: 3\n"
+                        f"  {backend} error statistics: elements=18, nonfinite errors=0, mean abs error=2, variance abs error=3\n")
+            status, results, manifest, _ = self.run_fixture(
+                f"print({(self.fixture_output()+optional)!r})\n",
+                [dict(dtype="BF16", shape=SHAPE, has_bias=False)], extra_flags=[f"--{backend}"])
+            self.assertEqual(status, 0)
+            fields, rows = results["shapes_BF16"]
+            self.assertIn(f"{backend}_time_us", fields)
+            self.assertEqual(float(rows[0][f"{backend}_time_us"]), 10)
+            self.assertEqual(float(rows[0][f"{backend}_speedup"]), 2)
+            self.assertEqual(float(rows[0]["speedup"]), 3)
+            self.assertIn(f"--{backend}", manifest["runs"][0]["command"])
+            self.assertTrue(manifest[backend])
+            other = "conv3d_flaggems" if backend == "conv3d_ascendc" else "conv3d_ascendc"
+            self.assertNotIn(f"{other}_time_us", fields)
+
+    def test_optional_failure_preserves_other_backend_and_fconv(self):
+        output = (self.fixture_output() + "  conv3d_ascendc execution error: missing plugin\n"
+                  "  conv3d_flaggems time: 0.010 ms\n  conv3d_flaggems TFLOP/s: 3\n"
+                  "  conv3d_flaggems error statistics: elements=18, nonfinite errors=0, mean abs error=0, variance abs error=0\n")
+        status, results, manifest, _ = self.run_fixture(
+            f"print({output!r})\nraise SystemExit({500001 % 256})\n",
+            [dict(dtype="BF16", shape=SHAPE)], extra_flags=["--conv3d_ascendc", "--conv3d_flaggems"])
+        self.assertEqual(status, 1)
+        row = results["shapes_BF16"][1][0]
+        self.assertEqual(float(row["fconv_time_us"]), 5)
+        self.assertEqual(float(row["conv3d_flaggems_time_us"]), 10)
+        self.assertEqual(row["conv3d_ascendc_time_us"], "")
+        self.assertIn("missing plugin", manifest["runs"][0]["error"])
+
+    def test_ascendc_fp32_skip_and_flaggems_fp32_columns(self):
+        output = (self.fixture_output() + "  conv3d_ascendc FP32 is not available.\n"
+                  "  conv3d_flaggems time: 0.010 ms\n  conv3d_flaggems TFLOP/s: 3\n"
+                  "  conv3d_flaggems error statistics: elements=18, nonfinite errors=0, mean abs error=0, variance abs error=0\n")
+        status, results, _, _ = self.run_fixture(
+            f"print({output!r})\n", [dict(dtype="FP32", shape=SHAPE)],
+            extra_flags=["--conv3d_ascendc", "--conv3d_flaggems"])
+        self.assertEqual(status, 0)
+        fields, _ = results["shapes_FP32"]
+        self.assertIn("conv3d_flaggems_time_us", fields)
+        self.assertNotIn("conv3d_ascendc_time_us", fields)
 
     @staticmethod
     def fixture_output(mean='0', variance='0', nonfinite=0):
@@ -220,15 +279,15 @@ class FconvSweepTests(unittest.TestCase):
     def test_catlass_metrics_and_separate_error_statistics(self):
         output = ('  conv3d_catlass time: 0.010 ms\n  conv3d_catlass TFLOP/s: 3\n'
                   '  conv3d_catlass error statistics: elements=18, nonfinite errors=0, mean abs error=2, variance abs error=3\n')
-        metrics = sweep.parse_conv3d_catlass_metrics(output,5)
+        metrics = sweep.parse_optional_metrics(output,5,"conv3d_catlass")
         self.assertEqual(metrics, dict(conv3d_catlass_tflops=3,conv3d_catlass_time_us=10,
                                       conv3d_catlass_speedup=2,conv3d_catlass_elements=18,
                                       conv3d_catlass_nonfinite_errors=0,conv3d_catlass_mean_abs_error=2,
                                       conv3d_catlass_variance_abs_error=3))
-        self.assertEqual(sweep.parse_conv3d_catlass_metrics('  conv3d_catlass skipped: unsupported shape',5),{})
+        self.assertEqual(sweep.parse_optional_metrics('  conv3d_catlass skipped: unsupported shape',5,'conv3d_catlass'),{})
         for invalid in ('',output.replace('0.010','0'),output.replace('TFLOP/s: 3','TFLOP/s: nan')):
             with self.assertRaises(ValueError):
-                sweep.parse_conv3d_catlass_metrics(invalid,5)
+                sweep.parse_optional_metrics(invalid,5,"conv3d_catlass")
         status, results, manifest, log = self.run_fixture(
             f'print({(self.fixture_output()+output)!r})\n',
             [dict(dtype='BF16',shape=SHAPE,has_bias=True)],catlass=True)
@@ -267,7 +326,7 @@ class FconvSweepTests(unittest.TestCase):
             for dtype in ('FP32','BF16','FP16'):
                 fields,saved=results['shapes_'+dtype]
                 extra=enabled and dtype!='FP32'
-                self.assertEqual(tuple(fields),sweep.COLUMNS+(sweep.CONV3D_CATLASS_COLUMNS if extra else ()))
+                self.assertEqual(tuple(fields),sweep.COLUMNS+(sweep.OPTIONAL_COLUMNS["conv3d_catlass"] if extra else ()))
                 if extra:
                     self.assertEqual(saved[0]['conv3d_catlass_time_us'],'10.0')
                     self.assertEqual(saved[1]['conv3d_catlass_time_us'],'')

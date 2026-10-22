@@ -43,10 +43,14 @@ Trace analysis does not merge standalone convolution sweep results.
 ## Benchmark individual shapes
 
 ```bash
+bash benchmark/convolution/build.sh
 python3 benchmark/run_fconv_sweep.py results_COMMIT/shapes_BF16.csv --fconv-source "$FCONV_SOURCE_PATH"
 ```
 
-Add `--conv3d_catlass` to compare the optional plugin (BF16/FP16 with bias).
+Optional comparisons: `--conv3d_catlass`, `--conv3d_ascendc`, `--conv3d_flaggems`
+(flags can be combined). Comparison code and backend setup live in
+[benchmark/convolution](benchmark/convolution/README.md).
+Optional backend columns appear only when requested; each speedup is backend time / Fconv time.
 Results go to `results_<commit>/fconv_sweep/`; logs go to
 `experiments_<commit>/fconv_sweep/`. Bias defaults to enabled when unspecified.
 Use `--help` for script options.
