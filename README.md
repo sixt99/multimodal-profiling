@@ -147,7 +147,11 @@ python3 -m pip download --only-binary=:all: --dest ../flaggems-packages --extra-
 The script installs from local packages into a separate environment, reusing
 PyTorch/NPU and Ascend Triton when available. Pass a package directory or set
 `FLAGGEMS_PACKAGES` to override `../flaggems-packages`. The setup checks one BF16
-shape. Other shapes compile on first use.
+shape, including its values. Other shapes compile on first use. Validation prints
+each native-NPU and FlagGems stage, dumps Python stacks every 30 seconds while
+waiting, and terminates after 180 seconds. Set `FCONV_FLAGGEMS_SETUP_TIMEOUT=600`
+to allow a longer first compilation. Compiler reuse checks the Ascend import;
+the Conv3D validation is still required to establish that the installed stack works.
 The adapter calls the unmodified Python operator; no C++ plugin is needed.
 [Upstream installation](https://flagos-ai.github.io/FlagGems/getting-started/install/).
 
