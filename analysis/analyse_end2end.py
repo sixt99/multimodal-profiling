@@ -396,7 +396,7 @@ def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
             count, duration = counts[key], durations[key]
             mean_ms = duration / count
             entry[label] = {
-                "count": count, "mean_ms": mean_ms,
+                "count": count, "mean_ms": mean_ms, "total_ms": duration,
                 "tflops": flops / (mean_ms * 1e9) if mean_ms > 0 else None,
                 "conv_percent": 100 * duration / stats["conv_ms"] if stats["conv_ms"] else 0.0,
                 "total_percent": 100 * duration / stats["total_ms"] if stats["total_ms"] else 0.0,
@@ -409,11 +409,18 @@ def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
 
 def print_top_convolution_shapes(row):
     print(f"  {row['model']} | {row['_experiment_label']}", flush=True)
-    print("  Top 5 matched shapes by Native convolution time proportion (descending; ties: shape).\n"
-          "  Native includes attributable layout conversions; ambiguous calls are excluded.\n"
-          "  TFLOP/s uses direct-convolution FLOPs / mean call time; speedup uses mean call times.\n"
-          "  Time shares use ALL convolution time and ALL summed operation time in each run.",
-          flush=True)
+    print(
+        "  Matched convolution time (Native includes layouts): "
+        f"native={row['conv_ms']:.3f} ms, Fconv={row['fconv_conv_ms']:.3f} ms, "
+        f"speedup={row['conv_speedup']:.3f}x",
+        flush=True,
+    )
+    print(
+        f"  Total operation time: native={row['total_ms']:.3f} ms, "
+        f"Fconv={row['fconv_total_ms']:.3f} ms, "
+        f"speedup={row['end2end_speedup']:.3f}x",
+        flush=True,
+    )
     for index, entry in enumerate(row['_top_conv_shapes'], 1):
         speedup = entry['speedup']
         speedup_text = f"{speedup:.3f}x" if speedup is not None else "N/A"
@@ -425,7 +432,7 @@ def print_top_convolution_shapes(row):
             throughput_text = f"{throughput:.3f}" if throughput is not None else "N/A"
             print(f"       {label:6s}: calls={stats['count']}, TFLOP/s={throughput_text}, "
                   f"mean={stats['mean_ms']:.6f} ms, "
-                  f"{stats['conv_percent']:.3f}% of conv time, "
+                  f"total={stats['total_ms']:.6f} ms, "
                   f"{stats['total_percent']:.3f}% of total operation time", flush=True)
 
 
@@ -549,14 +556,6 @@ def build_comparisons(
                 print(
                     f"-------\nMatched pair {len(rows)}: native: {before.directory} "
                     f"Fconv: {after.directory}",
-                    flush=True,
-                )
-                print(
-                    "  Unique convolution shapes: "
-                    f"native={row['unique_conv_shapes']}, "
-                    f"Fconv run={row['fconv_unique_conv_shapes']}, "
-                    "present only in Fconv run="
-                    f"{row['fconv_only_unique_conv_shapes']}",
                     flush=True,
                 )
                 print_top_convolution_shapes(row)

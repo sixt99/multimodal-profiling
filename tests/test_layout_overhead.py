@@ -87,11 +87,22 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(len(comparisons), 1)
             self.assertIn('Matched pair 1:', output.getvalue())
             self.assertIn('32x? | ? steps | ? frames', output.getvalue())
+            self.assertIn(
+                'Matched convolution time (Native includes layouts): '
+                'native=0.018 ms, Fconv=0.003 ms, speedup=6.000x', output.getvalue())
+            self.assertIn(
+                'Total operation time: native=0.138 ms, Fconv=0.123 ms, '
+                'speedup=1.122x', output.getvalue())
             self.assertIn('calls=2', output.getvalue())
             self.assertIn('speedup=3.000x', output.getvalue())
             self.assertIn('(1,32,1,32,12), (32,32,1,1,1) -> (1,32,1,32,12)', output.getvalue())
-            self.assertIn('Native convolution time proportion', output.getvalue())
-            self.assertIn('47.368% of conv time', output.getvalue())
+            self.assertAlmostEqual(top['native']['total_ms'], .018)
+            self.assertAlmostEqual(top['fconv']['total_ms'], .003)
+            self.assertIn('mean=0.009000 ms, total=0.018000 ms', output.getvalue())
+            self.assertIn('mean=0.003000 ms, total=0.003000 ms', output.getvalue())
+            for removed in ('Top 5 matched shapes', 'Unique convolution shapes:',
+                            'Time shares use', 'TFLOP/s uses', '% of conv time'):
+                self.assertNotIn(removed, output.getvalue())
             self.assertIn('13.043% of total operation time', output.getvalue())
 
     def test_reported_sequence(self):
