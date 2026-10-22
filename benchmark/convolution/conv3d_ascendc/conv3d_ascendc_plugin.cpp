@@ -48,7 +48,10 @@ __global__ __aicore__ __attribute__((aic)) void Conv3dKernel(GM_ADDR input, GM_A
         Conv3dApi::Conv3D<X, W, X, Bias> conv;
         conv.Init(&tiling);
         // Offsets address NDC1HWC0 and FRACTAL_Z_3D; strides retain original Co.
-        conv.SetInput(x[n * grid.ci * grid.di * grid.hi * grid.wi]);
+        // The API subtracts the core's starting D/H from its load offsets.
+        // Supply a GM base already advanced to that core's input region.
+        conv.SetInput(x[(n * grid.di + d) * grid.ci * grid.hi * grid.wi
+                        + row * grid.wi * 16]);
         conv.SetWeight(w[co * 16]);
         if (bias) conv.SetBias(b[co]);
         conv.SetInputStartPosition(d, row * grid.wout);
@@ -109,7 +112,14 @@ extern "C" int Conv3dAscendcPrepare(const int64_t* x, const int64_t* w, int dtyp
     api.SetOutputType(TPosition::CO1, ConvCommonApi::ConvFormat::NDC1HWC0, type);
     if (bias) api.SetBiasType(TPosition::GM, ConvCommonApi::ConvFormat::ND,
                             dtype == ACL_BF16 ? ConvDtype::FLOAT32 : ConvDtype::FLOAT16);
-    if (api.GetTiling(plan->tiling) == -1) return 2;
+    // The plain-struct overload in affected SDKs serializes basic and decision
+    // fields separately, so the second copy clears the basic geometry. Build
+    // the complete optiling object first and serialize it only once.
+    optiling::TConv3DApiTiling hostTiling;
+    if (api.GetTiling(hostTiling) == -1) return 2;
+    hostTiling.SaveToBuffer(&plan->tiling, sizeof(plan->tiling));
+    if (!plan->tiling.singleCoreCo || !plan->tiling.singleCoreDo ||
+        !plan->tiling.singleCoreM) return 3;
     info[0] = info[1] = g.cores;
     info[2] = static_cast<uint32_t>(g.tasks);
     info[3] = std::min<uint64_t>(g.cores, g.tasks);
