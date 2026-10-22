@@ -17,6 +17,7 @@
 #include <cstring>
 #include <limits>
 #include <iomanip>
+#include "conv3d_catlass/conv3d_catlass_config.hpp"
 
 struct ConvolutionErrorStats {
     uint64_t elements = 0, nonfiniteErrors = 0;
@@ -186,11 +187,9 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
     if (x[1] != w[1] || y != std::vector<int64_t>{x[0], w[0], expectedD, x[3] - w[3] + 1, x[4] - w[4] + 1}) {
         throw std::runtime_error("Convolution comparison requires an unpadded stride-1 convolution");
     }
-    // Same fixed-tile L1 bound documented by conv3d_catlass's 24_conv_bias example.
-    const int64_t hi = std::min(x[3], 16 / y[4] + 1 + w[3]);
-    const int64_t l1Bytes = w[3] * w[4] * 512 + hi * x[4] * 32 + 64;
-    if (!ascendc && l1Bytes >= 524288) {
-        std::cout << "  * " << backend << " skipped: fixed tiling exceeds the documented L1 capacity.\n";
+    if (!ascendc && Conv3dCatlassConfig::Select(x.data(), w.data()) ==
+                        Conv3dCatlassConfig::Profile::Unsupported) {
+        std::cout << "  * " << backend << " skipped: no tile configuration fits the L1 capacity.\n";
         return;
     }
     Library library(ascendc);

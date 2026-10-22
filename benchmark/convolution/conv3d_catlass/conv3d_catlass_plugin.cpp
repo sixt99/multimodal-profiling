@@ -1,4 +1,4 @@
-// Same fixed default tiles as upstream CATLASS examples/shared_lib/.../conv_bias.cpp.
+// Shape-based tile selection; no runtime search or SDK modifications.
 #include <acl/acl.h>
 #include <cstdint>
 #include <iostream>
@@ -11,6 +11,7 @@
 #include "catlass/conv/kernel/conv3d_bias.hpp"
 #include "catlass/gemm/gemm_type.hpp"
 #include "catlass/layout/layout.hpp"
+#include "conv3d_catlass_config.hpp"
 namespace Conv3dCatlassGrid {
 struct Grid {
     uint32_t n, d, c1, hw;
@@ -77,14 +78,15 @@ CATLASS_GLOBAL __attribute__((aic)) void Conv3dKernel(typename Kernel::Params pa
     operation(params);
 }
 
-template<class Element, class Bias>
-int Launch(const int64_t* x, const int64_t* w, void* input, void* weight,
+template<class Element, class Bias, class Tiles>
+int LaunchTiled(const int64_t* x, const int64_t* w, void* input, void* weight,
            void* output, void* bias, aclrtStream stream)
 {
     using namespace Catlass;
     using Policy = Conv::ConvAtlasA2Pingpong<1, 1, 2, 2, 1, true>;
     using Block = Conv::Block::BlockConv<Policy, ConvCoreShape<2, 2, 2, 2>,
-        ConvFmapL1Shape<16, 1, 1>, ConvFilterL1Shape<1, 1, 16>, ConvL0Shape<16, 16, 16>,
+        ConvFmapL1Shape<Tiles::m, 1, Tiles::ci1>, ConvFilterL1Shape<1, Tiles::ci1, Tiles::n>,
+        ConvL0Shape<Tiles::m, Tiles::k, Tiles::n>,
         Gemm::GemmType<Element, layout::NDC1HWC0>,
         Gemm::GemmType<Element, layout::KDC1KHKWN1N0C0>,
         Gemm::GemmType<Element, layout::NDC1HWC0>, Gemm::GemmType<Bias, layout::VectorLayout>>;
@@ -103,6 +105,23 @@ int Launch(const int64_t* x, const int64_t* w, void* input, void* weight,
     if (!platform || platform->GetCoreNumAic() == 0) return ACL_ERROR_INTERNAL_ERROR;
     Conv3dKernel<Kernel><<<platform->GetCoreNumAic(), nullptr, stream>>>(operation.params());
     return ACL_SUCCESS;
+}
+
+template<class Element, class Bias>
+int Launch(const int64_t* x, const int64_t* w, void* input, void* weight,
+           void* output, void* bias, aclrtStream stream)
+{
+    using namespace Conv3dCatlassConfig;
+    switch (Select(x, w)) {
+        case Profile::Large:
+            return LaunchTiled<Element, Bias, Large>(x, w, input, weight, output, bias, stream);
+        case Profile::Medium:
+            return LaunchTiled<Element, Bias, Medium>(x, w, input, weight, output, bias, stream);
+        case Profile::Small:
+            return LaunchTiled<Element, Bias, Small>(x, w, input, weight, output, bias, stream);
+        default:
+            return ACL_ERROR_INVALID_PARAM;
+    }
 }
 
 extern "C" int Conv3dCatlassLaunchV2(const int64_t* x, const int64_t* w, void* input,

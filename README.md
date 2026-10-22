@@ -93,6 +93,23 @@ export FCONV_CONV3D_CATLASS_LIBRARY="$PWD/build/conv3d_catlass-current/libconv3d
 The build accepts a checkout path as its argument, otherwise uses `CATLASS_ROOT`
 or sibling `../catlass`. Unsupported cases print a skip message.
 
+The adapter selects from three compiled tile configurations using the input
+shape, with no runtime tuning or per-layer search:
+
+| Profile | Fmap L1 (M, Kd, Ci1) | Filter L1 (Kd, Ci1, N) | L0 (M, K, N) |
+| --- | --- | --- | --- |
+| Large | (128, 1, 4) | (1, 4, 128) | (128, 64, 128) |
+| Medium | (64, 1, 1) | (1, 1, 64) | (64, 16, 64) |
+| Small | (16, 1, 1) | (1, 1, 16) | (16, 16, 16) |
+
+Large requires Cin divisible by 64, Cout >= 128, and Hout*Wout >= 128.
+Medium requires Cout >= 64 and Hout*Wout >= 32. Each candidate must fit the
+512 KiB L1 budget, including the input halo, weights, and bias; otherwise the
+next smaller profile is tried. L0 budgets and reduction-tile alignment are
+checked at compile time. Buffer stages remain (1, 1, 2, 2, 1).
+This is a bounded heuristic, not an autotuned performance guarantee. Validate
+device correctness and timings on the target CANN/CATLASS versions.
+
 ### Ascend C API
 
 Uses Conv3D headers/libraries already included in CANN 9.1.0; no extra download.
