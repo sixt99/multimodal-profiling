@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
 from itertools import product
+from math import prod
 from pathlib import Path
 
 # Support both direct script execution and package imports.
@@ -220,9 +221,9 @@ def find_column(fieldnames: list[str], alternatives: tuple[str, ...], path: Path
 
 
 @lru_cache(maxsize=None)
-def analyze_trace(
+def _analyze_trace(
     path: Path,
-) -> tuple[dict[str, float], dict[str, dict[tuple[str, bool], float]]]:
+) -> tuple[dict[str, float], dict[str, dict[tuple[str, bool], float]], dict[str, Counter]]:
     """Parse one trace once and return both run and per-shape statistics."""
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
@@ -279,6 +280,7 @@ def analyze_trace(
     }
     native_position_set = set(native_positions)
     fconv_position_set = set(fconv_positions)
+    counts = {NATIVE_KERNEL_NAME: Counter(), FCONV_KERNEL_NAME: Counter()}
     for position in sorted(native_position_set | fconv_position_set):
         if position in ambiguous:
             continue
@@ -299,8 +301,16 @@ def analyze_trace(
         if kernel == NATIVE_KERNEL_NAME:
             duration_us += sum(durations[i] for i in assignments[position])
         convolution_stats[kernel][shape] += duration_us / 1e3
+        counts[kernel][shape] += 1
 
-    return stats, convolution_stats
+    return stats, convolution_stats, counts
+
+
+def analyze_trace(
+    path: Path,
+) -> tuple[dict[str, float], dict[str, dict[tuple[str, bool], float]]]:
+    stats, durations, _ = _analyze_trace(path)
+    return stats, durations
 
 
 def summarize_trace(path: Path) -> dict[str, float]:
@@ -348,6 +358,73 @@ def convolution_durations(trace_paths: list[Path]) -> dict[str, dict[tuple[str, 
                 result[kernel][shape] += duration_ms
 
     return result
+
+
+def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
+                           before_stats, after_stats):
+    """Compare per-call performance; percentages use all convolution/operation time."""
+    measurements = []
+    for paths, kernel, stats in (
+        (before_traces, NATIVE_KERNEL_NAME, before_stats),
+        (after_traces, FCONV_KERNEL_NAME, after_stats),
+    ):
+        counts = Counter()
+        durations = defaultdict(float)
+        for path in paths:
+            _, trace_durations, trace_counts = _analyze_trace(path)
+            counts.update(trace_counts[kernel])
+            for shape, duration in trace_durations[kernel].items():
+                durations[shape] += duration
+        measurements.append((counts, durations, stats))
+
+    native_counts, _, _ = measurements[0]
+    fconv_counts, _, _ = measurements[1]
+    ordered = sorted(eligible_shapes,
+                     key=lambda shape: (-fconv_counts[shape], -native_counts[shape], shape))[:5]
+    result = []
+    for shape, has_bias in ordered:
+        key = shape, has_bias
+        _, weights, output = (
+            [int(n) for n in part.strip().strip("()").split(",")]
+            for part in shape.split(" -> ")
+        )
+        # Direct-convolution equivalent FLOPs, consistent for both implementations.
+        flops = 2 * prod(output) * prod(weights[1:])
+        entry = {"shape": shape, "has_bias": has_bias}
+        for label, (counts, durations, stats) in zip(("native", "fconv"), measurements):
+            count, duration = counts[key], durations[key]
+            mean_ms = duration / count
+            entry[label] = {
+                "count": count, "mean_ms": mean_ms,
+                "tflops": flops / (mean_ms * 1e9) if mean_ms > 0 else None,
+                "conv_percent": 100 * duration / stats["conv_ms"] if stats["conv_ms"] else 0.0,
+                "total_percent": 100 * duration / stats["total_ms"] if stats["total_ms"] else 0.0,
+            }
+        entry["speedup"] = (entry["native"]["mean_ms"] / entry["fconv"]["mean_ms"]
+                            if entry["fconv"]["mean_ms"] > 0 else None)
+        result.append(entry)
+    return result
+
+
+def print_top_convolution_shapes(row):
+    print(f"  {row['model']} | {row['_experiment_label']}", flush=True)
+    print("  Top 5 matched shapes by Fconv call count (ties: native count, shape).\n"
+          "  Native includes attributable layout conversions; ambiguous calls are excluded.\n"
+          "  TFLOP/s uses direct-convolution FLOPs / mean call time; speedup uses mean call times.\n"
+          "  Time shares use ALL convolution time and ALL summed operation time in each run.",
+          flush=True)
+    for index, entry in enumerate(row['_top_conv_shapes'], 1):
+        speedup = entry['speedup']
+        speedup_text = f"{speedup:.3f}x" if speedup is not None else "N/A"
+        print(f"    {index}. {entry['shape']} | bias={entry['has_bias']} | speedup={speedup_text}", flush=True)
+        for label in ('native', 'fconv'):
+            stats = entry[label]
+            throughput = stats['tflops']
+            throughput_text = f"{throughput:.3f}" if throughput is not None else "N/A"
+            print(f"       {label:6s}: calls={stats['count']}, TFLOP/s={throughput_text}, "
+                  f"mean={stats['mean_ms']:.6f} ms, "
+                  f"{stats['conv_percent']:.2f}% of conv time, "
+                  f"{stats['total_percent']:.2f}% of total operation time", flush=True)
 
 
 def restrict_to_eligible_convolutions(
@@ -411,6 +488,9 @@ def comparison_row(before: Run, after: Run, experiments_dir: Path) -> dict[str, 
     after_eligible_ms = sum(
         after_durations[FCONV_KERNEL_NAME][shape] for shape in eligible_shapes
     )
+    top_shapes = top_convolution_shapes(
+        before_traces, after_traces, eligible_shapes, before_stats, after_stats
+    )
     restrict_to_eligible_convolutions(before_stats, before_eligible_ms, 0.0)
     restrict_to_eligible_convolutions(after_stats, 0.0, after_eligible_ms)
     before_total = before_stats["total_ms"]
@@ -438,6 +518,7 @@ def comparison_row(before: Run, after: Run, experiments_dir: Path) -> dict[str, 
         "end2end_speedup": before_total / after_total if after_total else 0.0,
         "_experiment_label": experiment_label,
         "_experiment_sort_key": experiment_sort_key,
+        "_top_conv_shapes": top_shapes,
     }
     for metric in METRICS:
         row[metric] = before_stats[metric]
@@ -476,6 +557,7 @@ def build_comparisons(
                     f"{row['fconv_only_unique_conv_shapes']}",
                     flush=True,
                 )
+                print_top_convolution_shapes(row)
                 if max_pairs is not None and len(rows) >= max_pairs:
                     return rows
             except (OSError, ValueError, csv.Error) as error:

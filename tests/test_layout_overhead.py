@@ -1,10 +1,14 @@
 import csv
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
 
 from analysis.layout_overhead import native_layout_assignments
-from analysis.analyse_end2end import analyze_trace
+from analysis.analyse_end2end import (
+    Run, analyze_trace, build_comparisons, comparison_row, top_convolution_shapes,
+)
 
 
 def row(kind, inputs, outputs, inf='NCDHW', outf='NCDHW', duration=1):
@@ -17,6 +21,73 @@ def row(kind, inputs, outputs, inf='NCDHW', outf='NCDHW', duration=1):
 
 
 class LayoutTests(unittest.TestCase):
+    def test_top_five_rank_by_count_and_aggregate_trace_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paths = []
+            for kernel in ('Conv3DV2', 'Fconv', 'Fconv'):
+                tasks = []
+                for channels in range(1, 7):
+                    shape = f'1,{channels},1,2,2'
+                    tasks.extend([row(kernel, f'{shape};{channels},{channels},1,1,1', shape,
+                                      'NCDHW;NCDHW', duration=channels)] * channels)
+                path = Path(directory) / f'{len(paths)}.csv'
+                with path.open('w', newline='') as handle:
+                    writer = csv.DictWriter(handle, fieldnames=list(tasks[0]))
+                    writer.writeheader()
+                    writer.writerows(tasks)
+                paths.append(path)
+            stats, durations = analyze_trace(paths[0])
+            top = top_convolution_shapes(paths[:1], paths[1:],
+                                         set(durations['Conv3DV2']), stats, stats)
+            self.assertEqual(len(top), 5)
+            self.assertEqual([entry['fconv']['count'] for entry in top], [12, 10, 8, 6, 4])
+            self.assertEqual([entry['native']['count'] for entry in top], [6, 5, 4, 3, 2])
+            self.assertTrue(all(entry['speedup'] == 1 for entry in top))
+
+    def test_progress_report_uses_layout_time_counts_and_full_denominators(self):
+        shape = '1,32,1,32,12'
+        inputs = shape + ';32,32,1,1,1'
+        conversion_in = row('TransData', '1,1,4,32,12,8', shape, 'NDC1HWC0:1', duration=2)
+        native = row('Conv3DV2', inputs, shape, 'NCDHW;NCDHW', duration=4)
+        conversion_out = row('TransData', shape, '1,1,4,32,12,8', 'NCDHW', 'NDC1HWC0:1', 3)
+        other = row('Other', shape, shape, duration=50)
+        fallback = row('Conv3DV2', inputs + ';32', shape, 'NCDHW;NCDHW;ND', duration=20)
+        before = [conversion_in, native, conversion_out, other] * 2 + [fallback]
+        after = [row('Fconv', inputs, shape, 'NCDHW;NCDHW', duration=3),
+                 fallback, row('Other', shape, shape, duration=100)]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runs = []
+            for enabled, tasks in enumerate((before, after)):
+                profiler = root / str(enabled) / 'PROF_test'
+                profiler.mkdir(parents=True)
+                with (profiler / 'op_summary.csv').open('w', newline='') as handle:
+                    writer = csv.DictWriter(handle, fieldnames=list(tasks[0]))
+                    writer.writeheader()
+                    writer.writerows(tasks)
+                runs.append(Run(profiler.parent, (profiler,), {'parameters': {'height': 32}}, enabled, 'same'))
+            result = comparison_row(*runs, root)
+            top = result['_top_conv_shapes'][0]
+            self.assertEqual(top['native']['count'], 2)
+            self.assertEqual(top['fconv']['count'], 1)
+            self.assertAlmostEqual(top['native']['mean_ms'], .009)
+            self.assertAlmostEqual(top['speedup'], 3)
+            flops = 2 * 32 * 32 * 12 * 32
+            self.assertAlmostEqual(top['native']['tflops'], flops / 9e6)
+            self.assertAlmostEqual(top['fconv']['tflops'], flops / 3e6)
+            self.assertAlmostEqual(top['native']['conv_percent'], 100 * 18 / 38)
+            self.assertAlmostEqual(top['native']['total_percent'], 100 * 18 / 138)
+            self.assertAlmostEqual(top['fconv']['conv_percent'], 100 * 3 / 23)
+            self.assertAlmostEqual(top['fconv']['total_percent'], 100 * 3 / 123)
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                comparisons = build_comparisons(runs, root, max_pairs=1)
+            self.assertEqual(len(comparisons), 1)
+            self.assertIn('Matched pair 1:', output.getvalue())
+            self.assertIn('32x? | ? steps | ? frames', output.getvalue())
+            self.assertIn('calls=2', output.getvalue())
+            self.assertIn('speedup=3.000x', output.getvalue())
+
     def test_reported_sequence(self):
         rows = [
             row('TransData_MemSet', 'N/A', 'N/A', 'N/A', 'N/A', 7.52),
