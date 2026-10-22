@@ -104,7 +104,7 @@ def read_cases(inputs, dtype_override=None):
 
 def parse_error_stats(output, backend="Fconv"):
     match = re.search(
-        r"(?:^|\n)[ \t]*" + re.escape(backend) + r" error statistics: elements=(\d+), "
+        r"(?:^|\n)[ \t]*(?:\*[ \t]+)?" + re.escape(backend) + r" error statistics: elements=(\d+), "
         r"nonfinite errors=(\d+), mean abs error=([^,\s]+), variance abs error=([^\s]+)", output,
     )
     if not match:

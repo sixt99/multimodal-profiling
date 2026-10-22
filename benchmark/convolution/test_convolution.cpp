@@ -428,9 +428,9 @@ int aclnnFconvTest(
                 &baselineElapsedMs);
             CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("executeBaselineConvolution failed. ERROR: %d\n", ret);
                            return ret);
-            std::cout << "\nconv3d_ops_nn\n-------------\n";
-            std::cout << "  conv3d_ops_nn time: " << baselineElapsedMs << " ms" << std::endl;
-            std::cout << "  conv3d_ops_nn TFLOP/s: " << (tflops / baselineElapsedMs * 1e3) << " TFLOP/s"
+            std::cout << "conv3d_ops_nn\n";
+            std::cout << "  * conv3d_ops_nn time: " << baselineElapsedMs << " ms" << std::endl;
+            std::cout << "  * conv3d_ops_nn TFLOP/s: " << (tflops / baselineElapsedMs * 1e3) << " TFLOP/s"
                       << std::endl;
 
             // Compare result vs golden on host
@@ -444,13 +444,13 @@ int aclnnFconvTest(
             for (bool ascendc : {false, true}) {
                 if (!(ascendc ? runAscendc : runCatlass)) continue;
                 const char* backend = ascendc ? "conv3d_ascendc" : "conv3d_catlass";
-                std::cout << "\n" << backend << "\n--------------\n";
+                std::cout << backend << "\n";
                 try {
                     ConvolutionBenchmark::Benchmark(shapeInput, shapeWeight, shapeResult, deviceDataA, deviceDataB,
                         goldenHost.data(), dataType, useBias, stream, tflops, baselineElapsedMs, ascendc);
                 } catch (const std::exception& error) {
                     optionalBackendFailed = true;
-                    std::cout << "  " << backend << " execution error: " << error.what() << std::endl;
+                    std::cout << "  * " << backend << " execution error: " << error.what() << std::endl;
                 }
             }
             if (flaggems) {
@@ -461,17 +461,17 @@ int aclnnFconvTest(
                     flaggems->referenceMs = baselineElapsedMs;
                 } catch (const std::exception& error) {
                     optionalBackendFailed = true;
-                    std::cout << "\nconv3d_flaggems\n---------------\n  conv3d_flaggems execution error: "
+                    std::cout << "conv3d_flaggems\n  * conv3d_flaggems execution error: "
                               << error.what() << std::endl;
                 }
             }
             // Keep Fconv last in the display even though Python executes after ACL cleanup.
             std::ostringstream fconvOutput;
             std::ostream& report = flaggems ? static_cast<std::ostream&>(fconvOutput) : std::cout;
-            report << "\nFconv\n-----\n"
-                      << "  Fconv time: " << elapsedMs << " ms\n"
-                      << "  Fconv TFLOP/s: " << tflops / elapsedMs * 1e3 << " TFLOP/s\n"
-                      << "  Fconv speedup over conv3d_ops_nn: " << baselineElapsedMs / elapsedMs << "x\n";
+            report << "Fconv\n"
+                      << "  * Fconv time: " << elapsedMs << " ms\n"
+                      << "  * Fconv TFLOP/s: " << tflops / elapsedMs * 1e3 << " TFLOP/s\n"
+                      << "  * Fconv speedup over conv3d_ops_nn: " << baselineElapsedMs / elapsedMs << "x\n";
             const auto errors = MeasureConvolutionError(resultData.data(), goldenHost.data(), size, dataType);
             PrintConvolutionError(errors, "Fconv", report);
             if (flaggems) {
@@ -636,7 +636,7 @@ int main(int argc, char** argv)
             const int status = flaggems.Run(shapeInput, shapeWeight, shapeResult, dtypeName, useBias, matchingBias);
             if (status && ret == ACL_SUCCESS) ret = status;
         } catch (const std::exception& error) {
-            std::cout << "  conv3d_flaggems execution error: " << error.what() << std::endl;
+            std::cout << "  * conv3d_flaggems execution error: " << error.what() << std::endl;
             if (ret == ACL_SUCCESS) ret = 500001;
         }
     }

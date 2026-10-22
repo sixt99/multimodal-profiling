@@ -86,10 +86,10 @@ def main(args):
         actual = result.cpu().reshape(-1)
     work = 2 * math.prod(y_shape) * math.prod(w_shape[1:]) / 1e12
     bad, mean, variance = error_statistics(actual, tensors[2].reshape(-1))
-    print(f"  conv3d_flaggems time: {elapsed:.10g} ms")
-    print(f"  conv3d_flaggems TFLOP/s: {work / elapsed * 1000:.10g} TFLOP/s")
-    print(f"  conv3d_flaggems speedup over conv3d_ops_nn: {float(reference_ms) / elapsed:.10g}x")
-    print(f"  conv3d_flaggems error statistics: elements={actual.numel()}, nonfinite errors={bad}, "
+    print(f"  * conv3d_flaggems time: {elapsed:.10g} ms")
+    print(f"  * conv3d_flaggems TFLOP/s: {work / elapsed * 1000:.10g} TFLOP/s")
+    print(f"  * conv3d_flaggems speedup over conv3d_ops_nn: {float(reference_ms) / elapsed:.10g}x")
+    print(f"  * conv3d_flaggems error statistics: elements={actual.numel()}, nonfinite errors={bad}, "
           f"mean abs error={mean:.10g}, variance abs error={variance:.10g}")
 
 
@@ -97,5 +97,5 @@ if __name__ == "__main__":
     try:
         main(sys.argv[1:])
     except Exception as error:
-        print(f"  conv3d_flaggems execution error: {error}", flush=True)
+        print(f"  * conv3d_flaggems execution error: {error}", flush=True)
         sys.exit(1)

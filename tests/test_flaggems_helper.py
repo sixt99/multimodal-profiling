@@ -5,6 +5,9 @@ import io
 import math
 import os
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import types
 import unittest
 from unittest.mock import patch
@@ -106,9 +109,65 @@ class FlagGemsHelperTests(unittest.TestCase):
             self.assertEqual(len(syncs), 4)
             self.assertIn("conv3d_flaggems time: 2 ms", output.getvalue())
             self.assertIn("mean abs error=0, variance abs error=0", output.getvalue())
+            self.assertTrue(all(line.startswith('  * ') for line in output.getvalue().splitlines()))
         finally:
             for fd in fds:
                 os.close(fd)
+
+
+class FlagGemsSetupTests(unittest.TestCase):
+    def test_reuse_ascend_triton_or_install_local_compiler(self):
+        for installed in (False, True):
+            with self.subTest(installed=installed), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                script = root / "profiling/benchmark/convolution/conv3d_flaggems/build.sh"
+                script.parent.mkdir(parents=True)
+                original = Path(__file__).resolve().parents[1] / "benchmark/convolution/conv3d_flaggems/build.sh"
+                script.write_text(original.read_text())
+                (root / "flaggems-packages").mkdir()
+                binaries = root / "bin"
+                binaries.mkdir()
+                bootstrap = binaries / "python3"
+                bootstrap.write_text(f"#!{sys.executable}\n" + r'''
+import ast, os, pathlib, shutil, sys
+args = sys.argv[1:]
+if args[:2] == ['-m', 'venv']:
+    target = pathlib.Path(args[-1]) / 'bin/python'
+    target.parent.mkdir(parents=True)
+    shutil.copyfile(__file__, target)
+    target.chmod(0o755)
+elif args == ['-']:
+    code = sys.stdin.read()
+    ast.parse(code)
+    if 'importlib.metadata' in code:
+        print('torch==2.10.0\ntorch-npu==2.10.0.post4\nnumpy==1.26.4')
+    else:
+        assert 'flag_gems.conv3d' in code
+        print('Warm-up invoked')
+elif args[:3] == ['-m', 'pip', 'install']:
+    assert '--no-index' in args
+    assert not any(arg.startswith('cann-shmem') for arg in args)
+    assert ('flagtree==0.7.1a1+ascend3.5' in args) == (os.environ['TEST_COMPILER'] == '0')
+    assert pathlib.Path(args[args.index('--constraint') + 1]).is_file()
+    assert pathlib.Path(__file__).parent.name == 'bin'
+    assert pathlib.Path(__file__).parent.parent.name == 'conv3d_flaggems-venv'
+elif args[:1] == ['-c']:
+    if 'triton.language.extra.cann' in args[1]:
+        if os.environ['TEST_COMPILER'] == '0':
+            sys.exit(1)
+        print('Reusing Ascend Triton 3.5.0')
+else:
+    raise AssertionError(args)
+''')
+                bootstrap.chmod(0o755)
+                env = dict(os.environ, PATH=str(binaries) + os.pathsep + os.environ['PATH'],
+                           FCONV_PYTHON='/missing/runtime/python', ASCEND_HOME_PATH='/fake/cann',
+                           TEST_COMPILER=str(int(installed)))
+                result = subprocess.run(['bash', str(script)], env=env, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn('Warm-up invoked', result.stdout)
+                self.assertIn('export FCONV_PYTHON=', result.stdout)
+                self.assertEqual('Reusing Ascend Triton 3.5.0' in result.stdout, installed)
 
 
 if __name__ == "__main__":

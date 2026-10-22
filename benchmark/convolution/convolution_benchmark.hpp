@@ -66,7 +66,7 @@ inline void PrintConvolutionError(const ConvolutionErrorStats& result, const cha
                                   std::ostream& output = std::cout)
 {
     const auto precision = output.precision();
-    output << std::setprecision(10) << "  " << backend << " error statistics: elements=" << result.elements
+    output << std::setprecision(10) << "  * " << backend << " error statistics: elements=" << result.elements
               << ", nonfinite errors=" << result.nonfiniteErrors
               << ", mean abs error=" << result.meanAbsError
               << ", variance abs error=" << result.varianceAbsError << "\n";
@@ -161,25 +161,25 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
 {
     const char* backend = ascendc ? "conv3d_ascendc" : "conv3d_catlass";
     if (dtype == ACL_FLOAT) {
-        std::cout << "  " << backend << " FP32 is not available.\n";
+        std::cout << "  * " << backend << " FP32 is not available.\n";
         return;
     }
     if (!hasBias && !ascendc) {
-        std::cout << "  " << backend << " skipped: convolution without bias is not supported.\n";
+        std::cout << "  * " << backend << " skipped: convolution without bias is not supported.\n";
         return;
     }
     for (const auto* shape : {&x, &w, &y}) {
         if (shape->size() != 5) throw std::runtime_error("Convolution comparison requires five dimensions");
         for (int64_t dimension : *shape) {
             if (dimension <= 0 || dimension > 65535) {
-                std::cout << "  " << backend << " skipped: dimensions must be in [1, 65535].\n";
+                std::cout << "  * " << backend << " skipped: dimensions must be in [1, 65535].\n";
                 return;
             }
         }
     }
     // Both plugins use 16-channel blocked layouts; leave unaligned workloads unchanged.
     if (x[1] % 16 || w[0] % 16) {
-        std::cout << "  " << backend << " skipped: Cin and Cout must be multiples of 16.\n";
+        std::cout << "  * " << backend << " skipped: Cin and Cout must be multiples of 16.\n";
         return;
     }
     const int64_t expectedD = x[2] - w[2] + 1;
@@ -190,7 +190,7 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
     const int64_t hi = std::min(x[3], 16 / y[4] + 1 + w[3]);
     const int64_t l1Bytes = w[3] * w[4] * 512 + hi * x[4] * 32 + 64;
     if (!ascendc && l1Bytes >= 524288) {
-        std::cout << "  " << backend << " skipped: fixed tiling exceeds the documented L1 capacity.\n";
+        std::cout << "  * " << backend << " skipped: fixed tiling exceeds the documented L1 capacity.\n";
         return;
     }
     Library library(ascendc);
@@ -210,7 +210,7 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
         if (!prepare || !run || !destroy) throw std::runtime_error("Outdated conv3d_ascendc plugin");
         const int status = prepare(x.data(), w.data(), static_cast<int>(dtype), hasBias, &plan, info);
         if (status == 2) {
-            std::cout << "  conv3d_ascendc skipped: SDK tiling does not support this shape.\n";
+            std::cout << "  * conv3d_ascendc skipped: SDK tiling does not support this shape.\n";
             return;
         }
         Check(status, "conv3d_ascendc tiling");
@@ -286,14 +286,14 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
         throw;
     }
     if (!(elapsed > 0) || !std::isfinite(elapsed)) throw std::runtime_error("Invalid conv3d_catlass event timing");
-    std::cout << "  " << backend << " time: " << elapsed << " ms\n"
-              << "  " << backend << " TFLOP/s: " << workTflops / elapsed * 1e3 << " TFLOP/s\n"
-              << "  " << backend << " speedup over conv3d_ops_nn: " << opsNnMs / elapsed << "x\n";
-    std::cout << "  " << backend << " cores: available=" << info[0] << ", launched=" << info[1]
+    std::cout << "  * " << backend << " time: " << elapsed << " ms\n"
+              << "  * " << backend << " TFLOP/s: " << workTflops / elapsed * 1e3 << " TFLOP/s\n"
+              << "  * " << backend << " speedup over conv3d_ops_nn: " << opsNnMs / elapsed << "x\n";
+    std::cout << "  * " << backend << " cores: available=" << info[0] << ", launched=" << info[1]
               << ", tasks=" << info[2] << ", cores_with_tasks=" << info[3] << std::endl;
     const aclrtEvent boundaries[] = {start.data, inputStop.data, weightStop.data, kernelStop.data, stop.data};
     const char* labels[] = {"input packing", "weight packing", "kernel", "output unpacking"};
-    std::cout << "  " << backend << " breakdown (ms): ";
+    std::cout << "  * " << backend << " breakdown (ms): ";
     for (int stage = 0; stage < 4; ++stage) {
         float stageMs = 0;
         Check(aclrtEventElapsedTime(&stageMs, boundaries[stage], boundaries[stage + 1]), "conv3d_catlass stage timing");

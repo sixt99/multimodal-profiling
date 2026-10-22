@@ -44,7 +44,7 @@ struct FlagGemsComparison {
     int Run(const std::vector<int64_t>& x, const std::vector<int64_t>& w,
             const std::vector<int64_t>& y, const std::string& dtype, bool bias, bool matchingBias)
     {
-        std::cout << "\nconv3d_flaggems\n---------------\n" << std::flush;
+        std::cout << "conv3d_flaggems\n" << std::flush;
         const char* source = std::getenv("FCONV_BENCHMARK_SOURCE");
         const auto root = source && *source ? std::filesystem::path(source)
             : std::filesystem::read_symlink("/proc/self/exe").parent_path().parent_path().parent_path();
@@ -68,7 +68,7 @@ struct FlagGemsComparison {
             if (errno != EINTR) throw std::runtime_error("Cannot wait for FlagGems Python");
         }
         if (!WIFEXITED(status) || WEXITSTATUS(status)) {
-            std::cout << "  conv3d_flaggems execution error: Python backend did not complete\n";
+            std::cout << "  * conv3d_flaggems execution error: Python backend did not complete\n";
             return 500001;
         }
         return 0;

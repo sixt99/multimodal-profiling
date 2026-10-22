@@ -242,6 +242,9 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
                     assert f'{stage}=' in result.stdout
                 assert 'conv3d_catlass breakdown (ms):' in result.stdout
             for line in result.stdout.splitlines():
+                assert line and not re.fullmatch(r'-+',line),result.stdout
+                if line.startswith('  '):
+                    assert line.startswith('  * '),line
                 if line.startswith(('conv3d_ops_nn ', 'conv3d_catlass ', 'Fconv ')):
                     raise AssertionError('Unindented backend line: '+line)
             conv3d_catlass_count+=1
@@ -309,9 +312,9 @@ if dtype=='fp32': value=struct.unpack('f',first)[0]
 elif dtype=='fp16': value=struct.unpack('e',first)[0]
 else: value=struct.unpack('f',b'\\x00\\x00'+first)[0]
 assert value==expected
-print('  conv3d_flaggems time: 2 ms')
-print('  conv3d_flaggems TFLOP/s: 0.1 TFLOP/s')
-print('  conv3d_flaggems error statistics: elements=256, nonfinite errors=0, mean abs error=0, variance abs error=0')
+print('  * conv3d_flaggems time: 2 ms')
+print('  * conv3d_flaggems TFLOP/s: 0.1 TFLOP/s')
+print('  * conv3d_flaggems error statistics: elements=256, nonfinite errors=0, mean abs error=0, variance abs error=0')
 ''')
     fake_python.chmod(0o755)
     for dtype in ('fp16','bf16','fp32'):

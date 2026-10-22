@@ -231,9 +231,9 @@ class FconvSweepTests(unittest.TestCase):
     @staticmethod
     def fixture_output(mean='0', variance='0', nonfinite=0):
         return (
-            '  conv3d_ops_nn time: 0.015 ms\n  conv3d_ops_nn TFLOP/s: 2\n'
-            '  Fconv time: 0.005 ms\n  Fconv TFLOP/s: 6\n'
-            f'  Fconv error statistics: elements=18, nonfinite errors={nonfinite}, '
+            '  * conv3d_ops_nn time: 0.015 ms\n  * conv3d_ops_nn TFLOP/s: 2\n'
+            '  * Fconv time: 0.005 ms\n  * Fconv TFLOP/s: 6\n'
+            f'  * Fconv error statistics: elements=18, nonfinite errors={nonfinite}, '
             f'mean abs error={mean}, variance abs error={variance}\n'
         )
 
@@ -272,7 +272,7 @@ class FconvSweepTests(unittest.TestCase):
             with self.subTest(status=status), self.assertRaises(ValueError):
                 sweep.parse_metrics(output, status)
         for broken in (output.replace('TFLOP/s: 6','TFLOP/s: nan'),
-                       output.split('  Fconv error statistics:')[0]):
+                       output.split('  * Fconv error statistics:')[0]):
             with self.assertRaises(ValueError):
                 sweep.parse_metrics(broken,0)
 

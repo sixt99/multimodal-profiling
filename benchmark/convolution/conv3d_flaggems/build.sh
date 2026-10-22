@@ -27,11 +27,16 @@ from importlib.metadata import version
 for package in ("torch", "torch-npu", "numpy"):
     print(f"{package}=={version(package)}")
 PY
-# Ascend Triton 3.5 compiler wheel available from the FlagOS Ascend index.
+# Reuse the vendor compiler when available; vanilla CUDA Triton has no cann module.
+compiler=()
+if ! "$python" -c 'import triton; import triton.language.extra.cann; print("Reusing Ascend Triton", triton.__version__)' 2>/dev/null; then
+    echo "No importable Ascend Triton compiler; installing the downloaded FlagTree wheel."
+    compiler=('flagtree==0.7.1a1+ascend3.5')
+fi
 # Install prebuilt packages; the actual Conv3D kernels compile during warm-up.
 "$python" -m pip install --no-index --find-links "$packages" \
     --constraint "$environment/constraints.txt" \
-    flag_gems 'flagtree==0.7.1a1+ascend3.5' decorator attrs psutil 'cann-shmem==1.6.0'
+    flag_gems "${compiler[@]}" decorator attrs psutil
 
 "$python" - <<'PY'
 import torch
