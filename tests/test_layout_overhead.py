@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from analysis.layout_overhead import native_layout_assignments
+from analysis.layout_overhead import conv3d_ops_nn_layout_assignments
 from analysis.analyse_end2end import (
     Run, analyze_trace, build_comparisons, comparison_row, top_convolution_shapes,
 )
@@ -21,7 +21,7 @@ def row(kind, inputs, outputs, inf='NCDHW', outf='NCDHW', duration=1):
 
 
 class LayoutTests(unittest.TestCase):
-    def test_top_five_rank_by_native_time_and_aggregate_trace_files(self):
+    def test_top_five_rank_by_conv3d_ops_nn_time_and_aggregate_trace_files(self):
         with tempfile.TemporaryDirectory() as directory:
             paths = []
             for kernel in ('Conv3DV2', 'Fconv', 'Fconv'):
@@ -42,19 +42,19 @@ class LayoutTests(unittest.TestCase):
                                          set(durations['Conv3DV2']), stats, stats)
             self.assertEqual(len(top), 5)
             self.assertEqual([entry['fconv']['count'] for entry in top], [2, 4, 6, 8, 10])
-            self.assertEqual([entry['native']['count'] for entry in top], [1, 2, 3, 4, 5])
-            shares = [entry['native']['conv_percent'] for entry in top]
+            self.assertEqual([entry['conv3d_ops_nn']['count'] for entry in top], [1, 2, 3, 4, 5])
+            shares = [entry['conv3d_ops_nn']['conv_percent'] for entry in top]
             self.assertEqual(shares, sorted(shares, reverse=True))
 
     def test_progress_report_uses_layout_time_counts_and_full_denominators(self):
         shape = '1,32,1,32,12'
         inputs = shape + ';32,32,1,1,1'
         conversion_in = row('TransData', '1,1,4,32,12,8', shape, 'NDC1HWC0:1', duration=2)
-        native = row('Conv3DV2', inputs, shape, 'NCDHW;NCDHW', duration=4)
+        conv3d_ops_nn = row('Conv3DV2', inputs, shape, 'NCDHW;NCDHW', duration=4)
         conversion_out = row('TransData', shape, '1,1,4,32,12,8', 'NCDHW', 'NDC1HWC0:1', 3)
         other = row('Other', shape, shape, duration=50)
         fallback = row('Conv3DV2', inputs + ';32', shape, 'NCDHW;NCDHW;ND', duration=20)
-        before = [conversion_in, native, conversion_out, other] * 2 + [fallback]
+        before = [conversion_in, conv3d_ops_nn, conversion_out, other] * 2 + [fallback]
         after = [row('Fconv', inputs, shape, 'NCDHW;NCDHW', duration=3),
                  fallback, row('Other', shape, shape, duration=100)]
         with tempfile.TemporaryDirectory() as directory:
@@ -70,15 +70,15 @@ class LayoutTests(unittest.TestCase):
                 runs.append(Run(profiler.parent, (profiler,), {'parameters': {'height': 32}}, enabled, 'same'))
             result = comparison_row(*runs, root)
             top = result['_top_conv_shapes'][0]
-            self.assertEqual(top['native']['count'], 2)
+            self.assertEqual(top['conv3d_ops_nn']['count'], 2)
             self.assertEqual(top['fconv']['count'], 1)
-            self.assertAlmostEqual(top['native']['mean_ms'], .009)
+            self.assertAlmostEqual(top['conv3d_ops_nn']['mean_ms'], .009)
             self.assertAlmostEqual(top['speedup'], 3)
             flops = 2 * 32 * 32 * 12 * 32
-            self.assertAlmostEqual(top['native']['tflops'], flops / 9e6)
+            self.assertAlmostEqual(top['conv3d_ops_nn']['tflops'], flops / 9e6)
             self.assertAlmostEqual(top['fconv']['tflops'], flops / 3e6)
-            self.assertAlmostEqual(top['native']['conv_percent'], 100 * 18 / 38)
-            self.assertAlmostEqual(top['native']['total_percent'], 100 * 18 / 138)
+            self.assertAlmostEqual(top['conv3d_ops_nn']['conv_percent'], 100 * 18 / 38)
+            self.assertAlmostEqual(top['conv3d_ops_nn']['total_percent'], 100 * 18 / 138)
             self.assertAlmostEqual(top['fconv']['conv_percent'], 100 * 3 / 23)
             self.assertAlmostEqual(top['fconv']['total_percent'], 100 * 3 / 123)
             output = io.StringIO()
@@ -89,14 +89,14 @@ class LayoutTests(unittest.TestCase):
             self.assertIn('32x? | ? steps | ? frames', output.getvalue())
             self.assertIn(
                 'Matched convolution time: '
-                'native=0.018 ms, Fconv=0.003 ms, speedup=6.000x', output.getvalue())
+                'conv3d_ops_nn=0.018 ms, Fconv=0.003 ms, speedup=6.000x', output.getvalue())
             self.assertIn(
-                'Total operation time: native=0.138 ms, Fconv=0.123 ms, '
+                'Total operation time: conv3d_ops_nn=0.138 ms, Fconv=0.123 ms, '
                 'speedup=1.122x', output.getvalue())
             self.assertIn('calls=2', output.getvalue())
             self.assertIn('speedup=3.000x', output.getvalue())
             self.assertIn('(1,32,1,32,12), (32,32,1,1,1) -> (1,32,1,32,12)', output.getvalue())
-            self.assertAlmostEqual(top['native']['total_ms'], .018)
+            self.assertAlmostEqual(top['conv3d_ops_nn']['total_ms'], .018)
             self.assertAlmostEqual(top['fconv']['total_ms'], .003)
             self.assertIn('mean=0.009000 ms, total=0.018000 ms', output.getvalue())
             self.assertIn('mean=0.003000 ms, total=0.003000 ms', output.getvalue())
@@ -117,7 +117,7 @@ class LayoutTests(unittest.TestCase):
         ]
         # Boundary conversion has two plausible owners: exclude both convolutions
         # from shape statistics while preserving run totals.
-        self.assertEqual(native_layout_assignments(rows, [2, 4]), ({2: {1}, 4: set()}, {2, 4}))
+        self.assertEqual(conv3d_ops_nn_layout_assignments(rows, [2, 4]), ({2: {1}, 4: set()}, {2, 4}))
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'trace.csv'
             with path.open('w', newline='') as handle:
@@ -125,7 +125,7 @@ class LayoutTests(unittest.TestCase):
                 writer.writeheader()
                 writer.writerows(rows)
             stats, shapes = analyze_trace(path)
-            self.assertAlmostEqual(stats['native_conv_ms'], (50.76 + 33.84 + 36.96) / 1000)
+            self.assertAlmostEqual(stats['conv3d_ops_nn_conv_ms'], (50.76 + 33.84 + 36.96) / 1000)
             self.assertEqual(dict(shapes['Conv3DV2']), {})
             self.assertAlmostEqual(stats['total_ms'], sum(r['Task Duration(us)'] for r in rows) / 1000)
 
@@ -133,24 +133,24 @@ class LayoutTests(unittest.TestCase):
         rows = [row('TransData', '1,1,4,32,12,8', '1,32,1,32,12', 'NDC1HWC0:1'),
                 row('Conv3DV2', '1,32,1,32,12;32,32,1,1,1', '1,32,1,32,12', 'NCDHW;NCDHW'),
                 row('TransData', '1,32,1,32,12', '1,1,4,32,12,8', 'NCDHW', 'NDC1HWC0:1')]
-        self.assertEqual(native_layout_assignments(rows, [1]), ({1: {0, 2}}, set()))
+        self.assertEqual(conv3d_ops_nn_layout_assignments(rows, [1]), ({1: {0, 2}}, set()))
         for key, value in [('Stream ID', '3'), ('Device_id', '0'), ('Output Formats', 'ND'),
                            ('Output Data Types', 'FLOAT16'), ('Output Shapes', '1,16,1,32,12')]:
             with self.subTest(key=key):
                 changed = [dict(r) for r in rows]
                 changed[0][key] = value
-                self.assertEqual(native_layout_assignments(changed, [1]), ({1: {2}}, set()))
+                self.assertEqual(conv3d_ops_nn_layout_assignments(changed, [1]), ({1: {2}}, set()))
 
     def test_identical_shape_convolution_barrier(self):
         conversion = row('TransData', '1,1,4,32,12,8', '1,32,1,32,12', 'NDC1HWC0:1')
         conv = row('Conv3DV2', '1,32,1,32,12;32,32,1,1,1', '1,32,1,32,12', 'NCDHW;NCDHW')
-        self.assertEqual(native_layout_assignments([conversion, conv, conv], [1, 2]), ({1: {0}, 2: set()}, set()))
+        self.assertEqual(conv3d_ops_nn_layout_assignments([conversion, conv, conv], [1, 2]), ({1: {0}, 2: set()}, set()))
 
     def test_missing_metadata_is_not_evidence(self):
         rows = [row('TransData', '1,1,4,32,12,8', '1,32,1,32,12', 'NDC1HWC0:1'),
                 row('Conv3DV2', '1,32,1,32,12;32,32,1,1,1', '1,32,1,32,12', 'NCDHW;NCDHW')]
         del rows[0]['Output Formats']
-        self.assertEqual(native_layout_assignments(rows, [1]), ({1: set()}, set()))
+        self.assertEqual(conv3d_ops_nn_layout_assignments(rows, [1]), ({1: set()}, set()))
 
 
 if __name__ == '__main__':

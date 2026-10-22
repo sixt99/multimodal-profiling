@@ -33,32 +33,32 @@ def experiments_dir() -> Path:
     return REPO_DIR / f"experiments_{commit_label()}"
 
 
-def native_experiments_dir() -> Path:
-    return REPO_DIR / "experiments_native"
+def conv3d_ops_nn_experiments_dir() -> Path:
+    return REPO_DIR / "experiments_conv3d_ops_nn"
 
 
 def run_experiments_dir() -> Path:
-    """Native inference runs are independent of the Fconv checkout."""
-    return experiments_dir() if os.environ.get("FCONV_ENABLE", "0") == "1" else native_experiments_dir()
+    """conv3d_ops_nn inference runs are independent of the Fconv checkout."""
+    return experiments_dir() if os.environ.get("FCONV_ENABLE", "0") == "1" else conv3d_ops_nn_experiments_dir()
 
 
-def add_native_arguments(parser) -> None:
+def add_conv3d_ops_nn_arguments(parser) -> None:
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--native-experiments-dir", type=Path,
-                       help="Shared native runs (default: experiments_native beside --experiments-dir).")
-    group.add_argument("--no-native", action="store_true",
-                       help="Search only --experiments-dir, without the shared native directory.")
+    group.add_argument("--conv3d_ops_nn-experiments-dir", type=Path,
+                       help="Shared conv3d_ops_nn runs (default: experiments_conv3d_ops_nn beside --experiments-dir).")
+    group.add_argument("--no-conv3d_ops_nn", action="store_true",
+                       help="Search only --experiments-dir, without the shared conv3d_ops_nn directory.")
 
 
-def analysis_roots(source: Path, native: Path | None = None, *, include_native: bool = True) -> list[Path]:
+def analysis_roots(source: Path, conv3d_ops_nn: Path | None = None, *, include_conv3d_ops_nn: bool = True) -> list[Path]:
     source = source.expanduser().resolve()
     if not source.is_dir():
         raise FileNotFoundError(f"Experiments directory does not exist: {source}")
     roots = [source]
-    if include_native:
-        shared = native.expanduser().resolve() if native is not None else source.parent / "experiments_native"
-        if native is not None and not shared.is_dir():
-            raise FileNotFoundError(f"Native experiments directory does not exist: {shared}")
+    if include_conv3d_ops_nn:
+        shared = conv3d_ops_nn.expanduser().resolve() if conv3d_ops_nn is not None else source.parent / "experiments_conv3d_ops_nn"
+        if conv3d_ops_nn is not None and not shared.is_dir():
+            raise FileNotFoundError(f"conv3d_ops_nn experiments directory does not exist: {shared}")
         if shared.is_dir() and shared != source:
             roots.append(shared)
     return roots

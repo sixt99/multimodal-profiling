@@ -55,7 +55,7 @@ class SweepStartupTests(unittest.TestCase):
                 self.assertIn("REPETITIONS", result.stderr)
                 self.assertNotIn("RUNNER_STARTED", result.stdout)
 
-    def test_native_sweep_does_not_need_valid_fconv_label(self):
+    def test_conv3d_ops_nn_sweep_does_not_need_valid_fconv_label(self):
         result = self.run_sweep(label="bad label", enabled="0")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertNotIn(f"PYTHONPATH={ROOT}/benchmark/../fconv:", result.stdout)

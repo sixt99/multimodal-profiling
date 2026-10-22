@@ -18,12 +18,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import artifact_paths
 
 
-COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "native_tflops", "fconv_tflops", "speedup",
-           "native_time_us", "fconv_time_us", "correctness", "mismatches",
+COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "conv3d_ops_nn_tflops", "fconv_tflops", "speedup",
+           "conv3d_ops_nn_time_us", "fconv_time_us", "correctness", "mismatches",
            "mismatch_percent", "matches", "max_abs_error", "l2_error", "error_code", "return_code")
-CATLASS_COLUMNS = ("catlass_tflops", "catlass_time_us", "catlass_speedup",
-                  "catlass_correctness", "catlass_mismatches", "catlass_mismatch_percent",
-                  "catlass_matches", "catlass_max_abs_error", "catlass_l2_error")
+CONV3D_CATLASS_COLUMNS = ("conv3d_catlass_tflops", "conv3d_catlass_time_us", "conv3d_catlass_speedup",
+                  "conv3d_catlass_correctness", "conv3d_catlass_mismatches", "conv3d_catlass_mismatch_percent",
+                  "conv3d_catlass_matches", "conv3d_catlass_max_abs_error", "conv3d_catlass_l2_error")
 DTYPES = {"FP32": "FP32", "FLOAT": "FP32", "FLOAT32": "FP32",
           "BF16": "BF16", "BFLOAT16": "BF16", "FP16": "FP16", "FLOAT16": "FP16"}
 
@@ -100,7 +100,7 @@ def read_cases(inputs, dtype_override=None):
     return list(cases)
 
 
-def parse_correctness(output, label="Correctness check"):
+def parse_correctness(output, label="Fconv correctness check"):
     match = re.search(
         r"(?:^|\n)" + re.escape(label) + r" (PASSED|FAILED) \((\d+) mismatches \(([^%]+)%\), "
         r"(\d+) matches, max abs error=([^,]+), L2 error=([^\)]+)\)", output,
@@ -119,19 +119,19 @@ def parse_metrics(output, returncode):
         and returncode == 500000 % 256
         and "aclnnFconvTest failed. ERROR: 500000" in output
     )
-    catlass_failed = (
+    conv3d_catlass_failed = (
         parse_correctness(output).get("correctness") == "PASSED"
         and returncode == 500001 % 256
-        and ("CATLASS failed:" in output or
-             parse_correctness(output, "CATLASS correctness check").get("correctness") == "FAILED")
+        and ("conv3d_catlass failed:" in output or
+             parse_correctness(output, "conv3d_catlass correctness check").get("correctness") == "FAILED")
         and "aclnnFconvTest failed. ERROR: 500001" in output
     )
-    if returncode and not (comparison_failed or catlass_failed):
+    if returncode and not (comparison_failed or conv3d_catlass_failed):
         raise ValueError(f"executable exited with code {returncode}")
-    if not comparison_failed and ("Correctness check PASSED" not in output or "Correctness check FAILED" in output):
+    if not comparison_failed and ("Fconv correctness check PASSED" not in output or "Fconv correctness check FAILED" in output):
         raise ValueError("correctness check did not pass")
     metrics = []
-    for label in ("Native convolution TFLOP/s", "Fconv TFLOP/s"):
+    for label in ("conv3d_ops_nn TFLOP/s", "Fconv TFLOP/s"):
         matches = re.findall(re.escape(label) + r":\s*([^\s]+)", output)
         if not matches:
             raise ValueError(f"missing {label}")
@@ -142,15 +142,15 @@ def parse_metrics(output, returncode):
     return *metrics, metrics[1] / metrics[0]
 
 
-def parse_catlass_metrics(output, fconv_time_us):
-    """CATLASS/Fconv speedup is a time ratio, just like Native/Fconv."""
-    if "CATLASS skipped:" in output:
+def parse_conv3d_catlass_metrics(output, fconv_time_us):
+    """conv3d_catlass/Fconv speedup is a time ratio, just like conv3d_ops_nn/Fconv."""
+    if "conv3d_catlass skipped:" in output:
         return {}
-    failure = re.search(r"CATLASS failed:\s*(.+)", output)
+    failure = re.search(r"conv3d_catlass failed:\s*(.+)", output)
     if failure:
         raise ValueError(failure.group(0))
     values = []
-    for label, suffix, scale in (("CATLASS TFLOP/s", "", 1), ("CATLASS time", r"\s+ms\b", 1000)):
+    for label, suffix, scale in (("conv3d_catlass TFLOP/s", "", 1), ("conv3d_catlass time", r"\s+ms\b", 1000)):
         matches = re.findall(re.escape(label) + r":\s*([^\s]+)" + suffix, output)
         if not matches:
             raise ValueError(f"missing {label}")
@@ -158,21 +158,21 @@ def parse_catlass_metrics(output, fconv_time_us):
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"invalid {label}: {value}")
         values.append(value)
-    metrics = dict(zip(CATLASS_COLUMNS[:3], (*values, values[1] / fconv_time_us)))
-    correctness = parse_correctness(output, "CATLASS correctness check")
+    metrics = dict(zip(CONV3D_CATLASS_COLUMNS[:3], (*values, values[1] / fconv_time_us)))
+    correctness = parse_correctness(output, "conv3d_catlass correctness check")
     if not correctness:
-        raise ValueError("missing CATLASS correctness check; rebuild the executable and plugin")
-    metrics.update({f"catlass_{key}": value for key, value in correctness.items()})
+        raise ValueError("missing conv3d_catlass correctness check; rebuild the executable and plugin")
+    metrics.update({f"conv3d_catlass_{key}": value for key, value in correctness.items()})
     return metrics
 
 
-def save_rows(rows, directory, catlass=False):
+def save_rows(rows, directory, conv3d_catlass=False):
     directory.mkdir(parents=True, exist_ok=True)
     for dtype in sorted({row["dtype"] for row in rows}):
         output = directory / f"shapes_{dtype}.csv"
         temporary = output.with_suffix(".csv.tmp")
         with temporary.open("w", newline="", encoding="utf-8") as handle:
-            columns = COLUMNS + (CATLASS_COLUMNS if catlass and dtype != "FP32" else ())
+            columns = COLUMNS + (CONV3D_CATLASS_COLUMNS if conv3d_catlass and dtype != "FP32" else ())
             writer = csv.DictWriter(handle, fieldnames=columns)
             writer.writeheader()
             writer.writerows(sorted(
@@ -185,7 +185,7 @@ def save_rows(rows, directory, catlass=False):
 def parse_times(output):
     """Use the executable's reported event timings, converting ms to us."""
     times = []
-    for label in ("Native convolution time", "Fconv time"):
+    for label in ("conv3d_ops_nn time", "Fconv time"):
         matches = re.findall(re.escape(label) + r":\s*([^\s]+)\s+ms\b", output)
         if not matches:
             raise ValueError(f"missing {label}")
@@ -210,7 +210,7 @@ def main(argv=None):
     parser.add_argument("--output-dir", type=Path, help="Override the results subdirectory")
     parser.add_argument("--timeout", type=float, default=600, help="Seconds per shape (default: 600)")
     parser.add_argument("--dry-run", action="store_true", help="Validate and print commands without running or writing files")
-    parser.add_argument("--catlass", action="store_true", help="Also benchmark CATLASS for BF16/FP16 with bias (FP32 and no-bias are unavailable)")
+    parser.add_argument("--conv3d_catlass", action="store_true", help="Also benchmark conv3d_catlass for BF16/FP16 with bias (FP32 and no-bias are unavailable)")
     args = parser.parse_args(argv)
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be positive and finite")
@@ -242,10 +242,10 @@ def main(argv=None):
     for index, (dtype, shapes, has_bias) in enumerate(cases, 1):
         shape_args = [",".join(map(str, shape)) for shape in shapes]
         command = [str(exe), *shape_args, dtype.lower(), "--bias" if has_bias else "--no-bias"]
-        if args.catlass and has_bias:
-            command.append("--catlass")
-        elif args.catlass:
-            print("CATLASS skipped: convolution without bias is not supported; keeping Native/Fconv measurements.", flush=True)
+        if args.conv3d_catlass and has_bias:
+            command.append("--conv3d_catlass")
+        elif args.conv3d_catlass:
+            print("conv3d_catlass skipped: convolution without bias is not supported; keeping conv3d_ops_nn/Fconv measurements.", flush=True)
         print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
         reason = shape_check(*shapes[:2])
         if args.dry_run:
@@ -271,16 +271,16 @@ def main(argv=None):
                 row.update(parse_correctness(output))
                 metrics = parse_metrics(output, completed.returncode)
                 times = parse_times(output)
-                row.update(zip(("native_tflops", "fconv_tflops", "speedup", "native_time_us", "fconv_time_us"),
+                row.update(zip(("conv3d_ops_nn_tflops", "fconv_tflops", "speedup", "conv3d_ops_nn_time_us", "fconv_time_us"),
                                (*metrics, *times)))
-                if args.catlass and has_bias and dtype != "FP32":
-                    row.update(parse_catlass_metrics(output, row["fconv_time_us"]))
-                elif args.catlass and has_bias:
-                    print("CATLASS FP32 is not available; keeping Native/Fconv measurements.", flush=True)
+                if args.conv3d_catlass and has_bias and dtype != "FP32":
+                    row.update(parse_conv3d_catlass_metrics(output, row["fconv_time_us"]))
+                elif args.conv3d_catlass and has_bias:
+                    print("conv3d_catlass FP32 is not available; keeping conv3d_ops_nn/Fconv measurements.", flush=True)
                 if row["correctness"] == "FAILED":
                     record["error"] = "correctness check failed (measurements saved)"
-                if row.get("catlass_correctness") == "FAILED":
-                    record["error"] = (record["error"] + "; " if record["error"] else "") + "CATLASS correctness check failed (measurements saved)"
+                if row.get("conv3d_catlass_correctness") == "FAILED":
+                    record["error"] = (record["error"] + "; " if record["error"] else "") + "conv3d_catlass correctness check failed (measurements saved)"
         except subprocess.TimeoutExpired as error:
             output = error.stdout or b""
             if isinstance(output, bytes):
@@ -297,10 +297,10 @@ def main(argv=None):
             log.write("\n")
         rows.append(row)
         runs.append(record)
-        save_rows(rows, output_dir, catlass=args.catlass)
+        save_rows(rows, output_dir, conv3d_catlass=args.conv3d_catlass)
         (raw_dir / "run.json").write_text(json.dumps({
             "commit_label": label, "fconv_source": str(source) if source else None,
-            "catlass": args.catlass,
+            "conv3d_catlass": args.conv3d_catlass,
             "inputs": [str(path.resolve()) for path in args.inputs],
             "results_dir": str(output_dir), "runs": runs,
         }, indent=2) + "\n", encoding="utf-8")

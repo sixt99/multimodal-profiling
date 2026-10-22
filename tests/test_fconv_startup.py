@@ -42,7 +42,7 @@ class FconvStartupTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PATCHED=True", result.stdout)
 
-    def test_native_inference_does_not_load_bridge(self):
+    def test_conv3d_ops_nn_inference_does_not_load_bridge(self):
         result = self.run_python(enabled="0", failing_module="torch_npu")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PATCHED=False", result.stdout)

@@ -5,7 +5,7 @@ Run commands from the repository root unless an example says otherwise.
 
 Each runtime still needs its own Python environment and model weights. The
 small common utility uses OpenCV (`opencv-python`), the SGLang client uses
-`requests`, and the native Hunyuan example requires an NPU-enabled PyTorch and
+`requests`, and the conv3d_ops_nn Hunyuan example requires an NPU-enabled PyTorch and
 Diffusers installation. The vLLM-Omni examples require a compatible
 vLLM/vLLM-Ascend/vLLM-Omni environment.
 
@@ -16,14 +16,14 @@ vLLM/vLLM-Ascend/vLLM-Omni environment.
 
 ## Diffusers
 
-- `diffusers/hunyuan_1_5_i2v.py`: native Diffusers HunyuanVideo-1.5
+- `diffusers/hunyuan_1_5_i2v.py`: conv3d_ops_nn Diffusers HunyuanVideo-1.5
   image-to-video inference. Run it from the repository root and use `--help`
   to override the model, image, device, or output.
 
 ## Helios
 
-- `helios/README.md`: Ascend setup and verified native/vLLM-Omni workflows.
-- `helios/run_helios_native_npu.sh`: native Helios launcher.
+- `helios/README.md`: Ascend setup and verified conv3d_ops_nn/vLLM-Omni workflows.
+- `helios/run_helios_conv3d_ops_nn_npu.sh`: conv3d_ops_nn Helios launcher.
 - `helios/run_helios_vllm_omni_npu.sh`: vLLM-Omni Helios launcher.
 
 ## SGLang

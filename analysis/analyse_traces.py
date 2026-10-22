@@ -30,13 +30,13 @@ except ModuleNotFoundError as error:
     ) from error
 
 
-from analysis.layout_overhead import native_layout_assignments
+from analysis.layout_overhead import conv3d_ops_nn_layout_assignments
 
 
 MARKERSIZE = 8
-NATIVE_KERNEL_NAME = "Conv3DV2"
+CONV3D_OPS_NN_KERNEL_NAME = "Conv3DV2"
 FCONV_KERNEL_NAME = "Fconv"
-SUPPORTED_KERNELS = (NATIVE_KERNEL_NAME, FCONV_KERNEL_NAME)
+SUPPORTED_KERNELS = (CONV3D_OPS_NN_KERNEL_NAME, FCONV_KERNEL_NAME)
 SUPPORTED_DTYPES = ("FLOAT", "BF16", "FP16")
 CLI_DTYPE_TO_PROFILER_DTYPE = {
     "FP32": "FLOAT",
@@ -53,14 +53,14 @@ DTYPE_ALIASES = {
     "BF16": {"BF16", "DT_BF16", "BFLOAT16", "DT_BFLOAT16"},
     "FP16": {"FP16", "DT_FP16", "FLOAT16", "DT_FLOAT16", "HALF", "DT_HALF"},
 }
-NATIVE_INPUT_FORMATS = {
+CONV3D_OPS_NN_INPUT_FORMATS = {
     "NDC1HWC0:1;FRACTAL_Z_3D:1",
     "NDC1HWC0:1;FRACTAL_Z_3D:1;ND",
     "NCDHW;NCDHW",
     "NCDHW;NCDHW;ND",
 }
 KERNEL_STYLES = {
-    NATIVE_KERNEL_NAME: {"color": "red", "marker": "o"},
+    CONV3D_OPS_NN_KERNEL_NAME: {"color": "red", "marker": "o"},
     FCONV_KERNEL_NAME: {"color": "green", "marker": "^"},
 }
 GROUP_COL = "Joined Shapes"
@@ -75,10 +75,10 @@ SHAPE_COLUMNS = (
     "shape",
     "has_bias",
     "arithmetic_intensity",
-    "native_tflops",
+    "conv3d_ops_nn_tflops",
     "fconv_tflops",
     "speedup",
-    "native_time_us",
+    "conv3d_ops_nn_time_us",
     "fconv_time_us",
 )
 CSV_COLUMNS = {
@@ -104,14 +104,14 @@ CSV_COLUMNS = {
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Compare native and Fconv convolution throughput.")
+    parser = argparse.ArgumentParser(description="Compare conv3d_ops_nn and Fconv convolution throughput.")
     parser.add_argument(
         "--fconv-experiments-dir", type=Path, metavar="DIR",
         help="Fconv runs (default: experiments_<commit_label>).",
     )
     parser.add_argument(
-        "--native-experiments-dir", type=Path, metavar="DIR",
-        help="Native runs (default: sibling experiments_native directory).",
+        "--conv3d_ops_nn-experiments-dir", type=Path, metavar="DIR",
+        help="conv3d_ops_nn runs (default: sibling experiments_conv3d_ops_nn directory).",
     )
     parser.add_argument("--output", type=Path, metavar="PATH", help="Plot path; dtype suffix added.")
     parser.add_argument(
@@ -266,11 +266,11 @@ def speedup_logarithmic_ticks(
     return ticks, ticks[0], ticks[-1]
 
 
-def required_column(df: pd.DataFrame, alternatives: tuple[str, ...], path: Path) -> str:
-    for column in alternatives:
+def required_column(df: pd.DataFrame, candidates: tuple[str, ...], path: Path) -> str:
+    for column in candidates:
         if column in df.columns:
             return column
-    raise ValueError(f"{path} is missing one of these columns: {alternatives}")
+    raise ValueError(f"{path} is missing one of these columns: {candidates}")
 
 
 def trace_columns(
@@ -328,18 +328,18 @@ def kernel_masks(
 ) -> tuple[np.ndarray, np.ndarray]:
     op_types = df[type_col].astype(str).str.strip().str.casefold()
     op_names = df[name_col].astype(str).str.strip().str.casefold()
-    native_name = NATIVE_KERNEL_NAME.casefold()
+    conv3d_ops_nn_name = CONV3D_OPS_NN_KERNEL_NAME.casefold()
     fconv_name = FCONV_KERNEL_NAME.casefold()
-    is_native = ((op_types == native_name) | (op_names == native_name)).to_numpy()
+    is_conv3d_ops_nn = ((op_types == conv3d_ops_nn_name) | (op_names == conv3d_ops_nn_name)).to_numpy()
     is_fconv = ((op_types == fconv_name) | (op_names == fconv_name)).to_numpy()
-    return is_native, is_fconv
+    return is_conv3d_ops_nn, is_fconv
 
 
 def summarize_trace(
     path: Path,
     experiments_dir: Path,
     durations: np.ndarray,
-    is_native: np.ndarray,
+    is_conv3d_ops_nn: np.ndarray,
     is_fconv: np.ndarray,
     assignments: dict[int, set[int]],
 ) -> dict[str, object]:
@@ -348,17 +348,17 @@ def summarize_trace(
     overhead_us = (
         durations[list(overhead_positions)].sum() if overhead_positions else 0.0
     )
-    native_conv_us = durations[is_native].sum() + overhead_us
+    conv3d_ops_nn_conv_us = durations[is_conv3d_ops_nn].sum() + overhead_us
     fconv_us = durations[is_fconv].sum()
-    conv_us = native_conv_us + fconv_us
+    conv_us = conv3d_ops_nn_conv_us + fconv_us
 
     return {
         "trace": relative_path(path, experiments_dir),
         "total_ms": total_us / 1e3,
         "conv_ms": conv_us / 1e3,
         "conv_%": 100 * conv_us / total_us if total_us else 0.0,
-        "native_conv_ms": native_conv_us / 1e3,
-        "native_conv_%": 100 * native_conv_us / total_us if total_us else 0.0,
+        "conv3d_ops_nn_conv_ms": conv3d_ops_nn_conv_us / 1e3,
+        "conv3d_ops_nn_conv_%": 100 * conv3d_ops_nn_conv_us / total_us if total_us else 0.0,
         "fconv_ms": fconv_us / 1e3,
         "fconv_%": 100 * fconv_us / total_us if total_us else 0.0,
     }
@@ -384,16 +384,16 @@ def load_trace(
         output_dtypes_col,
     ) = trace_columns(df, path)
     durations = pd.to_numeric(df[duration_col], errors="coerce").fillna(0).to_numpy()
-    is_native, is_fconv = kernel_masks(df, type_col, name_col)
-    assignments, ambiguous = native_layout_assignments(
-        df.to_dict("records"), np.flatnonzero(is_native), name_col, type_col
+    is_conv3d_ops_nn, is_fconv = kernel_masks(df, type_col, name_col)
+    assignments, ambiguous = conv3d_ops_nn_layout_assignments(
+        df.to_dict("records"), np.flatnonzero(is_conv3d_ops_nn), name_col, type_col
     )
     summary = summarize_trace(
-        path, experiments_dir, durations, is_native, is_fconv, assignments
+        path, experiments_dir, durations, is_conv3d_ops_nn, is_fconv, assignments
     )
 
     formats = df["Input Formats"].astype(str).str.strip().to_numpy()
-    convolution_positions = np.flatnonzero(is_native | is_fconv)
+    convolution_positions = np.flatnonzero(is_conv3d_ops_nn | is_fconv)
     row_dtypes = np.full(len(df), None, dtype=object)
     input_dtypes = df[input_dtypes_col].to_numpy()
     output_dtypes = df[output_dtypes_col].to_numpy()
@@ -402,11 +402,11 @@ def load_trace(
             input_dtypes[position], output_dtypes[position]
         )
     has_selected_dtype = np.isin(row_dtypes, dtypes)
-    valid_native = is_native & has_selected_dtype & np.isin(
-        formats, list(NATIVE_INPUT_FORMATS)
+    valid_conv3d_ops_nn = is_conv3d_ops_nn & has_selected_dtype & np.isin(
+        formats, list(CONV3D_OPS_NN_INPUT_FORMATS)
     )
     valid_fconv = is_fconv & has_selected_dtype & np.isin(formats, ["ND;ND", "ND;ND;ND"])
-    positions = np.flatnonzero((valid_native | valid_fconv) & (durations > 0))
+    positions = np.flatnonzero((valid_conv3d_ops_nn | valid_fconv) & (durations > 0))
     input_shapes = df["Input Shapes"].to_numpy()
     output_shapes = df["Output Shapes"].to_numpy()
     records: list[dict[str, object]] = []
@@ -414,7 +414,7 @@ def load_trace(
     for position in positions:
         if position in ambiguous:
             continue
-        kernel = FCONV_KERNEL_NAME if valid_fconv[position] else NATIVE_KERNEL_NAME
+        kernel = FCONV_KERNEL_NAME if valid_fconv[position] else CONV3D_OPS_NN_KERNEL_NAME
         input_shape = input_shapes[position]
         output_shape = output_shapes[position]
         cache_key = (kernel, str(input_shape), str(output_shape))
@@ -454,7 +454,7 @@ def load_trace(
             continue
 
         overhead_us = 0.0
-        if kernel == NATIVE_KERNEL_NAME:
+        if kernel == CONV3D_OPS_NN_KERNEL_NAME:
             overhead_us = sum(durations[i] for i in assignments[position])
         records.append(
             {
@@ -526,9 +526,9 @@ def build_combined_profiler_df(
 
     for summary in summaries:
         rows = combined[combined["trace"] == summary["trace"]]
-        native_ms = (
+        conv3d_ops_nn_ms = (
             rows.loc[
-                rows[KERNEL_COL] == NATIVE_KERNEL_NAME,
+                rows[KERNEL_COL] == CONV3D_OPS_NN_KERNEL_NAME,
                 "duration_with_overhead_us",
             ].sum()
             / 1e3
@@ -540,14 +540,14 @@ def build_combined_profiler_df(
             ].sum()
             / 1e3
         )
-        conv_ms = native_ms + fconv_ms
+        conv_ms = conv3d_ops_nn_ms + fconv_ms
         total_ms = summary["total_ms"]
         summary.update(
             {
                 "conv_ms": conv_ms,
                 "conv_%": 100 * conv_ms / total_ms if total_ms else 0.0,
-                "native_conv_ms": native_ms,
-                "native_conv_%": 100 * native_ms / total_ms if total_ms else 0.0,
+                "conv3d_ops_nn_conv_ms": conv3d_ops_nn_ms,
+                "conv3d_ops_nn_conv_%": 100 * conv3d_ops_nn_ms / total_ms if total_ms else 0.0,
                 "fconv_ms": fconv_ms,
                 "fconv_%": 100 * fconv_ms / total_ms if total_ms else 0.0,
             }
@@ -570,9 +570,9 @@ def summaries_for_dtype(
             continue
         summary = dict(original_summary)
         rows = dtype_df[dtype_df["trace"] == summary["trace"]]
-        native_ms = (
+        conv3d_ops_nn_ms = (
             rows.loc[
-                rows[KERNEL_COL] == NATIVE_KERNEL_NAME,
+                rows[KERNEL_COL] == CONV3D_OPS_NN_KERNEL_NAME,
                 "duration_with_overhead_us",
             ].sum()
             / 1e3
@@ -584,14 +584,14 @@ def summaries_for_dtype(
             ].sum()
             / 1e3
         )
-        conv_ms = native_ms + fconv_ms
+        conv_ms = conv3d_ops_nn_ms + fconv_ms
         total_ms = summary["total_ms"]
         summary.update(
             {
                 "conv_ms": conv_ms,
                 "conv_%": 100 * conv_ms / total_ms if total_ms else 0.0,
-                "native_conv_ms": native_ms,
-                "native_conv_%": 100 * native_ms / total_ms if total_ms else 0.0,
+                "conv3d_ops_nn_conv_ms": conv3d_ops_nn_ms,
+                "conv3d_ops_nn_conv_%": 100 * conv3d_ops_nn_ms / total_ms if total_ms else 0.0,
                 "fconv_ms": fconv_ms,
                 "fconv_%": 100 * fconv_ms / total_ms if total_ms else 0.0,
             }
@@ -609,8 +609,8 @@ def print_convolution_share(rows: list[dict[str, object]], experiments_dir: Path
         "total_ms": total_ms,
         "conv_ms": output["conv_ms"].sum(),
         "conv_%": 100 * output["conv_ms"].sum() / total_ms if total_ms else 0.0,
-        "native_conv_ms": output["native_conv_ms"].sum(),
-        "native_conv_%": 100 * output["native_conv_ms"].sum() / total_ms
+        "conv3d_ops_nn_conv_ms": output["conv3d_ops_nn_conv_ms"].sum(),
+        "conv3d_ops_nn_conv_%": 100 * output["conv3d_ops_nn_conv_ms"].sum() / total_ms
         if total_ms
         else 0.0,
         "fconv_ms": output["fconv_ms"].sum(),
@@ -652,7 +652,7 @@ def shape_performance(
     dtype: str,
     shape_intensities: dict[str, float],
 ) -> pd.DataFrame:
-    """Return the union of native and Fconv shapes and their throughput."""
+    """Return the union of conv3d_ops_nn and Fconv shapes and their throughput."""
     throughput = grouped.pivot(
         index=[GROUP_COL, BIAS_COL],
         columns=KERNEL_COL,
@@ -661,18 +661,18 @@ def shape_performance(
     times = grouped.pivot(
         index=[GROUP_COL, BIAS_COL], columns=KERNEL_COL, values="time_us",
     ).reindex(index=throughput.index, columns=SUPPORTED_KERNELS)
-    speedup = throughput[FCONV_KERNEL_NAME] / throughput[NATIVE_KERNEL_NAME]
-    speedup = speedup.where(throughput[NATIVE_KERNEL_NAME] > 0)
+    speedup = throughput[FCONV_KERNEL_NAME] / throughput[CONV3D_OPS_NN_KERNEL_NAME]
+    speedup = speedup.where(throughput[CONV3D_OPS_NN_KERNEL_NAME] > 0)
     output = pd.DataFrame(
         {
             "dtype": [dtype_display_name(dtype)] * len(throughput),
             "shape": throughput.index.get_level_values(GROUP_COL),
             "has_bias": throughput.index.get_level_values(BIAS_COL),
             "arithmetic_intensity": throughput.index.get_level_values(GROUP_COL).map(shape_intensities),
-            "native_tflops": throughput[NATIVE_KERNEL_NAME].to_numpy(),
+            "conv3d_ops_nn_tflops": throughput[CONV3D_OPS_NN_KERNEL_NAME].to_numpy(),
             "fconv_tflops": throughput[FCONV_KERNEL_NAME].to_numpy(),
             "speedup": speedup.to_numpy(),
-            "native_time_us": times[NATIVE_KERNEL_NAME].to_numpy(),
+            "conv3d_ops_nn_time_us": times[CONV3D_OPS_NN_KERNEL_NAME].to_numpy(),
             "fconv_time_us": times[FCONV_KERNEL_NAME].to_numpy(),
         }
     )
@@ -777,7 +777,7 @@ def plot_merged_trace(
     axis.legend(loc="upper left", markerscale=4)
 
     paired = shape_performance(grouped, dtype, shape_intensities).dropna(
-        subset=["native_tflops", "fconv_tflops", "speedup"]
+        subset=["conv3d_ops_nn_tflops", "fconv_tflops", "speedup"]
     )
     positive_speedups = paired[
         np.isfinite(paired["speedup"]) & (paired["speedup"] > 0)
@@ -844,7 +844,7 @@ def main() -> int:
     dtypes = selected_dtypes(args.dtype)
     experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
-        roots = analysis_roots(experiments_dir, args.native_experiments_dir)
+        roots = analysis_roots(experiments_dir, args.conv3d_ops_nn_experiments_dir)
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
         return 2

@@ -174,7 +174,7 @@ fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER_SCRIPT="${SCRIPT_DIR}/run_i2v.py"
-# Freeze the Fconv label once; native runs always use experiments_native.
+# Freeze the Fconv label once; conv3d_ops_nn runs always use experiments_conv3d_ops_nn.
 if [[ "${FCONV_ENABLE}" == 1 ]]; then
     # This metadata process must not load the bridge or capture its stdout logs.
     if ! COMMIT_LABEL="$(FCONV_ENABLE=0 python3 "${SCRIPT_DIR}/../artifact_paths.py")"; then

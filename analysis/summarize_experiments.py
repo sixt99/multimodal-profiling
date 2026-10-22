@@ -8,7 +8,7 @@ from pathlib import Path
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from artifact_paths import (
-    add_native_arguments, analysis_roots, discover_files,
+    add_conv3d_ops_nn_arguments, analysis_roots, discover_files,
     experiments_dir as default_experiments_dir,
 )
 
@@ -23,14 +23,14 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Defaults to experiments_<commit_label>. Fconv directory searched recursively for run.json files.",
     )
-    add_native_arguments(parser)
+    add_conv3d_ops_nn_arguments(parser)
     return parser.parse_args()
 
 
 def fconv_mode(manifest: dict[str, object]) -> str:
     fconv = manifest.get("fconv")
     value = fconv.get("FCONV_ENABLE") if isinstance(fconv, dict) else None
-    return "Fconv" if str(value).strip().casefold() in {"1", "true", "yes", "on"} else "native"
+    return "Fconv" if str(value).strip().casefold() in {"1", "true", "yes", "on"} else "conv3d_ops_nn"
 
 
 def profiler_mode(manifest: dict[str, object]) -> str:
@@ -76,7 +76,7 @@ def main() -> int:
     args = parse_args()
     experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
-        roots = analysis_roots(experiments_dir, args.native_experiments_dir, include_native=not args.no_native)
+        roots = analysis_roots(experiments_dir, args.conv3d_ops_nn_experiments_dir, include_conv3d_ops_nn=not args.no_conv3d_ops_nn)
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
         return 2

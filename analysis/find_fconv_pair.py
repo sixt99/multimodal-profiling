@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact_paths import add_native_arguments, analysis_roots, discover_files, experiments_dir as default_experiments_dir
+from artifact_paths import add_conv3d_ops_nn_arguments, analysis_roots, discover_files, experiments_dir as default_experiments_dir
 from analysis.analyse_end2end import fconv_setting, normalized_manifest
 
 
@@ -64,9 +64,9 @@ def main() -> int:
     parser.add_argument(
         "--experiments-dir",
         type=Path,
-        help="Fconv directory to search (default: the run's parent, or current commit for a native run)",
+        help="Fconv directory to search (default: the run's parent, or current commit for a conv3d_ops_nn run)",
     )
-    add_native_arguments(parser)
+    add_conv3d_ops_nn_arguments(parser)
     args = parser.parse_args()
 
     run_dir = args.run_dir.resolve()
@@ -77,9 +77,9 @@ def main() -> int:
         if enabled is None:
             raise ValueError(f"{run_dir}/run.json has an unrecognized FCONV_ENABLE value")
         source = args.experiments_dir or (
-            default_experiments_dir() if run_dir.parent.name == "experiments_native" else run_dir.parent
+            default_experiments_dir() if run_dir.parent.name == "experiments_conv3d_ops_nn" else run_dir.parent
         )
-        roots = analysis_roots(source, args.native_experiments_dir, include_native=not args.no_native)
+        roots = analysis_roots(source, args.conv3d_ops_nn_experiments_dir, include_conv3d_ops_nn=not args.no_conv3d_ops_nn)
         match_key = normalized_manifest(manifest, recorded_run_dir(manifest, run_dir))
         identity = experiment_identity(manifest)
     except (OSError, ValueError) as error:

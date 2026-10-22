@@ -32,7 +32,7 @@ def _tensors(row, side):
     return result
 
 
-def native_layout_assignments(rows, native_positions, name_col="Op Name", type_col="OP Type"):
+def conv3d_ops_nn_layout_assignments(rows, conv3d_ops_nn_positions, name_col="Op Name", type_col="OP Type"):
     """Return exclusive conversion assignments and ambiguous convolution positions.
 
     Examine only offsets -3,-2,-1,+1. Before a convolution, a conversion's
@@ -51,7 +51,7 @@ def native_layout_assignments(rows, native_positions, name_col="Op Name", type_c
                 or str(row.get(name_col, "")).strip().casefold() in {"conv3dv2", "fconv"})
 
     owners = {}
-    assignments = {int(i): set() for i in native_positions}
+    assignments = {int(i): set() for i in conv3d_ops_nn_positions}
     for position in assignments:
         conv = rows[position]
         for neighbour in (position - 3, position - 2, position - 1, position + 1):

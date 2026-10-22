@@ -1,7 +1,7 @@
 # Multimodal profiling on Ascend
 
 This repository benchmarks video-generation workloads on Ascend, with a focus
-on comparing native `Conv3DV2` kernels against
+on comparing conv3d_ops_nn `Conv3DV2` kernels against
 [Fconv](https://github.com/huawei-cpl-zurich/ops-nn-fconv-9.1.0). It includes
 repeatable image-to-video sweeps, `msprof` collection, analysis scripts, and a
 few standalone examples.
@@ -28,7 +28,7 @@ It should print `True`.
 - `analysis/` contains the trace and end-to-end analysis scripts.
 - `examples/` contains smaller vLLM-Omni, Diffusers, SGLang, and Helios examples.
 - `experiments_<commit_label>/` contains Fconv runs for that revision.
-- `experiments_native/` contains reusable native inference runs.
+- `experiments_conv3d_ops_nn/` contains reusable conv3d_ops_nn inference runs.
 - `results_<commit_label>/` contains generated plots and CSV summaries.
 
 Experiment and result directories are ignored by Git.
@@ -144,7 +144,7 @@ python3 -m unittest tests.test_fconv
 
 Source both CANN environment scripts again in each new shell before using
 Fconv. With `FCONV_ENABLE=1`, the sweep loads the bridge and routes supported
-`Conv3d` calls to the installed operator; unsupported shapes use native
+`Conv3d` calls to the installed operator; unsupported shapes use conv3d_ops_nn
 `Conv3d`.
 
 ## Image-to-video benchmark
@@ -167,7 +167,7 @@ passes `torch_dtype=torch.float32` to
 `torch.float16` or `torch.bfloat16` to study FP16 or BF16; Fconv supports all
 three dtypes.
 
-Run the native baseline:
+Run the conv3d_ops_nn baseline:
 
 ```bash
 ASCEND_RT_VISIBLE_DEVICES=0 \
@@ -193,7 +193,7 @@ it does not change which package is installed.
 All boolean environment variables use `0` for disabled and `1` for enabled.
 The sweep defaults to `FCONV_ENABLE=1` and `ENABLE_MSPROF=1`. It loads the
 bridge automatically, so you can also launch it directly with
-`bash benchmark/run_i2v_sweep.sh`. Set `FCONV_ENABLE=0` for a native baseline.
+`bash benchmark/run_i2v_sweep.sh`. Set `FCONV_ENABLE=0` for a conv3d_ops_nn baseline.
 `REPETITIONS` must be a positive integer.
 
 Useful options:
@@ -206,7 +206,7 @@ ENABLE_CPU_OFFLOAD=1
 ENABLE_TORCH_PROFILER=0
 ```
 
-Each run gets its own timestamped directory under `experiments_native/` when
+Each run gets its own timestamped directory under `experiments_conv3d_ops_nn/` when
 `FCONV_ENABLE=0` (the default), or `experiments_<commit_label>/` when enabled, containing `run.json`, the
 generated video, and any profiler output. The sweep prints progress as it runs
 and continues if one configuration fails.
@@ -236,9 +236,9 @@ RUNNER=/path/to/image_to_video.py bash benchmark/run_i2v_sweep.sh
 
 ## Artifact directories
 
-Native inference runs use `experiments_native/`, independently of the Fconv
+conv3d_ops_nn inference runs use `experiments_conv3d_ops_nn/`, independently of the Fconv
 commit. Fconv-enabled runs use `experiments_<commit_label>/`. The default
-`SKIP_EXISTING=1` reuses completed native experiments with the same benchmark
+`SKIP_EXISTING=1` reuses completed conv3d_ops_nn experiments with the same benchmark
 parameters and profiler settings across Fconv commits. `SKIP_EXISTING=0` forces
 a rerun; requests to retain the complete msprof export also rerun.
 
@@ -246,29 +246,29 @@ Set the Fconv label for a sweep and subsequent analysis:
 
 ```bash
 export COMMIT_LABEL=c5ad48fd6b8d
-FCONV_ENABLE=0 bash benchmark/run_i2v_sweep.sh  # experiments_native/
+FCONV_ENABLE=0 bash benchmark/run_i2v_sweep.sh  # experiments_conv3d_ops_nn/
 FCONV_ENABLE=1 bash benchmark/run_i2v_sweep.sh  # experiments_c5ad48fd6b8d/
 ```
 
 If unset, the label comes from `FCONV_GIT_COMMIT`, then the HEAD of
 `FCONV_SOURCE_PATH` (default: the sibling `ops-nn-fconv-9.1.0` checkout).
-Full 40-character SHAs are shortened to 12 characters. Native runs do not need
+Full 40-character SHAs are shortened to 12 characters. conv3d_ops_nn runs do not need
 a label or a Fconv checkout. The sweep exports `FCONV_SOURCE_PATH`; set it to
 the actual source checkout for Fconv runs, or supply `COMMIT_LABEL` explicitly.
 
 The trace and histogram scripts take `--fconv-experiments-dir` and
-`--native-experiments-dir`. Native runs default to the sibling
-`experiments_native/` directory. Results go to `results_<label>/` for the
+`--conv3d_ops_nn-experiments-dir`. conv3d_ops_nn runs default to the sibling
+`experiments_conv3d_ops_nn/` directory. Results go to `results_<label>/` for the
 selected Fconv dataset, even when HEAD has changed. For example:
 
 ```bash
-python3 analysis/analyse_traces.py --fconv-experiments-dir experiments_c5ad48fd6b8d --native-experiments-dir experiments_native
+python3 analysis/analyse_traces.py --fconv-experiments-dir experiments_c5ad48fd6b8d --conv3d_ops_nn-experiments-dir experiments_conv3d_ops_nn
 python3 analysis/analyse_end2end.py --experiments-dir experiments_c5ad48fd6b8d
 ```
 
 The end-to-end, experiment summary, and pair-finder scripts retain
-`--experiments-dir`, `--native-experiments-dir`, and `--no-native`. When finding the
-Fconv counterpart of a shared native run, select its revision explicitly with
+`--experiments-dir`, `--conv3d_ops_nn-experiments-dir`, and `--no-conv3d_ops_nn`. When finding the
+Fconv counterpart of a shared conv3d_ops_nn run, select its revision explicitly with
 `analysis/find_fconv_pair.py RUN --experiments-dir experiments_<label>`.
 End-to-end comparisons still require matching experiment metadata and explicit
 convolution bias settings; sharing a folder does not relax those checks. Keep
@@ -277,7 +277,7 @@ baselines representative of the same hardware, software, and benchmark settings.
 The individual inference benchmark's `--experiments-dir` overrides run storage.
 Explicit analysis output paths override the defaults.
 CSV paths for shared runs are relative to the selected experiments directory,
-so they may start with `../experiments_native/`.
+so they may start with `../experiments_conv3d_ops_nn/`.
 
 ## Sweep individual convolution shapes
 
@@ -303,7 +303,7 @@ Each invocation writes:
 
 - `results_<commit_label>/fconv_sweep/<timestamp>/shapes_FP32.csv` (and BF16/FP16
   files for the dtypes present), with columns
-  `dtype,shape,has_bias,arithmetic_intensity,native_tflops,fconv_tflops,speedup,native_time_us,fconv_time_us`.
+  `dtype,shape,has_bias,arithmetic_intensity,conv3d_ops_nn_tflops,fconv_tflops,speedup,conv3d_ops_nn_time_us,fconv_time_us`.
 - `experiments_<commit_label>/fconv_sweep/<timestamp>/sweep.log` with all case
   outputs separated by `-----`, plus `run.json` recording commands and failures.
 
@@ -314,34 +314,34 @@ run the executable with the corresponding built and installed Fconv package.
 Run from your configured CANN environment; the sweep inherits it.
 Update the Fconv checkout too: the sweep uses its bridge shape checks directly.
 Unsupported shapes are skipped with a reason in `sweep.log` and `run.json`;
-their CSV timings stay empty. Supported shapes run both native and Fconv.
+their CSV timings stay empty. Supported shapes run both conv3d_ops_nn and Fconv.
 
 Use the CSV sweep here as the main benchmark entry point. The older
 Fconv-repository benchmark runners and bundled text shape list have been removed.
 
-Pass `--catlass` to also benchmark CATLASS for BF16/FP16. Build its optional
-plugin using `conv/fconv/examples/catlass/README.md` in the Fconv checkout,
-set `FCONV_CATLASS_LIBRARY`, and rebuild the example first. CATLASS uses its fixed
+Pass `--conv3d_catlass` to also benchmark conv3d_catlass for BF16/FP16. Build its optional
+plugin using `conv/fconv/examples/conv3d_catlass/README.md` in the Fconv checkout,
+set `FCONV_CONV3D_CATLASS_LIBRARY`, and rebuild the example first. conv3d_catlass uses its fixed
 default tiles; measured time includes input/weight layout packing and output
-unpacking on the device. Bias presence follows each CSV case. CATLASS is checked
-against Native with the same tolerances as Fconv, independently of Fconv's own
+unpacking on the device. Bias presence follows each CSV case. conv3d_catlass is checked
+against conv3d_ops_nn with the same tolerances as Fconv, independently of Fconv's own
 correctness status. FP32 prints an unavailable message and retains its original CSV
-schema. BF16/FP16 files gain `catlass_tflops`, `catlass_time_us`, and
-`catlass_speedup`, plus `catlass_correctness`, `catlass_mismatches`,
-`catlass_mismatch_percent`, `catlass_matches`, `catlass_max_abs_error`, and
-`catlass_l2_error` only with this flag. `speedup` remains Native/Fconv time;
-`catlass_speedup` is CATLASS/Fconv time. Unsupported CATLASS cases keep these
+schema. BF16/FP16 files gain `conv3d_catlass_tflops`, `conv3d_catlass_time_us`, and
+`conv3d_catlass_speedup`, plus `conv3d_catlass_correctness`, `conv3d_catlass_mismatches`,
+`conv3d_catlass_mismatch_percent`, `conv3d_catlass_matches`, `conv3d_catlass_max_abs_error`, and
+`conv3d_catlass_l2_error` only with this flag. `speedup` remains conv3d_ops_nn/Fconv time;
+`conv3d_catlass_speedup` is conv3d_catlass/Fconv time. Unsupported conv3d_catlass cases keep these
 fields blank with the reason in `sweep.log`.
 The executable also prints each packing/kernel/unpacking stage time and the
-configured Cube-core task counts. Rebuild the executable and V2 CATLASS plugin
-before using these checks. CATLASS numerical failures retain timings and mark
+configured Cube-core task counts. Rebuild the executable and V2 conv3d_catlass plugin
+before using these checks. conv3d_catlass numerical failures retain timings and mark
 the case failed.
 
 `analysis/analyse_traces.py` analyzes only profiler `op_summary*.csv` files. It
 does not read or merge the sweep's `shapes_*.csv` benchmark results.
 
 The sweep reads each row's `has_bias` and passes `--bias` or `--no-bias` to
-the executable for both native and Fconv. Values are case-insensitive:
+the executable for both conv3d_ops_nn and Fconv. Values are case-insensitive:
 `True`/`1`/`yes` enable bias, and `False`/`0`/`no` disable it. Missing or blank
 values default to no bias; other values raise an error. Output CSVs preserve
 the selected setting. Bias uses the input dtype, matching the executable's
@@ -349,8 +349,8 @@ default. Use a rebuilt executable supporting these flags. Older sweep results
 produced without bias remain no-bias measurements and require rerunning to
 measure bias-enabled performance.
 
-Both throughputs come from the executable's native/Fconv comparison, and speedup
-is `fconv_tflops / native_tflops`. Arithmetic intensity uses FLOPs per tensor
+Both throughputs come from the executable's conv3d_ops_nn/Fconv comparison, and speedup
+is `fconv_tflops / conv3d_ops_nn_tflops`. Arithmetic intensity uses FLOPs per tensor
 element, matching the analysis CSVs. Results are saved after each shape.
 CSVs include `correctness`, `mismatches`, `mismatch_percent`, `matches`,
 `max_abs_error`, and `l2_error`. `error_code` preserves the reported operator
@@ -371,7 +371,7 @@ validate inputs and print commands without running or writing files.
 Compare convolution kernels and matched shapes:
 
 ```bash
-python3 analysis/analyse_traces.py --fconv-experiments-dir experiments_c5ad48fd6 --native-experiments-dir experiments_native
+python3 analysis/analyse_traces.py --fconv-experiments-dir experiments_c5ad48fd6 --conv3d_ops_nn-experiments-dir experiments_conv3d_ops_nn
 ```
 
 You can restrict this to one dtype with `--dtype BF16` or `--dtype FP32`.
@@ -381,10 +381,10 @@ Use `--shapes-csv PATH` to choose another CSV path.
 Generate histogram views of the same trace data:
 
 ```bash
-python3 analysis/analyse_trace_histograms.py --fconv-experiments-dir experiments_c5ad48fd6 --native-experiments-dir experiments_native
+python3 analysis/analyse_trace_histograms.py --fconv-experiments-dir experiments_c5ad48fd6 --conv3d_ops_nn-experiments-dir experiments_conv3d_ops_nn
 ```
 
-Compare matching native and Fconv runs:
+Compare matching conv3d_ops_nn and Fconv runs:
 
 ```bash
 python3 analysis/analyse_end2end.py --experiments-dir experiments_c5ad48fd6
@@ -400,7 +400,7 @@ python3 analysis/analyse_end2end.py --experiments-dir experiments_c5ad48fd6 --ma
 The end-to-end script matches runs with the same model and generation settings.
 Its total time is the sum of the hardware-operation durations reported by
 `msprof`, not wall-clock time. Convolution time is shown as a percentage of
-that total. Both analysis scripts use the same conservative native layout
+that total. Both analysis scripts use the same conservative conv3d_ops_nn layout
 attribution: inspect three rows before and one after each convolution, require
 `TransData` in the task name, and match the physical shape, format, and dtype
 of the conversion output to a convolution input (or the conversion input to
@@ -437,11 +437,11 @@ All generated plots and CSV files default to the `results_<commit_label>/`
 directory matching the selected `experiments_<commit_label>/` input. Use the scripts'
 output options to choose different paths.
 
-Shape CSVs for all dtypes include `native_time_us` and `fconv_time_us` in
+Shape CSVs for all dtypes include `conv3d_ops_nn_time_us` and `fconv_time_us` in
 microseconds. Trace analysis reports the arithmetic mean duration per occurrence
 for each shape and bias setting, including the same attributed layout overhead
 as the throughput calculation. Standalone sweeps use the executable’s reported
 event timings (converted from milliseconds). Missing or failed measurements
 leave time cells empty. Regenerate existing CSVs to obtain the new columns.
 
-CATLASS comparison supports BF16/FP16 with bias only. With `--catlass`, no-bias CSV cases print an unsupported message, retain Native/Fconv measurements, and leave CATLASS fields blank. The sweep reads `has_bias` from each CSV row; missing bias information defaults to true. CATLASS headers are used without patching.
+conv3d_catlass comparison supports BF16/FP16 with bias only. With `--conv3d_catlass`, no-bias CSV cases print an unsupported message, retain conv3d_ops_nn/Fconv measurements, and leave conv3d_catlass fields blank. The sweep reads `has_bias` from each CSV row; missing bias information defaults to true. conv3d_catlass headers are used without patching.

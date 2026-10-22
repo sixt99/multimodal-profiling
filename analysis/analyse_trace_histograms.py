@@ -24,8 +24,8 @@ def parse_args() -> argparse.Namespace:
         help="Fconv runs (default: experiments_<commit_label>).",
     )
     parser.add_argument(
-        "--native-experiments-dir", type=Path, metavar="DIR",
-        help="Native runs (default: sibling experiments_native directory).",
+        "--conv3d_ops_nn-experiments-dir", type=Path, metavar="DIR",
+        help="conv3d_ops_nn runs (default: sibling experiments_conv3d_ops_nn directory).",
     )
     parser.add_argument("--output", type=Path, metavar="PATH", help="Plot path; dtype suffix added.")
     parser.add_argument(
@@ -72,8 +72,8 @@ def paired_speedups(grouped):
         return traces.pd.Series(dtype=float)
 
     paired = throughput_by_kernel.dropna(subset=list(traces.SUPPORTED_KERNELS))
-    paired = paired[paired[traces.NATIVE_KERNEL_NAME] > 0]
-    return paired[traces.FCONV_KERNEL_NAME] / paired[traces.NATIVE_KERNEL_NAME]
+    paired = paired[paired[traces.CONV3D_OPS_NN_KERNEL_NAME] > 0]
+    return paired[traces.FCONV_KERNEL_NAME] / paired[traces.CONV3D_OPS_NN_KERNEL_NAME]
 
 
 def max_normalized_weights(values, bins):
@@ -164,7 +164,7 @@ def main() -> int:
     dtypes = traces.selected_dtypes(args.dtype)
     experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
-        roots = analysis_roots(experiments_dir, args.native_experiments_dir)
+        roots = analysis_roots(experiments_dir, args.conv3d_ops_nn_experiments_dir)
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
         return 2

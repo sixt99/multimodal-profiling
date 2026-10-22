@@ -42,5 +42,5 @@ if enabled == "1" and not is_benchmark_driver and not is_multiprocessing_helper:
         enable_conv3d_patch()
     except Exception as error:
         # Python swallows ordinary sitecustomize exceptions and runs the script.
-        # Exit explicitly so a broken bridge cannot produce a native benchmark.
+        # Exit explicitly so a broken bridge cannot produce a conv3d_ops_nn benchmark.
         sys.exit(f"Cannot enable Fconv: {error}")

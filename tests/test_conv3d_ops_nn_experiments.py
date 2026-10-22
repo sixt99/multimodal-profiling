@@ -17,7 +17,7 @@ from analysis import analyse_end2end, find_fconv_pair, summarize_experiments
 from benchmark import run_i2v
 
 
-class NativeExperimentsTests(unittest.TestCase):
+class conv3d_ops_nnExperimentsTests(unittest.TestCase):
     def test_all_analysis_parsers_accept_shared_directory_options(self):
         # Exercise plotting CLIs even on hosts without pandas/matplotlib.
         for name in ('analyse_traces', 'analyse_trace_histograms', 'analyse_end2end', 'summarize_experiments'):
@@ -26,25 +26,25 @@ class NativeExperimentsTests(unittest.TestCase):
             parser = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'parse_args')
             dtypes = {'FP32': 'FLOAT', 'BF16': 'BF16', 'FP16': 'FP16'}
             namespace = {'argparse': argparse, 'Path': Path, '__file__': str(file),
-                         'add_native_arguments': paths.add_native_arguments,
+                         'add_conv3d_ops_nn_arguments': paths.add_conv3d_ops_nn_arguments,
                          'CLI_DTYPE_TO_PROFILER_DTYPE': dtypes, 'DEFAULT_BINS': 150,
                          'traces': SimpleNamespace(CLI_DTYPE_TO_PROFILER_DTYPE=dtypes)}
             exec(compile(ast.Module(body=[parser], type_ignores=[]), str(file), 'exec'), namespace)
-            with self.subTest(script=name), patch.object(sys, 'argv', [name, '--native-experiments-dir', '/baseline']):
+            with self.subTest(script=name), patch.object(sys, 'argv', [name, '--conv3d_ops_nn-experiments-dir', '/baseline']):
                 args = namespace['parse_args']()
-                self.assertEqual(args.native_experiments_dir, Path('/baseline'))
+                self.assertEqual(args.conv3d_ops_nn_experiments_dir, Path('/baseline'))
             if name in ('analyse_traces', 'analyse_trace_histograms'):
                 with patch.object(sys, 'argv', [name, '--fconv-experiments-dir', '/fconv']):
                     self.assertEqual(namespace['parse_args']().fconv_experiments_dir, Path('/fconv'))
-                for removed in ('--show', '--no-native', '--experiments-dir', '--paired-shapes-csv', '--print-shapes', '--print_shapes'):
+                for removed in ('--show', '--no-conv3d_ops_nn', '--experiments-dir', '--paired-shapes-csv', '--print-shapes', '--print_shapes'):
                     with self.subTest(script=name, removed=removed), \
                          patch.object(sys, 'argv', [name, removed]), \
                          contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
                         namespace['parse_args']()
                     self.assertEqual(error.exception.code, 2)
             else:
-                with patch.object(sys, 'argv', [name, '--no-native']):
-                    self.assertTrue(namespace['parse_args']().no_native)
+                with patch.object(sys, 'argv', [name, '--no-conv3d_ops_nn']):
+                    self.assertTrue(namespace['parse_args']().no_conv3d_ops_nn)
 
     def make_run(self, root, timestamp, enabled, duration=30, **extra):
         run = root / timestamp
@@ -70,44 +70,44 @@ class NativeExperimentsTests(unittest.TestCase):
                              'Output Shapes': '1,32,1,32,12', 'Task Duration(us)': duration})
         return run
 
-    def test_routing_and_native_skip_ignore_fconv_revision(self):
+    def test_routing_and_conv3d_ops_nn_skip_ignore_fconv_revision(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(paths, 'REPO_DIR', Path(tmp)):
             with patch.dict(os.environ, {'FCONV_ENABLE': '0', 'COMMIT_LABEL': '../unused'}, clear=True):
-                self.assertEqual(paths.run_experiments_dir(), Path(tmp) / 'experiments_native')
+                self.assertEqual(paths.run_experiments_dir(), Path(tmp) / 'experiments_conv3d_ops_nn')
             with patch.dict(os.environ, {'FCONV_ENABLE': '1', 'COMMIT_LABEL': 'abc'}, clear=True):
                 self.assertEqual(paths.run_experiments_dir(), Path(tmp) / 'experiments_abc')
-            native = self.make_run(Path(tmp) / 'experiments_native', '20261012_150721_662445Z', 0)
+            conv3d_ops_nn = self.make_run(Path(tmp) / 'experiments_conv3d_ops_nn', '20261012_150721_662445Z', 0)
             identity = run_i2v.experiment_identity(
                 parameters={'model': '/models/model', 'height': 32, 'width': 32},
                 msprof_enabled=True, torch_profiler_enabled=False,
                 fconv_environment={'FCONV_ENABLE': '0', 'FCONV_GIT_COMMIT': 'new'})
-            self.assertEqual(run_i2v.find_completed_run(native.parent, identity), native / 'run.json')
+            self.assertEqual(run_i2v.find_completed_run(conv3d_ops_nn.parent, identity), conv3d_ops_nn / 'run.json')
             changed = dict(identity, parameters={**identity['parameters'], 'width': 64})
-            self.assertIsNone(run_i2v.find_completed_run(native.parent, changed))
+            self.assertIsNone(run_i2v.find_completed_run(conv3d_ops_nn.parent, changed))
 
     def test_discovery_deduplicates_roots_and_override(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source = root / 'experiments_abc'
             source.mkdir()
-            native = root / 'experiments_native'
-            native.mkdir()
-            (native / 'op_summary_test.csv').touch()
-            self.assertEqual(paths.analysis_roots(source), [source, native])
-            self.assertEqual(paths.analysis_roots(source, include_native=False), [source])
-            self.assertEqual(paths.analysis_roots(native), [native])
-            self.assertEqual(len(paths.discover_files([root, native], 'op_summary*.csv')), 1)
+            conv3d_ops_nn = root / 'experiments_conv3d_ops_nn'
+            conv3d_ops_nn.mkdir()
+            (conv3d_ops_nn / 'op_summary_test.csv').touch()
+            self.assertEqual(paths.analysis_roots(source), [source, conv3d_ops_nn])
+            self.assertEqual(paths.analysis_roots(source, include_conv3d_ops_nn=False), [source])
+            self.assertEqual(paths.analysis_roots(conv3d_ops_nn), [conv3d_ops_nn])
+            self.assertEqual(len(paths.discover_files([root, conv3d_ops_nn], 'op_summary*.csv')), 1)
             with self.assertRaises(FileNotFoundError):
                 paths.analysis_roots(source, root / 'missing')
 
     def test_failed_or_running_experiments_are_not_comparison_candidates(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            native = self.make_run(root, '20261012_150721_662445Z', 0)
+            conv3d_ops_nn = self.make_run(root, '20261012_150721_662445Z', 0)
             failed = self.make_run(root, '20261012_151555_411680Z', 1, status='failed', return_code=1)
             self.make_run(root, '20261012_151556_411680Z', 1, status='running', return_code=None)
-            self.assertEqual([run.directory for run in analyse_end2end.discover_runs(root)], [native])
-            with patch.object(sys, 'argv', ['find_fconv_pair', str(native), '--no-native']), \
+            self.assertEqual([run.directory for run in analyse_end2end.discover_runs(root)], [conv3d_ops_nn])
+            with patch.object(sys, 'argv', ['find_fconv_pair', str(conv3d_ops_nn), '--no-conv3d_ops_nn']), \
                  contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(find_fconv_pair.main(), 1)
             self.assertNotIn(str(failed), out.getvalue())
@@ -116,13 +116,13 @@ class NativeExperimentsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source = root / 'experiments_old'
-            native = self.make_run(source, '20261012_150721_662445Z', 0, 30)
+            conv3d_ops_nn = self.make_run(source, '20261012_150721_662445Z', 0, 30)
             fconv = self.make_run(source, '20261012_151555_411680Z', 1, 10)
-            content = (native / 'run.json').read_bytes()
-            moved = root / 'experiments_native' / native.name
+            content = (conv3d_ops_nn / 'run.json').read_bytes()
+            moved = root / 'experiments_conv3d_ops_nn' / conv3d_ops_nn.name
             moved.parent.mkdir()
-            native.rename(moved)
-            self.assertFalse(native.exists())
+            conv3d_ops_nn.rename(moved)
+            self.assertFalse(conv3d_ops_nn.exists())
             self.assertTrue(fconv.exists())
             self.assertEqual((moved / 'run.json').read_bytes(), content)
             runs = [run for directory in paths.analysis_roots(source) for run in analyse_end2end.discover_runs(directory)]
@@ -131,7 +131,7 @@ class NativeExperimentsTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 rows = analyse_end2end.build_comparisons(runs, source)
             self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0]['run'], f'../experiments_native/{native.name}')
+            self.assertEqual(rows[0]['run'], f'../experiments_conv3d_ops_nn/{conv3d_ops_nn.name}')
             self.assertAlmostEqual(rows[0]['end2end_speedup'], 3)
             with patch.object(sys, 'argv', ['analyse_end2end', '--experiments-dir', str(source)]), \
                  patch.object(paths, 'REPO_DIR', root), patch.object(analyse_end2end, 'plot_comparisons'), \

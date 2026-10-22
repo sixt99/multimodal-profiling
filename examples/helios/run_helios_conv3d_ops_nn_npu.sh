@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CONTAINER_NAME="${CONTAINER_NAME:-helios-native-mounted-exp}"
-HELIOS_REPO="${HELIOS_REPO:-/workspace/Helios-native-prepared}"
+CONTAINER_NAME="${CONTAINER_NAME:-helios-conv3d_ops_nn-mounted-exp}"
+HELIOS_REPO="${HELIOS_REPO:-/workspace/Helios-conv3d_ops_nn-prepared}"
 MODEL_PATH="${MODEL_PATH:-/data/weights/Helios-Distilled}"
 TRANSFORMER_PATH="${TRANSFORMER_PATH:-$MODEL_PATH}"
-OUTPUT_FOLDER="${OUTPUT_FOLDER:-/workspace/output_helios/native_cli}"
+OUTPUT_FOLDER="${OUTPUT_FOLDER:-/workspace/output_helios/conv3d_ops_nn_cli}"
 PROMPT="${PROMPT:-A fish is swimming in a small bowl.}"
 NUM_FRAMES="${NUM_FRAMES:-33}"
 GUIDANCE_SCALE="${GUIDANCE_SCALE:-1.0}"

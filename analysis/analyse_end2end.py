@@ -16,26 +16,26 @@ from pathlib import Path
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from artifact_paths import (
-    add_native_arguments, analysis_roots,
+    add_conv3d_ops_nn_arguments, analysis_roots,
     experiments_dir as default_experiments_dir, relative_path, results_dir,
 )
 
 from analysis.trace_shapes import canonical_convolution_shape, convolution_has_bias
 
 
-from analysis.layout_overhead import native_layout_assignments
+from analysis.layout_overhead import conv3d_ops_nn_layout_assignments
 
 
 RUN_DIRECTORY_RE = re.compile(r"\d{8}_\d{6}_\d{6}Z")
 PROFILER_DIRECTORY_RE = re.compile(r"PROF_.+")
-NATIVE_KERNEL_NAME = "Conv3DV2"
+CONV3D_OPS_NN_KERNEL_NAME = "Conv3DV2"
 FCONV_KERNEL_NAME = "Fconv"
 METRICS = (
     "total_ms",
     "conv_ms",
     "conv_%",
-    "native_conv_ms",
-    "native_conv_%",
+    "conv3d_ops_nn_conv_ms",
+    "conv3d_ops_nn_conv_%",
     "fconv_ms",
     "fconv_%",
 )
@@ -86,7 +86,7 @@ def parse_args() -> argparse.Namespace:
             "instead of plotting individual experiment configurations."
         ),
     )
-    add_native_arguments(parser)
+    add_conv3d_ops_nn_arguments(parser)
     return parser.parse_args()
 
 
@@ -131,7 +131,7 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
     fconv = normalized.get("fconv")
     if isinstance(fconv, dict):
         fconv.pop("FCONV_ENABLE", None)
-        # Build provenance should not prevent an otherwise identical native
+        # Build provenance should not prevent an otherwise identical conv3d_ops_nn
         # run from being paired with its Fconv-enabled counterpart.
         fconv.pop("FCONV_GIT_COMMIT", None)
         fconv = {key: value for key, value in fconv.items() if value is not None}
@@ -213,11 +213,11 @@ def discover_runs(experiments_dir: Path) -> list[Run]:
     return runs
 
 
-def find_column(fieldnames: list[str], alternatives: tuple[str, ...], path: Path) -> str:
-    for name in alternatives:
+def find_column(fieldnames: list[str], candidates: tuple[str, ...], path: Path) -> str:
+    for name in candidates:
         if name in fieldnames:
             return name
-    raise ValueError(f"{path} is missing one of these columns: {alternatives}")
+    raise ValueError(f"{path} is missing one of these columns: {candidates}")
 
 
 @lru_cache(maxsize=None)
@@ -238,9 +238,9 @@ def _analyze_trace(
         rows = list(reader)
 
     durations: list[float] = []
-    native_positions: list[int] = []
+    conv3d_ops_nn_positions: list[int] = []
     fconv_positions: list[int] = []
-    native_name = NATIVE_KERNEL_NAME.casefold()
+    conv3d_ops_nn_name = CONV3D_OPS_NN_KERNEL_NAME.casefold()
     fconv_name = FCONV_KERNEL_NAME.casefold()
 
     for position, row in enumerate(rows):
@@ -251,43 +251,43 @@ def _analyze_trace(
         durations.append(duration)
         op_name = str(row.get(name_col) or "").strip().casefold()
         op_type = str(row.get(type_col) or "").strip().casefold()
-        if op_name == native_name or op_type == native_name:
-            native_positions.append(position)
+        if op_name == conv3d_ops_nn_name or op_type == conv3d_ops_nn_name:
+            conv3d_ops_nn_positions.append(position)
         if op_name == fconv_name or op_type == fconv_name:
             fconv_positions.append(position)
 
-    assignments, ambiguous = native_layout_assignments(rows, native_positions, name_col, type_col)
+    assignments, ambiguous = conv3d_ops_nn_layout_assignments(rows, conv3d_ops_nn_positions, name_col, type_col)
     overhead_positions = set().union(*assignments.values()) if assignments else set()
 
     total_us = sum(durations)
-    native_us = sum(durations[position] for position in native_positions)
-    native_us += sum(durations[position] for position in overhead_positions)
+    conv3d_ops_nn_us = sum(durations[position] for position in conv3d_ops_nn_positions)
+    conv3d_ops_nn_us += sum(durations[position] for position in overhead_positions)
     fconv_us = sum(durations[position] for position in fconv_positions)
-    conv_us = native_us + fconv_us
+    conv_us = conv3d_ops_nn_us + fconv_us
     stats = {
         "total_ms": total_us / 1e3,
         "conv_ms": conv_us / 1e3,
         "conv_%": 100 * conv_us / total_us if total_us else 0.0,
-        "native_conv_ms": native_us / 1e3,
-        "native_conv_%": 100 * native_us / total_us if total_us else 0.0,
+        "conv3d_ops_nn_conv_ms": conv3d_ops_nn_us / 1e3,
+        "conv3d_ops_nn_conv_%": 100 * conv3d_ops_nn_us / total_us if total_us else 0.0,
         "fconv_ms": fconv_us / 1e3,
         "fconv_%": 100 * fconv_us / total_us if total_us else 0.0,
     }
 
     convolution_stats: dict[str, dict[tuple[str, bool], float]] = {
-        NATIVE_KERNEL_NAME: defaultdict(float),
+        CONV3D_OPS_NN_KERNEL_NAME: defaultdict(float),
         FCONV_KERNEL_NAME: defaultdict(float),
     }
-    native_position_set = set(native_positions)
+    conv3d_ops_nn_position_set = set(conv3d_ops_nn_positions)
     fconv_position_set = set(fconv_positions)
-    counts = {NATIVE_KERNEL_NAME: Counter(), FCONV_KERNEL_NAME: Counter()}
-    for position in sorted(native_position_set | fconv_position_set):
+    counts = {CONV3D_OPS_NN_KERNEL_NAME: Counter(), FCONV_KERNEL_NAME: Counter()}
+    for position in sorted(conv3d_ops_nn_position_set | fconv_position_set):
         if position in ambiguous:
             continue
         row = rows[position]
         kernel = (
-            NATIVE_KERNEL_NAME
-            if position in native_position_set
+            CONV3D_OPS_NN_KERNEL_NAME
+            if position in conv3d_ops_nn_position_set
             else FCONV_KERNEL_NAME
         )
         try:
@@ -298,7 +298,7 @@ def _analyze_trace(
         except ValueError:
             continue
         duration_us = durations[position]
-        if kernel == NATIVE_KERNEL_NAME:
+        if kernel == CONV3D_OPS_NN_KERNEL_NAME:
             duration_us += sum(durations[i] for i in assignments[position])
         convolution_stats[kernel][shape] += duration_us / 1e3
         counts[kernel][shape] += 1
@@ -332,14 +332,14 @@ def summarize_run(run: Run) -> tuple[list[Path], dict[str, float]]:
     summaries = [summarize_trace(path) for path in trace_paths]
     total_ms = sum(summary["total_ms"] for summary in summaries)
     conv_ms = sum(summary["conv_ms"] for summary in summaries)
-    native_ms = sum(summary["native_conv_ms"] for summary in summaries)
+    conv3d_ops_nn_ms = sum(summary["conv3d_ops_nn_conv_ms"] for summary in summaries)
     fconv_ms = sum(summary["fconv_ms"] for summary in summaries)
     return trace_paths, {
         "total_ms": total_ms,
         "conv_ms": conv_ms,
         "conv_%": 100 * conv_ms / total_ms if total_ms else 0.0,
-        "native_conv_ms": native_ms,
-        "native_conv_%": 100 * native_ms / total_ms if total_ms else 0.0,
+        "conv3d_ops_nn_conv_ms": conv3d_ops_nn_ms,
+        "conv3d_ops_nn_conv_%": 100 * conv3d_ops_nn_ms / total_ms if total_ms else 0.0,
         "fconv_ms": fconv_ms,
         "fconv_%": 100 * fconv_ms / total_ms if total_ms else 0.0,
     }
@@ -348,12 +348,12 @@ def summarize_run(run: Run) -> tuple[list[Path], dict[str, float]]:
 def convolution_durations(trace_paths: list[Path]) -> dict[str, dict[tuple[str, bool], float]]:
     """Return milliseconds grouped by kernel, canonical shape and explicit bias presence."""
     result: dict[str, dict[tuple[str, bool], float]] = {
-        NATIVE_KERNEL_NAME: defaultdict(float),
+        CONV3D_OPS_NN_KERNEL_NAME: defaultdict(float),
         FCONV_KERNEL_NAME: defaultdict(float),
     }
     for path in trace_paths:
         trace_stats = analyze_trace(path)[1]
-        for kernel in (NATIVE_KERNEL_NAME, FCONV_KERNEL_NAME):
+        for kernel in (CONV3D_OPS_NN_KERNEL_NAME, FCONV_KERNEL_NAME):
             for shape, duration_ms in trace_stats[kernel].items():
                 result[kernel][shape] += duration_ms
 
@@ -365,7 +365,7 @@ def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
     """Compare per-call performance; percentages use all convolution/operation time."""
     measurements = []
     for paths, kernel, stats in (
-        (before_traces, NATIVE_KERNEL_NAME, before_stats),
+        (before_traces, CONV3D_OPS_NN_KERNEL_NAME, before_stats),
         (after_traces, FCONV_KERNEL_NAME, after_stats),
     ):
         counts = Counter()
@@ -377,11 +377,11 @@ def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
                 durations[shape] += duration
         measurements.append((counts, durations, stats))
 
-    _, native_durations, _ = measurements[0]
-    # The Native convolution-time denominator is shared by every shape, so
+    _, conv3d_ops_nn_durations, _ = measurements[0]
+    # The conv3d_ops_nn convolution-time denominator is shared by every shape, so
     # sorting summed durations also sorts their proportions (including layout).
     ordered = sorted(eligible_shapes,
-                     key=lambda shape: (-native_durations[shape], shape))[:5]
+                     key=lambda shape: (-conv3d_ops_nn_durations[shape], shape))[:5]
     result = []
     for shape, has_bias in ordered:
         key = shape, has_bias
@@ -392,7 +392,7 @@ def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
         # Direct-convolution equivalent FLOPs, consistent for both implementations.
         flops = 2 * prod(output) * prod(weights[1:])
         entry = {"shape": shape, "has_bias": has_bias}
-        for label, (counts, durations, stats) in zip(("native", "fconv"), measurements):
+        for label, (counts, durations, stats) in zip(("conv3d_ops_nn", "fconv"), measurements):
             count, duration = counts[key], durations[key]
             mean_ms = duration / count
             entry[label] = {
@@ -401,7 +401,7 @@ def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
                 "conv_percent": 100 * duration / stats["conv_ms"] if stats["conv_ms"] else 0.0,
                 "total_percent": 100 * duration / stats["total_ms"] if stats["total_ms"] else 0.0,
             }
-        entry["speedup"] = (entry["native"]["mean_ms"] / entry["fconv"]["mean_ms"]
+        entry["speedup"] = (entry["conv3d_ops_nn"]["mean_ms"] / entry["fconv"]["mean_ms"]
                             if entry["fconv"]["mean_ms"] > 0 else None)
         result.append(entry)
     return result
@@ -411,12 +411,12 @@ def print_top_convolution_shapes(row):
     print(f"  {row['model']} | {row['_experiment_label']}", flush=True)
     print(
         "  Matched convolution time: "
-        f"native={row['conv_ms']:.3f} ms, Fconv={row['fconv_conv_ms']:.3f} ms, "
+        f"conv3d_ops_nn={row['conv_ms']:.3f} ms, Fconv={row['fconv_conv_ms']:.3f} ms, "
         f"speedup={row['conv_speedup']:.3f}x",
         flush=True,
     )
     print(
-        f"  Total operation time: native={row['total_ms']:.3f} ms, "
+        f"  Total operation time: conv3d_ops_nn={row['total_ms']:.3f} ms, "
         f"Fconv={row['fconv_total_ms']:.3f} ms, "
         f"speedup={row['end2end_speedup']:.3f}x",
         flush=True,
@@ -426,7 +426,7 @@ def print_top_convolution_shapes(row):
         speedup_text = f"{speedup:.3f}x" if speedup is not None else "N/A"
         display_shape = entry['shape'].replace(' -> ', ', ', 1)
         print(f"    {index}. {display_shape} | bias={entry['has_bias']} | speedup={speedup_text}", flush=True)
-        for label in ('native', 'fconv'):
+        for label in ('conv3d_ops_nn', 'fconv'):
             stats = entry[label]
             throughput = stats['tflops']
             throughput_text = f"{throughput:.3f}" if throughput is not None else "N/A"
@@ -437,17 +437,17 @@ def print_top_convolution_shapes(row):
 
 
 def restrict_to_eligible_convolutions(
-    stats: dict[str, float], native_ms: float, fconv_ms: float
+    stats: dict[str, float], conv3d_ops_nn_ms: float, fconv_ms: float
 ) -> None:
     """Keep convolution metrics only for shapes run by both implementations."""
-    conv_ms = native_ms + fconv_ms
+    conv_ms = conv3d_ops_nn_ms + fconv_ms
     total_ms = stats["total_ms"]
     stats.update(
         {
             "conv_ms": conv_ms,
             "conv_%": 100 * conv_ms / total_ms if total_ms else 0.0,
-            "native_conv_ms": native_ms,
-            "native_conv_%": 100 * native_ms / total_ms if total_ms else 0.0,
+            "conv3d_ops_nn_conv_ms": conv3d_ops_nn_ms,
+            "conv3d_ops_nn_conv_%": 100 * conv3d_ops_nn_ms / total_ms if total_ms else 0.0,
             "fconv_ms": fconv_ms,
             "fconv_%": 100 * fconv_ms / total_ms if total_ms else 0.0,
         }
@@ -485,14 +485,14 @@ def comparison_row(before: Run, after: Run, experiments_dir: Path) -> dict[str, 
     after_traces, after_stats = summarize_run(after)
     before_durations = convolution_durations(before_traces)
     after_durations = convolution_durations(after_traces)
-    before_shapes = set(before_durations[NATIVE_KERNEL_NAME])
+    before_shapes = set(before_durations[CONV3D_OPS_NN_KERNEL_NAME])
     after_shapes = set(after_durations[FCONV_KERNEL_NAME])
     eligible_shapes = before_shapes & after_shapes
     if not eligible_shapes:
         raise ValueError("pair has no matching shapes and bias settings executed by both Conv3DV2 and Fconv")
     after_only_shapes = after_shapes - before_shapes
     before_eligible_ms = sum(
-        before_durations[NATIVE_KERNEL_NAME][shape] for shape in eligible_shapes
+        before_durations[CONV3D_OPS_NN_KERNEL_NAME][shape] for shape in eligible_shapes
     )
     after_eligible_ms = sum(
         after_durations[FCONV_KERNEL_NAME][shape] for shape in eligible_shapes
@@ -554,7 +554,7 @@ def build_comparisons(
                 row = comparison_row(before, after, experiments_dir)
                 rows.append(row)
                 print(
-                    f"-------\nMatched pair {len(rows)}: native: {before.directory} "
+                    f"-------\nMatched pair {len(rows)}: conv3d_ops_nn: {before.directory} "
                     f"Fconv: {after.directory}",
                     flush=True,
                 )
@@ -660,7 +660,7 @@ def plot_comparisons(
                 [float(row["conv_%"]) for row in ordered],
                 bins=bin_edges[0],
                 alpha=0.65,
-                label="Native",
+                label="conv3d_ops_nn",
             )
             conv_share_axis.hist(
                 [float(row["fconv_conv_%"]) for row in ordered],
@@ -763,7 +763,7 @@ def plot_comparisons(
             markersize=7,
             linestyle="none",
             zorder=2,
-            label="Native",
+            label="conv3d_ops_nn",
         )
         conv_share_axis.plot(
             x_positions,
@@ -826,7 +826,7 @@ def main() -> int:
         return 2
     experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
-        roots = analysis_roots(experiments_dir, args.native_experiments_dir, include_native=not args.no_native)
+        roots = analysis_roots(experiments_dir, args.conv3d_ops_nn_experiments_dir, include_conv3d_ops_nn=not args.no_conv3d_ops_nn)
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
         return 2

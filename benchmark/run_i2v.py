@@ -125,7 +125,7 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     )
     parser.add_argument(
         "--experiments-dir", type=Path,
-        help="Override the default experiments_native (FCONV_ENABLE=0) or experiments_<commit_label> directory.",
+        help="Override the default experiments_conv3d_ops_nn (FCONV_ENABLE=0) or experiments_<commit_label> directory.",
     )
     return parser, parser.parse_args()
 
@@ -160,12 +160,12 @@ def normalize_fconv_environment(fconv: object) -> dict[str, object]:
     values = fconv if isinstance(fconv, dict) else {}
     normalized = {name: values.get(name) for name in FCONV_ENVIRONMENT_NAMES}
 
-    # An unset FCONV_ENABLE and FCONV_ENABLE=0 select the same native path.
+    # An unset FCONV_ENABLE and FCONV_ENABLE=0 select the same conv3d_ops_nn path.
     enabled = normalized["FCONV_ENABLE"]
     enabled_text = str(enabled).strip() if enabled is not None else ""
     if enabled_text in {"", "0"}:
         normalized["FCONV_ENABLE"] = "0"
-        # Fconv build/options do not affect native inference; retain allocator settings.
+        # Fconv build/options do not affect conv3d_ops_nn inference; retain allocator settings.
         for name in FCONV_ENVIRONMENT_NAMES:
             if name.startswith("FCONV_") and name != "FCONV_ENABLE":
                 normalized[name] = None

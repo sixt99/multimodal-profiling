@@ -4,7 +4,7 @@ This folder captures the exact setup that worked for running
 [PKU-YuanGroup/Helios](https://github.com/PKU-YuanGroup/Helios) on Ascend A3 in
 two modes:
 
-1. Native Helios `infer_helios.py` on `torch_npu`
+1. conv3d_ops_nn Helios `infer_helios.py` on `torch_npu`
 2. `vLLM-Omni v0.18.0` using the upstream Helios offline example
 
 The model weights were placed on the A3 host at:
@@ -15,10 +15,10 @@ The model weights were placed on the A3 host at:
 
 Current prepared code locations on a3:
 
-- native Helios repo inside container `helios-exp`:
+- conv3d_ops_nn Helios repo inside container `helios-exp`:
   - `/workspace/Helios`
-- host-copied native Helios repo used for the fresh re-verification:
-  - `/workspace/Helios-native-prepared`
+- host-copied conv3d_ops_nn Helios repo used for the fresh re-verification:
+  - `/workspace/Helios-conv3d_ops_nn-prepared`
 - working `vLLM-Omni` repo inside container `helios-omni18-ipc-exp`:
   - `/workspace/vllm-omni`
 
@@ -28,7 +28,7 @@ Current host-side weight location on a3:
 
 ## What Was Required
 
-### Native `torch_npu`
+### conv3d_ops_nn `torch_npu`
 
 Upstream Helios is CUDA-oriented. We had to patch three files:
 
@@ -37,7 +37,7 @@ Upstream Helios is CUDA-oriented. We had to patch three files:
 - `helios/diffusers_version/scheduling_helios_diffusers.py`
 
 The patch is provided as
-[helios_native_npu.patch](./helios_native_npu.patch).
+[helios_conv3d_ops_nn_npu.patch](./helios_conv3d_ops_nn_npu.patch).
 
 The patch does three important things:
 
@@ -48,7 +48,7 @@ The patch does three important things:
 Two operational details also mattered:
 
 - source CANN and ATB env scripts before running Helios
-- mount `/data` into the native container; otherwise `/data/weights/Helios-Distilled`
+- mount `/data` into the conv3d_ops_nn container; otherwise `/data/weights/Helios-Distilled`
   is invisible and Diffusers falls back to a network lookup
 
 Dependencies we actually needed on top of the base Ascend image:
@@ -64,7 +64,7 @@ Dependencies we actually needed on top of the base Ascend image:
   - `antlr4-python3-runtime`
   - `wcwidth`
 
-Important native flag detail:
+Important conv3d_ops_nn flag detail:
 
 - set both `--base_model_path` and `--transformer_path` to the local weight path
 - setting only `--base_model_path` still leaves `--transformer_path` on the
@@ -102,13 +102,13 @@ Dependencies we actually needed on top of the base Ascend image:
   - `janus`
   - `cache-dit`
 
-## Native Helios Setup
+## conv3d_ops_nn Helios Setup
 
 Use a container that can see `/data/weights`. This is the minimum working shape:
 
 ```bash
 docker run -d \
-  --name helios-native-mounted-exp \
+  --name helios-conv3d_ops_nn-mounted-exp \
   --privileged \
   --net=host \
   --ipc=host \
@@ -130,11 +130,11 @@ Inside the container:
 
 ```bash
 cd /home/$USER
-git clone https://github.com/PKU-YuanGroup/Helios.git Helios-native-prepared
-cd Helios-native-prepared
-git apply /path/to/helios_native_npu.patch
+git clone https://github.com/PKU-YuanGroup/Helios.git Helios-conv3d_ops_nn-prepared
+cd Helios-conv3d_ops_nn-prepared
+git apply /path/to/helios_conv3d_ops_nn_npu.patch
 
-# The fresh native container also needed these user-space packages.
+# The fresh conv3d_ops_nn container also needed these user-space packages.
 python3 -m pip install \
   accelerate==1.12.0 \
   omegaconf==2.3.0 \
@@ -149,11 +149,11 @@ python3 -m pip install \
 Then run the host-side launcher from this folder:
 
 ```bash
-CONTAINER_NAME=helios-native-data-exp \
-HELIOS_REPO=/workspace/Helios-native-prepared \
+CONTAINER_NAME=helios-conv3d_ops_nn-data-exp \
+HELIOS_REPO=/workspace/Helios-conv3d_ops_nn-prepared \
 MODEL_PATH=/data/weights/Helios-Distilled \
 TRANSFORMER_PATH=/data/weights/Helios-Distilled \
-bash examples/helios/run_helios_native_npu.sh
+bash examples/helios/run_helios_conv3d_ops_nn_npu.sh
 ```
 
 ## `vLLM-Omni` Setup
@@ -207,19 +207,19 @@ bash examples/helios/run_helios_vllm_omni_npu.sh
 
 ## Sanity Commands
 
-Native Helios uses the current CLI names:
+conv3d_ops_nn Helios uses the current CLI names:
 
 - `--base_model_path`
 - `--output_folder`
 
 not the older `--model_path` / `--output_dir` pair.
 
-For a quick native smoke test:
+For a quick conv3d_ops_nn smoke test:
 
 ```bash
 PROMPT="A fish is swimming in a small bowl." \
 NUM_FRAMES=33 \
-bash examples/helios/run_helios_native_npu.sh
+bash examples/helios/run_helios_conv3d_ops_nn_npu.sh
 ```
 
 For a ~10 second `vLLM-Omni` run:
@@ -238,14 +238,14 @@ If you want to reuse the current experiment state instead of rebuilding:
 
 - host weights:
   - `/data/weights/Helios-Distilled`
-- native patched Helios checkout:
+- conv3d_ops_nn patched Helios checkout:
   - container `helios-exp`
   - repo path `/workspace/Helios`
-- native fresh re-verification container:
-  - container `helios-native-data-exp`
-  - repo path `/workspace/Helios-native-prepared`
+- conv3d_ops_nn fresh re-verification container:
+  - container `helios-conv3d_ops_nn-data-exp`
+  - repo path `/workspace/Helios-conv3d_ops_nn-prepared`
   - verified output:
-    - `/workspace/output_helios/native_reverify_data_weights/0000_t2v_1780491371.mp4`
+    - `/workspace/output_helios/conv3d_ops_nn_reverify_data_weights/0000_t2v_1780491371.mp4`
 - working `vLLM-Omni` checkout:
   - container `helios-omni18-ipc-exp`
   - repo path `/workspace/vllm-omni`

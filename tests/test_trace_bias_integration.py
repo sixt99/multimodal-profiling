@@ -62,9 +62,9 @@ class TraceBiasIntegrationTests(unittest.TestCase):
                 paired = {row['has_bias']: row for row in matched}
                 self.assertAlmostEqual(float(paired['True']['speedup']), 3)
                 self.assertAlmostEqual(float(paired['False']['speedup']), 4)
-                self.assertAlmostEqual(float(paired['True']['native_time_us']), 45)
+                self.assertAlmostEqual(float(paired['True']['conv3d_ops_nn_time_us']), 45)
                 self.assertAlmostEqual(float(paired['True']['fconv_time_us']), 15)
-                self.assertAlmostEqual(float(paired['False']['native_time_us']), 20)
+                self.assertAlmostEqual(float(paired['False']['conv3d_ops_nn_time_us']), 20)
                 self.assertAlmostEqual(float(paired['False']['fconv_time_us']), 5)
                 self.assertEqual(sorted(histograms.paired_speedups(histograms.aggregate_shape_throughput(frame))), [3, 4])
             # Render and inspect actual scatter legends and paired offsets.
@@ -80,23 +80,23 @@ class TraceBiasIntegrationTests(unittest.TestCase):
             self.assertTrue((root / 'plot.png').is_file())
             traces.plt.close('all')
 
-    def test_plot_entrypoints_read_explicit_native_and_fconv_directories(self):
+    def test_plot_entrypoints_read_explicit_conv3d_ops_nn_and_fconv_directories(self):
         from analysis import analyse_traces as traces, analyse_trace_histograms as histograms
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            source, native = root / 'experiments_test', root / 'baseline'
+            source, conv3d_ops_nn = root / 'experiments_test', root / 'baseline'
             source.mkdir()
-            native.mkdir()
+            conv3d_ops_nn.mkdir()
             original = self.make_csv(root)
             with original.open() as handle:
                 rows = list(csv.DictReader(handle))
-            for directory, kernel in ((source, 'Fconv'), (native, 'Conv3DV2')):
+            for directory, kernel in ((source, 'Fconv'), (conv3d_ops_nn, 'Conv3DV2')):
                 with (directory / 'op_summary_test.csv').open('w') as handle:
                     writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
                     writer.writeheader()
                     writer.writerows(row for row in rows if row['OP Type'] == kernel)
             argv = ['analysis', '--fconv-experiments-dir', str(source),
-                    '--native-experiments-dir', str(native), '--dtype', 'FP32', '--output', str(root / 'plot.png')]
+                    '--conv3d_ops_nn-experiments-dir', str(conv3d_ops_nn), '--dtype', 'FP32', '--output', str(root / 'plot.png')]
             with patch.object(sys, 'argv', argv), \
                  patch.object(traces, 'results_dir', return_value=root / 'results'), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(traces.main(), 0)

@@ -28,18 +28,18 @@ def write_trace(path, rows):
 class BiasPairingTests(unittest.TestCase):
     def test_end2end_keeps_both_bias_categories_and_rejects_mismatches(self):
         cases = [([True, False], [True, False]), ([True], [False]), ([False], [True])]
-        for native_biases, fconv_biases in cases:
-            with self.subTest(native=native_biases, fconv=fconv_biases), tempfile.TemporaryDirectory() as tmp:
+        for conv3d_ops_nn_biases, fconv_biases in cases:
+            with self.subTest(conv3d_ops_nn=conv3d_ops_nn_biases, fconv=fconv_biases), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 runs = []
-                for enabled, biases in enumerate((native_biases, fconv_biases)):
+                for enabled, biases in enumerate((conv3d_ops_nn_biases, fconv_biases)):
                     directory = root / str(enabled)
                     profiler = directory / 'PROF_test'
                     profiler.mkdir(parents=True)
                     kernel = 'Fconv' if enabled else 'Conv3DV2'
                     write_trace(profiler / 'op_summary_test.csv', [task(kernel, bias, 10 if enabled else 30) for bias in biases])
                     runs.append(Run(directory, (profiler,), {'parameters': {}}, enabled, 'same'))
-                if native_biases == fconv_biases:
+                if conv3d_ops_nn_biases == fconv_biases:
                     row = comparison_row(*runs, root)
                     self.assertEqual(row['unique_conv_shapes'], 2)
                     self.assertAlmostEqual(row['conv_speedup'], 3)
@@ -64,9 +64,9 @@ class BiasPairingTests(unittest.TestCase):
             after = Path(directory) / 'after.csv'
             write_trace(before, [task('Conv3DV2', True, 30)])
             write_trace(after, [task('Fconv', False, 6)])
-            native = convolution_durations([before])['Conv3DV2']
+            conv3d_ops_nn = convolution_durations([before])['Conv3DV2']
             fconv = convolution_durations([after])['Fconv']
-            self.assertFalse(native.keys() & fconv.keys())
+            self.assertFalse(conv3d_ops_nn.keys() & fconv.keys())
             self.assertAlmostEqual(analyze_trace(before)[0]['total_ms'], .030)
             self.assertAlmostEqual(analyze_trace(after)[0]['total_ms'], .006)
 
@@ -78,11 +78,11 @@ class BiasPairingTests(unittest.TestCase):
             path = Path(directory) / 'trace.csv'
             write_trace(path, rows)
             durations = convolution_durations([path])
-            native, fconv = durations['Conv3DV2'], durations['Fconv']
-            self.assertEqual(native.keys(), fconv.keys())
-            self.assertEqual(len(native), 2)
-            for key in native:
-                self.assertAlmostEqual(native[key], .030 if key[1] else .020)
+            conv3d_ops_nn, fconv = durations['Conv3DV2'], durations['Fconv']
+            self.assertEqual(conv3d_ops_nn.keys(), fconv.keys())
+            self.assertEqual(len(conv3d_ops_nn), 2)
+            for key in conv3d_ops_nn:
+                self.assertAlmostEqual(conv3d_ops_nn[key], .030 if key[1] else .020)
                 self.assertAlmostEqual(fconv[key], .008 if key[1] else .006)
             self.assertAlmostEqual(analyze_trace(path)[0]['total_ms'], .073)
 
@@ -111,7 +111,7 @@ class ThroughputBiasPairingTests(unittest.TestCase):
         functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
         namespace = {"pd": pd, "np": np, "GROUP_COL": "shape", "BIAS_COL": "has_bias",
                      "KERNEL_COL": "kernel", "SUPPORTED_KERNELS": ("Conv3DV2", "Fconv"),
-                     "NATIVE_KERNEL_NAME": "Conv3DV2", "FCONV_KERNEL_NAME": "Fconv",
+                     "CONV3D_OPS_NN_KERNEL_NAME": "Conv3DV2", "FCONV_KERNEL_NAME": "Fconv",
                      "dtype_display_name": lambda dtype: dtype}
         exec(compile(ast.Module(body=functions, type_ignores=[]), str(path), "exec"), namespace)
         rows = [{"shape": "same", "kernel": "Conv3DV2", "has_bias": True, "tflops": 2.0},
@@ -130,9 +130,9 @@ class ThroughputBiasPairingTests(unittest.TestCase):
         paired = performance(rows).set_index("has_bias")
         self.assertEqual(paired.loc[True, "speedup"], 3.0)
         self.assertEqual(paired.loc[False, "speedup"], 4.0)
-        self.assertEqual(paired.loc[True, "native_time_us"], 30.0)
+        self.assertEqual(paired.loc[True, "conv3d_ops_nn_time_us"], 30.0)
         self.assertEqual(paired.loc[True, "fconv_time_us"], 10.0)
-        self.assertEqual(paired.loc[False, "native_time_us"], 60.0)
+        self.assertEqual(paired.loc[False, "conv3d_ops_nn_time_us"], 60.0)
         self.assertEqual(paired.loc[False, "fconv_time_us"], 15.0)
 
 
