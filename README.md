@@ -10,11 +10,13 @@ with model weights available locally. Install the helper dependencies:
 
 ```bash
 python3 -m pip install -r requirements.txt
-export FCONV_SOURCE_PATH=/workspace/ops-nn-fconv-9.1.0
+export FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-$PWD/../ops-nn-fconv-9.1.0}"
+bash "$FCONV_SOURCE_PATH/conv/fconv/pytorch/setup.sh" # once: build and install Fconv
 source "$FCONV_SOURCE_PATH/conv/fconv/pytorch/setup.sh"
 ```
 
-Install Fconv first using its [setup instructions](../ops-nn-fconv-9.1.0/conv/fconv/pytorch/README.md).
+Fconv must be built and installed before building the comparison executable.
+`source` alone only loads its environment. See [setup instructions](../ops-nn-fconv-9.1.0/conv/fconv/pytorch/README.md).
 
 ## Inference sweeps
 

@@ -1,8 +1,11 @@
 # FlagGems Conv3D
 
-Requires a working CANN environment, PyTorch and `torch_npu`. From the profiling repo root:
+Requires CANN, PyTorch and `torch_npu`.
+First [build and install Fconv](../README.md); sourcing alone does not install it.
+Then, from the profiling repo root:
 
 ```bash
+export FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-$PWD/../ops-nn-fconv-9.1.0}"
 source "$FCONV_SOURCE_PATH/conv/fconv/pytorch/setup.sh"
 bash benchmark/convolution/build.sh
 python3 -m pip download --only-binary=:all: --dest ../flaggems-packages \
@@ -10,7 +13,7 @@ python3 -m pip download --only-binary=:all: --dest ../flaggems-packages \
   flag_gems 'flagtree==0.7.0+ascend3.5' decorator attrs psutil 'cann-shmem==1.6.0'
 bash benchmark/convolution/conv3d_flaggems/build.sh
 export FCONV_PYTHON="$PWD/build/conv3d_flaggems-venv/bin/python"
-./build/convolution/convolution_benchmark 1,32,3,3,18 16,32,3,3,3 1,16,1,1,16 bf16 --conv3d_flaggems
+./build/convolution/convolution_benchmark 1,1024,20,42,130 2048,1024,3,3,3 1,2048,18,40,128 bf16 --conv3d_flaggems
 ```
 
 Download on the target machine using the same Python version as the build.

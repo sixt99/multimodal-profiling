@@ -393,10 +393,16 @@ print('  conv3d_flaggems error statistics: elements=256, nonfinite errors=0, mea
     profiling=folder/'profiling'
     staged=profiling/'benchmark/convolution'
     shutil.copytree(examples,staged,ignore=shutil.ignore_patterns('__pycache__'))
+    other_vendor=cann/'opp/vendors/another_operator'
+    (other_vendor/'op_api/lib').mkdir(parents=True)
+    # An unrelated custom vendor must neither hide Fconv nor supply its library.
+    (other_vendor/'op_api/lib/libcust_opapi.so').write_text('not the Fconv library')
     build_env={**env,'ASCEND_HOME_PATH':str(cann),'ASCEND_OPP_PATH':str(cann/'opp'),
-               'ASCEND_CUSTOM_OPP_PATH':str(vendor)}
+               'ASCEND_CUSTOM_OPP_PATH':str(other_vendor)}
     subprocess.run(['bash',str(staged/'build.sh')],env=build_env,check=True,
                    stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    cache=(profiling/'build/convolution/CMakeCache.txt').read_text()
+    assert f'FCONV_LIBRARY:FILEPATH={vendor}/op_api/lib/libcust_opapi.so' in cache
     installed_exe=profiling/'build/convolution/convolution_benchmark'
     build_env.pop('FCONV_BENCHMARK_SOURCE',None)
     result=subprocess.run([str(installed_exe),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',

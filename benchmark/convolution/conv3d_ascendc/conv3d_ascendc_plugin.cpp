@@ -122,10 +122,12 @@ extern "C" int Conv3dAscendcRun(void* handle, void* x, void* w, void* y, void* b
     auto& p = *static_cast<Plan*>(handle);
     if (p.dtype == ACL_BF16)
         Conv3dKernel<bfloat16_t, float><<<p.grid.cores, nullptr, stream>>>(
-            (GM_ADDR)x, (GM_ADDR)w, (GM_ADDR)y, (GM_ADDR)b, p.tiling, p.grid);
+            static_cast<uint8_t*>(x), static_cast<uint8_t*>(w), static_cast<uint8_t*>(y),
+            static_cast<uint8_t*>(b), p.tiling, p.grid);
     else
         Conv3dKernel<half, half><<<p.grid.cores, nullptr, stream>>>(
-            (GM_ADDR)x, (GM_ADDR)w, (GM_ADDR)y, (GM_ADDR)b, p.tiling, p.grid);
+            static_cast<uint8_t*>(x), static_cast<uint8_t*>(w), static_cast<uint8_t*>(y),
+            static_cast<uint8_t*>(b), p.tiling, p.grid);
     return ACL_SUCCESS;
 }
 
