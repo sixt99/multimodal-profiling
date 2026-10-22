@@ -160,11 +160,6 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
                       double workTflops, float opsNnMs, bool ascendc = false)
 {
     const char* backend = ascendc ? "conv3d_ascendc" : "conv3d_catlass";
-    const char* debugValue = std::getenv("FCONV_BENCHMARK_DEBUG");
-    const bool debug = debugValue && std::strcmp(debugValue, "1") == 0;
-    const auto progress = [&](const char* stage) {
-        if (debug) std::cerr << "  * " << backend << " debug: " << stage << std::endl;
-    };
     if (dtype == ACL_FLOAT) {
         std::cout << "  * " << backend << " FP32 is not available.\n";
         return;
@@ -198,9 +193,7 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
         std::cout << "  * " << backend << " skipped: fixed tiling exceeds the documented L1 capacity.\n";
         return;
     }
-    progress("loading plugin");
     Library library(ascendc);
-    progress("plugin loaded");
     using Launch = int (*)(const int64_t*, const int64_t*, void*, void*, void*, void*, int, aclrtStream);
     Launch launch = nullptr;
     uint32_t info[4]{};
@@ -215,9 +208,7 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
         run = reinterpret_cast<Run>(dlsym(library.handle, "Conv3dAscendcRun"));
         destroy = reinterpret_cast<Destroy>(dlsym(library.handle, "Conv3dAscendcDestroy"));
         if (!prepare || !run || !destroy) throw std::runtime_error("Outdated conv3d_ascendc plugin");
-        progress("preparing SDK tiling");
         const int status = prepare(x.data(), w.data(), static_cast<int>(dtype), hasBias, &plan, info);
-        progress("SDK tiling returned");
         if (status == 2) {
             std::cout << "  * conv3d_ascendc skipped: SDK tiling does not support this shape.\n";
             return;
@@ -238,7 +229,6 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
 
 
     const int64_t ci1 = x[1] / 16, co1 = w[0] / 16;
-    progress("allocating buffers and preparing layout descriptors");
     Buffer packedInput(Elements(x) * 2), packedWeight(Elements(w) * 2);
     Buffer packedOutput(Elements(y) * 2), output(Elements(y) * 2);
     std::unique_ptr<Buffer> bias;
@@ -265,54 +255,29 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
     Permutation packWeight(weightView, weightPacked, {4, 2, 5, 6, 0, 1, 3});
     Permutation unpackOutput(outputPacked, outputView, {0, 2, 5, 1, 3, 4});
     Event start, inputStop, weightStop, kernelStop, stop;
-    progress("buffers and layout descriptors ready");
     float elapsed = 0;
     try {
         for (int iteration = 0; iteration < 3; ++iteration) {
-            // Diagnose only the first warm-up; keep measured calls unchanged.
-            const auto stage = [&](const char* message) {
-                if (iteration == 0) progress(message);
-            };
-            const auto finishStage = [&](const char* message) {
-                if (debug && iteration == 0) {
-                    progress(message);
-                    Check(aclrtSynchronizeStream(stream), "debug stage synchronize");
-                    progress("stage completed");
-                }
-            };
             // 0xffff is NaN in both FP16 and BF16: missing writes must fail
             // error statistics instead of accidentally reusing warm-up output.
-            stage("initializing output sentinel");
             Check(aclrtMemset(packedOutput.data, Elements(y) * 2, 0xff, Elements(y) * 2), "conv3d_catlass output sentinel");
-            stage("preparing input packing");
             packInput.Prepare();
-            stage("preparing weight packing");
             packWeight.Prepare();
-            stage("preparing output unpacking");
             unpackOutput.Prepare();
             if (iteration == 2) Check(aclrtRecordEvent(start.data, stream), "conv3d_catlass start event");
-            stage("launching input packing");
             packInput.Run(stream);
-            finishStage("waiting for input packing");
             if (iteration == 2) Check(aclrtRecordEvent(inputStop.data, stream), "conv3d_catlass input-pack event");
-            stage("launching weight packing");
             packWeight.Run(stream);
-            finishStage("waiting for weight packing");
             if (iteration == 2) Check(aclrtRecordEvent(weightStop.data, stream), "conv3d_catlass weight-pack event");
-            stage("launching convolution kernel");
             Check(ascendc ? run(plan, packedInput.data, packedWeight.data, packedOutput.data,
                                 bias ? bias->data : nullptr, stream)
                           : launch(x.data(), w.data(), packedInput.data, packedWeight.data,
                                    packedOutput.data, bias ? bias->data : nullptr, static_cast<int>(dtype), stream),
                   ascendc ? "conv3d_ascendc launch" : "conv3d_catlass launch");
-            finishStage("waiting for convolution kernel");
             if (iteration == 2) Check(aclrtRecordEvent(kernelStop.data, stream), "conv3d_catlass kernel event");
-            stage("launching output unpacking");
             unpackOutput.Run(stream);
-            finishStage("waiting for output unpacking");
             if (iteration == 2) Check(aclrtRecordEvent(stop.data, stream), "conv3d_catlass stop event");
             Check(aclrtSynchronizeStream(stream), "conv3d_catlass synchronize");
-            stage("first warm-up completed");
         }
         Check(aclrtEventElapsedTime(&elapsed, start.data, stop.data), "conv3d_catlass timing");
     } catch (...) {

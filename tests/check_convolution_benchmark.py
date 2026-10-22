@@ -290,23 +290,6 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
                 assert 'conv3d_ascendc time: 1 ms' in result.stdout
                 assert 'conv3d_ascendc error statistics: elements=256, nonfinite errors=0, mean abs error=0, variance abs error=0' in result.stdout
             assert result.stdout.index('\nconv3d_ascendc\n') < result.stdout.index('\nFconv\n')
-            assert ' debug: ' not in result.stderr
-    result=subprocess.run([str(executable),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',
-                           'bf16','--conv3d_ascendc'],
-                          env={**conv3d_catlass_env,'FCONV_CONV3D_ASCENDC_LIBRARY':str(library),
-                               'FCONV_BENCHMARK_DEBUG':'1'},text=True,capture_output=True)
-    assert result.returncode==0,result.stdout+result.stderr
-    stages=['loading plugin','plugin loaded','preparing SDK tiling','SDK tiling returned',
-            'allocating buffers and preparing layout descriptors','buffers and layout descriptors ready',
-            'initializing output sentinel','preparing input packing','preparing weight packing',
-            'preparing output unpacking','launching input packing','waiting for input packing',
-            'launching weight packing','waiting for weight packing','launching convolution kernel',
-            'waiting for convolution kernel','launching output unpacking','waiting for output unpacking',
-            'first warm-up completed']
-    offsets=[result.stderr.index('debug: '+stage+'\n') for stage in stages]
-    assert offsets==sorted(offsets),result.stderr
-    assert result.stderr.count('debug: stage completed\n')==4,result.stderr
-    assert 'conv3d_ascendc time: 1 ms' in result.stdout,result.stdout
     fake_python=folder/'fake_python'
     fake_python.write_text('''#!/usr/bin/env python3
 import os,sys,struct

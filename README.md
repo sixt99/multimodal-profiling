@@ -103,9 +103,6 @@ bash benchmark/convolution/conv3d_ascendc/build.sh
 export FCONV_CONV3D_ASCENDC_LIBRARY="$PWD/build/conv3d_ascendc-current/libconv3d_ascendc.so"
 ```
 
-For stalls, set `FCONV_BENCHMARK_DEBUG=1` on the benchmark command to print progress
-and synchronize each stage of the first warm-up.
-
 ### FlagGems
 
 Requires working PyTorch/`torch_npu`. Reuses an installed Ascend Triton compiler.
