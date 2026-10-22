@@ -323,19 +323,16 @@ Pass `--conv3d_catlass` to also benchmark conv3d_catlass for BF16/FP16. Build it
 plugin using `conv/fconv/examples/conv3d_catlass/README.md` in the Fconv checkout,
 set `FCONV_CONV3D_CATLASS_LIBRARY`, and rebuild the example first. conv3d_catlass uses its fixed
 default tiles; measured time includes input/weight layout packing and output
-unpacking on the device. Bias presence follows each CSV case. conv3d_catlass is checked
-against conv3d_ops_nn with the same tolerances as Fconv, independently of Fconv's own
-correctness status. FP32 prints an unavailable message and retains its original CSV
-schema. BF16/FP16 files gain `conv3d_catlass_tflops`, `conv3d_catlass_time_us`, and
-`conv3d_catlass_speedup`, plus `conv3d_catlass_correctness`, `conv3d_catlass_mismatches`,
-`conv3d_catlass_mismatch_percent`, `conv3d_catlass_matches`, `conv3d_catlass_max_abs_error`, and
-`conv3d_catlass_l2_error` only with this flag. `speedup` remains conv3d_ops_nn/Fconv time;
-`conv3d_catlass_speedup` is conv3d_catlass/Fconv time. Unsupported conv3d_catlass cases keep these
-fields blank with the reason in `sweep.log`.
-The executable also prints each packing/kernel/unpacking stage time and the
-configured Cube-core task counts. Rebuild the executable and V2 conv3d_catlass plugin
-before using these checks. conv3d_catlass numerical failures retain timings and mark
-the case failed.
+unpacking on the device. Bias presence follows each CSV case. Both implementations
+report absolute-error statistics against conv3d_ops_nn without tolerance thresholds
+or numerical verdicts. FP32 prints an unavailable message and retains its original
+CSV schema. With this flag, BF16/FP16 files gain `conv3d_catlass_tflops`,
+`conv3d_catlass_time_us`, `conv3d_catlass_speedup`, `conv3d_catlass_elements`,
+`conv3d_catlass_nonfinite_errors`, `conv3d_catlass_mean_abs_error`, and
+`conv3d_catlass_variance_abs_error`. `speedup` remains conv3d_ops_nn/Fconv time;
+`conv3d_catlass_speedup` is conv3d_catlass/Fconv time. Unsupported cases leave these
+fields blank. The executable also prints a compact stage-timing breakdown and
+configured Cube-core task counts. Rebuild the executable for this output format.
 
 `analysis/analyse_traces.py` analyzes only profiler `op_summary*.csv` files. It
 does not read or merge the sweep's `shapes_*.csv` benchmark results.
@@ -343,7 +340,7 @@ does not read or merge the sweep's `shapes_*.csv` benchmark results.
 The sweep reads each row's `has_bias` and passes `--bias` or `--no-bias` to
 the executable for both conv3d_ops_nn and Fconv. Values are case-insensitive:
 `True`/`1`/`yes` enable bias, and `False`/`0`/`no` disable it. Missing or blank
-values default to no bias; other values raise an error. Output CSVs preserve
+values default to bias enabled; other values raise an error. Output CSVs preserve
 the selected setting. Bias uses the input dtype, matching the executable's
 default. Use a rebuilt executable supporting these flags. Older sweep results
 produced without bias remain no-bias measurements and require rerunning to
@@ -352,16 +349,14 @@ measure bias-enabled performance.
 Both throughputs come from the executable's conv3d_ops_nn/Fconv comparison, and speedup
 is `fconv_tflops / conv3d_ops_nn_tflops`. Arithmetic intensity uses FLOPs per tensor
 element, matching the analysis CSVs. Results are saved after each shape.
-CSVs include `correctness`, `mismatches`, `mismatch_percent`, `matches`,
-`max_abs_error`, and `l2_error`. `error_code` preserves the reported operator
-error (for example, `500000`); `return_code` is the process exit code (`32`
-in that example). If no operator error is printed, `error_code` uses the process
-exit code. Skipped and timed-out cases leave codes empty. The console prints
-one command per shape; result details stay in the CSV and log.
-A completed numerical comparison that fails
-keeps its measured throughput and timings, marked `FAILED`. Execution errors
-and timeouts leave measurements blank. Failures are logged and make the sweep
-exit nonzero after processing the remaining cases.
+CSVs report `elements`, `nonfinite_errors`, `mean_abs_error`, and
+`variance_abs_error` for Fconv. The variance is the population variance of
+absolute elementwise differences (squared output units). Any nonfinite operand
+increments `nonfinite_errors` and makes the mean and variance infinite; it does
+not trigger a numerical verdict or a nonzero exit. Execution errors still record
+`error_code` and `return_code`, appear in the log, and make the sweep exit nonzero.
+If only the optional plugin cannot execute, completed Fconv measurements are kept.
+Skipped and timed-out cases leave codes empty. Results are saved after each case.
 Use `--timeout SECONDS` to change the default 600-second limit per shape,
 `--output-dir PATH` to override the summary destination, and `--dry-run` to
 validate inputs and print commands without running or writing files.

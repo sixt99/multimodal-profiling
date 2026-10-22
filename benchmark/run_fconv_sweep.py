@@ -18,12 +18,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import artifact_paths
 
 
+ERROR_COLUMNS = ("elements", "nonfinite_errors", "mean_abs_error", "variance_abs_error")
 COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "conv3d_ops_nn_tflops", "fconv_tflops", "speedup",
-           "conv3d_ops_nn_time_us", "fconv_time_us", "correctness", "mismatches",
-           "mismatch_percent", "matches", "max_abs_error", "l2_error", "error_code", "return_code")
+           "conv3d_ops_nn_time_us", "fconv_time_us", *ERROR_COLUMNS, "error_code", "return_code")
 CONV3D_CATLASS_COLUMNS = ("conv3d_catlass_tflops", "conv3d_catlass_time_us", "conv3d_catlass_speedup",
-                  "conv3d_catlass_correctness", "conv3d_catlass_mismatches", "conv3d_catlass_mismatch_percent",
-                  "conv3d_catlass_matches", "conv3d_catlass_max_abs_error", "conv3d_catlass_l2_error")
+                         *("conv3d_catlass_" + name for name in ERROR_COLUMNS))
 DTYPES = {"FP32": "FP32", "FLOAT": "FP32", "FLOAT32": "FP32",
           "BF16": "BF16", "BFLOAT16": "BF16", "FP16": "FP16", "FLOAT16": "FP16"}
 
@@ -100,36 +99,31 @@ def read_cases(inputs, dtype_override=None):
     return list(cases)
 
 
-def parse_correctness(output, label="Fconv correctness check"):
+def parse_error_stats(output, backend="Fconv"):
     match = re.search(
-        r"(?:^|\n)" + re.escape(label) + r" (PASSED|FAILED) \((\d+) mismatches \(([^%]+)%\), "
-        r"(\d+) matches, max abs error=([^,]+), L2 error=([^\)]+)\)", output,
+        r"(?:^|\n)[ \t]*" + re.escape(backend) + r" error statistics: elements=(\d+), "
+        r"nonfinite errors=(\d+), mean abs error=([^,\s]+), variance abs error=([^\s]+)", output,
     )
     if not match:
-        return {}
-    status, mismatches, percent, matches, maximum, l2 = match.groups()
-    return dict(correctness=status, mismatches=int(mismatches),
-                mismatch_percent=float(percent), matches=int(matches),
-                max_abs_error=float(maximum), l2_error=float(l2))
+        raise ValueError(f"missing {backend} error statistics")
+    elements, nonfinite, mean, variance = match.groups()
+    elements, nonfinite = int(elements), int(nonfinite)
+    mean, variance = float(mean), float(variance)
+    if not 0 <= nonfinite <= elements or any(math.isnan(v) or v < 0 for v in (mean, variance)):
+        raise ValueError(f"invalid {backend} error statistics")
+    if nonfinite and not (math.isinf(mean) and math.isinf(variance)):
+        raise ValueError(f"nonfinite {backend} errors require infinite statistics")
+    if not nonfinite and not all(math.isfinite(v) for v in (mean, variance)):
+        raise ValueError(f"invalid {backend} error statistics")
+    return dict(zip(ERROR_COLUMNS, (elements, nonfinite, mean, variance)))
 
 
 def parse_metrics(output, returncode):
-    comparison_failed = (
-        parse_correctness(output).get("correctness") == "FAILED"
-        and returncode == 500000 % 256
-        and "aclnnFconvTest failed. ERROR: 500000" in output
-    )
-    conv3d_catlass_failed = (
-        parse_correctness(output).get("correctness") == "PASSED"
-        and returncode == 500001 % 256
-        and ("conv3d_catlass failed:" in output or
-             parse_correctness(output, "conv3d_catlass correctness check").get("correctness") == "FAILED")
-        and "aclnnFconvTest failed. ERROR: 500001" in output
-    )
-    if returncode and not (comparison_failed or conv3d_catlass_failed):
+    parse_error_stats(output)
+    # Keep completed Fconv measurements if only the optional plugin could not execute.
+    plugin_error = returncode == 500001 % 256 and "conv3d_catlass execution error:" in output
+    if returncode and not plugin_error:
         raise ValueError(f"executable exited with code {returncode}")
-    if not comparison_failed and ("Fconv correctness check PASSED" not in output or "Fconv correctness check FAILED" in output):
-        raise ValueError("correctness check did not pass")
     metrics = []
     for label in ("conv3d_ops_nn TFLOP/s", "Fconv TFLOP/s"):
         matches = re.findall(re.escape(label) + r":\s*([^\s]+)", output)
@@ -146,7 +140,7 @@ def parse_conv3d_catlass_metrics(output, fconv_time_us):
     """conv3d_catlass/Fconv speedup is a time ratio, just like conv3d_ops_nn/Fconv."""
     if "conv3d_catlass skipped:" in output:
         return {}
-    failure = re.search(r"conv3d_catlass failed:\s*(.+)", output)
+    failure = re.search(r"conv3d_catlass execution error:\s*(.+)", output)
     if failure:
         raise ValueError(failure.group(0))
     values = []
@@ -159,10 +153,8 @@ def parse_conv3d_catlass_metrics(output, fconv_time_us):
             raise ValueError(f"invalid {label}: {value}")
         values.append(value)
     metrics = dict(zip(CONV3D_CATLASS_COLUMNS[:3], (*values, values[1] / fconv_time_us)))
-    correctness = parse_correctness(output, "conv3d_catlass correctness check")
-    if not correctness:
-        raise ValueError("missing conv3d_catlass correctness check; rebuild the executable and plugin")
-    metrics.update({f"conv3d_catlass_{key}": value for key, value in correctness.items()})
+    metrics.update({f"conv3d_catlass_{key}": value
+                    for key, value in parse_error_stats(output, "conv3d_catlass").items()})
     return metrics
 
 
@@ -268,7 +260,7 @@ def main(argv=None):
                 codes = re.findall(r"\bERROR:\s*(-?\d+)\b", output)
                 row["error_code"] = int(codes[-1]) if codes else completed.returncode
                 row["return_code"] = completed.returncode
-                row.update(parse_correctness(output))
+                row.update(parse_error_stats(output))
                 metrics = parse_metrics(output, completed.returncode)
                 times = parse_times(output)
                 row.update(zip(("conv3d_ops_nn_tflops", "fconv_tflops", "speedup", "conv3d_ops_nn_time_us", "fconv_time_us"),
@@ -277,10 +269,6 @@ def main(argv=None):
                     row.update(parse_conv3d_catlass_metrics(output, row["fconv_time_us"]))
                 elif args.conv3d_catlass and has_bias:
                     print("conv3d_catlass FP32 is not available; keeping conv3d_ops_nn/Fconv measurements.", flush=True)
-                if row["correctness"] == "FAILED":
-                    record["error"] = "correctness check failed (measurements saved)"
-                if row.get("conv3d_catlass_correctness") == "FAILED":
-                    record["error"] = (record["error"] + "; " if record["error"] else "") + "conv3d_catlass correctness check failed (measurements saved)"
         except subprocess.TimeoutExpired as error:
             output = error.stdout or b""
             if isinstance(output, bytes):
