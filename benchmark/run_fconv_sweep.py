@@ -24,7 +24,7 @@ COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "conv3d_ops_nn_
 OPTIONAL_COLUMNS = {
     backend: (f"{backend}_tflops", f"{backend}_time_us", f"{backend}_speedup",
               *(f"{backend}_{name}" for name in ERROR_COLUMNS))
-    for backend in ("conv3d_catlass", "conv3d_ascendc", "conv3d_flaggems")
+    for backend in ("conv3d_catlass", "conv3d_ascendc")
 }
 DTYPES = {"FP32": "FP32", "FLOAT": "FP32", "FLOAT32": "FP32",
           "BF16": "BF16", "BFLOAT16": "BF16", "FP16": "FP16", "FLOAT16": "FP16"}
@@ -169,7 +169,7 @@ def save_rows(rows, directory, backends=()):
         with temporary.open("w", newline="", encoding="utf-8") as handle:
             columns = COLUMNS
             for backend in backends:
-                if dtype != "FP32" or backend == "conv3d_flaggems":
+                if dtype != "FP32":
                     columns += OPTIONAL_COLUMNS[backend]
             writer = csv.DictWriter(handle, fieldnames=columns)
             writer.writeheader()
@@ -208,9 +208,8 @@ def main(argv=None):
     parser.add_argument("--output-dir", type=Path, help="Override the results subdirectory")
     parser.add_argument("--timeout", type=float, default=600, help="Seconds per shape (default: 600)")
     parser.add_argument("--dry-run", action="store_true", help="Validate and print commands without running or writing files")
-    parser.add_argument("--conv3d_catlass", action="store_true", help="Also benchmark conv3d_catlass for BF16/FP16 with bias (FP32 and no-bias are unavailable)")
-    parser.add_argument("--conv3d_ascendc", action="store_true", help="Also benchmark the official Ascend C Conv3D API (BF16/FP16)")
-    parser.add_argument("--conv3d_flaggems", action="store_true", help="Also benchmark FlagGems (requires Ascend FlagTree/Triton and FlagGems)")
+    parser.add_argument("--catlass", dest="conv3d_catlass", action="store_true", help="Also benchmark conv3d_catlass for BF16/FP16 with bias (FP32 and no-bias are unavailable)")
+    parser.add_argument("--ascendc", dest="conv3d_ascendc", action="store_true", help="Also benchmark the official Ascend C Conv3D API (BF16/FP16)")
     args = parser.parse_args(argv)
     optional = {name: getattr(args, name) for name in OPTIONAL_COLUMNS}
     if not math.isfinite(args.timeout) or args.timeout <= 0:
@@ -244,7 +243,7 @@ def main(argv=None):
                 if backend == "conv3d_catlass" and not has_bias:
                     print("conv3d_catlass skipped: convolution without bias is not supported; keeping conv3d_ops_nn/Fconv measurements.", flush=True)
                 else:
-                    command.append(f"--{backend}")
+                    command.append("--" + backend.removeprefix("conv3d_"))
         print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
         reason = shape_check(*shapes[:2])
         if args.dry_run:
@@ -275,7 +274,7 @@ def main(argv=None):
                 for backend, enabled in optional.items():
                     if not enabled or (backend == "conv3d_catlass" and not has_bias):
                         continue
-                    if dtype == "FP32" and backend != "conv3d_flaggems":
+                    if dtype == "FP32":
                         print(f"{backend} FP32 is not available; keeping conv3d_ops_nn/Fconv measurements.", flush=True)
                         continue
                     try:

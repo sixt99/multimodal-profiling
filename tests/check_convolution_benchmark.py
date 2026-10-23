@@ -224,7 +224,7 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
     for dtype in ('bf16','fp16','fp32'):
         for flag in ('--bias','--no-bias'):
             result=subprocess.run([str(executable),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',
-                                   dtype,flag,'--conv3d_catlass'],env=conv3d_catlass_env,text=True,capture_output=True)
+                                   dtype,flag,'--catlass'],env=conv3d_catlass_env,text=True,capture_output=True)
             assert result.returncode==0,result.stdout+result.stderr
             if dtype=='fp32':
                 assert 'conv3d_catlass FP32 is not available.' in result.stdout
@@ -251,7 +251,7 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
     for dtype in ('bf16','fp16'):
         for bad in ('finite','nan','partial'):
             result=subprocess.run([str(executable),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',
-                                   dtype,'--bias','--conv3d_catlass'],
+                                   dtype,'--bias','--catlass'],
                                   env={**conv3d_catlass_env,'FCONV_TEST_CONV3D_CATLASS_BAD_OUTPUT':bad},text=True,capture_output=True)
             assert result.returncode==0,result.stdout+result.stderr
             stats = re.search(r'conv3d_catlass error statistics: elements=256, nonfinite errors=(\d+), mean abs error=([^,]+), variance abs error=([^\s]+)', result.stdout)
@@ -265,22 +265,22 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
             assert 'Fconv error statistics: elements=256, nonfinite errors=0, mean abs error=0, variance abs error=0' in result.stdout
             assert 'conv3d_catlass time:' in result.stdout
     result=subprocess.run([str(executable),'1,32,1,1,16','16,32,1,1,1','1,16,1,1,16',
-                           'bf16','--bias','--conv3d_catlass'],env={**env,'FCONV_CONV3D_CATLASS_LIBRARY':str(folder/'missing.so')},
+                           'bf16','--bias','--catlass'],env={**env,'FCONV_CONV3D_CATLASS_LIBRARY':str(folder/'missing.so')},
                           text=True,capture_output=True)
     assert result.returncode==500001%256 and 'conv3d_catlass execution error:' in result.stdout,result.stdout+result.stderr
     assert 'conv3d_ops_nn time:' in result.stdout and 'Fconv time:' in result.stdout
     result=subprocess.run([str(executable),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',
-                           'bf16','--bias','--conv3d_catlass'],env={**conv3d_catlass_env,'FCONV_TEST_CONV3D_CATLASS_FAIL':'1'},
+                           'bf16','--bias','--catlass'],env={**conv3d_catlass_env,'FCONV_TEST_CONV3D_CATLASS_FAIL':'1'},
                           text=True,capture_output=True)
     assert result.returncode==500001%256 and 'conv3d_catlass launch failed: 12345' in result.stdout,result.stdout+result.stderr
     assert 'conv3d_catlass time:' not in result.stdout
     result=subprocess.run([str(executable),'1,1,1,1,16','16,1,1,1,1','1,16,1,1,16',
-                           'fp16','--bias','--conv3d_catlass'],env=conv3d_catlass_env,text=True,capture_output=True)
+                           'fp16','--bias','--catlass'],env=conv3d_catlass_env,text=True,capture_output=True)
     assert result.returncode==0 and 'conv3d_catlass skipped: Cin and Cout' in result.stdout,result.stdout+result.stderr
     for dtype in ('fp16','bf16','fp32'):
         for bias in ('--bias','--no-bias'):
             result=subprocess.run([str(executable),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',
-                                   dtype,bias,'--conv3d_ascendc'],
+                                   dtype,bias,'--ascendc'],
                                   env={**conv3d_catlass_env,'FCONV_CONV3D_ASCENDC_LIBRARY':str(library)},
                                   text=True,capture_output=True)
             assert result.returncode==0,result.stdout+result.stderr
@@ -290,47 +290,6 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
                 assert 'conv3d_ascendc time: 1 ms' in result.stdout
                 assert 'conv3d_ascendc error statistics: elements=256, nonfinite errors=0, mean abs error=0, variance abs error=0' in result.stdout
             assert result.stdout.index('\nconv3d_ascendc\n') < result.stdout.index('\nFconv\n')
-    fake_python=folder/'fake_python'
-    fake_python.write_text('''#!/usr/bin/env python3
-import os,sys,struct
-assert os.environ['FCONV_TEST_ACL_FINALIZED']=='1', 'Python started before ACL cleanup'
-assert sys.argv[1].endswith('conv3d_flaggems.py')
-dtype,bias,matching,reference_ms=sys.argv[2:6]
-fds=list(map(int,sys.argv[6:9]))
-dims=list(map(int,sys.argv[9:]))
-assert dims==[1,32,3,3,18,16,32,3,3,3,1,16,1,1,16]
-bytes_per_element=4 if dtype=='fp32' else 2
-counts=[1*32*3*3*18,16*32*3*3*3,256]
-for fd,count in zip(fds,counts):
-    assert os.fstat(fd).st_size==count*bytes_per_element
-os.lseek(fds[0],0,0)
-assert not any(os.read(fds[0],counts[0]*bytes_per_element)), 'Expected exact zero input'
-os.lseek(fds[2],0,0)
-first=os.read(fds[2],bytes_per_element)
-expected=-1.0 if bias=='1' else 0.0
-if dtype=='fp32': value=struct.unpack('f',first)[0]
-elif dtype=='fp16': value=struct.unpack('e',first)[0]
-else: value=struct.unpack('f',b'\\x00\\x00'+first)[0]
-assert value==expected
-print('  * conv3d_flaggems time: 2 ms')
-print('  * conv3d_flaggems TFLOP/s: 0.1 TFLOP/s')
-print('  * conv3d_flaggems error statistics: elements=256, nonfinite errors=0, mean abs error=0, variance abs error=0')
-''')
-    fake_python.chmod(0o755)
-    for dtype in ('fp16','bf16','fp32'):
-        for bias in ('--bias','--no-bias'):
-            result=subprocess.run([str(executable),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',
-                                   dtype,bias,'--zero-input','--conv3d_flaggems'],
-                                  env={**env,'FCONV_BENCHMARK_SOURCE':str(root),'FCONV_PYTHON':str(fake_python)},
-                                  text=True,capture_output=True)
-            assert result.returncode==0,result.stdout+result.stderr
-            assert 'conv3d_flaggems time: 2 ms' in result.stdout
-            assert result.stdout.index('\nconv3d_flaggems\n') < result.stdout.index('\nFconv\n')
-    result=subprocess.run([str(executable),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16','bf16','--conv3d_flaggems'],
-                          env={**env,'FCONV_BENCHMARK_SOURCE':str(root),'FCONV_PYTHON':'/nonexistent/python'},
-                          text=True,capture_output=True)
-    assert result.returncode==500001%256 and 'conv3d_flaggems execution error:' in result.stdout
-    assert 'Fconv time:' in result.stdout
     count=0
     for shapes in [('1,32,1,1,16','16,32,1,1,1','1,16,1,1,16'),
                    ('1,32,3,3,18','16,32,3,3,3','1,16,1,1,16')]:
@@ -365,15 +324,15 @@ print('  * conv3d_flaggems error statistics: elements=256, nonfinite errors=0, m
             assert 'conv3d_ops_nn time' not in result.stdout
             count+=1
     for flags in (['--bias','--no-bias'],['--unknown'],['1,2','1,2'],['--preprocess-only=unknown'],
-                  ['--conv3d_catlass','--preprocess-only=both'],
-                  ['--conv3d_ascendc','--preprocess-only=input'],['--conv3d_flaggems','--preprocess-only=weights']):
+                  ['--catlass','--preprocess-only=both'],
+                  ['--ascendc','--preprocess-only=input']):
         result=subprocess.run([str(executable),*flags],env=env,capture_output=True)
         assert result.returncode!=0
     result=subprocess.run([str(executable),'--help'],env=env,text=True,capture_output=True)
     assert result.returncode==0 and '--bias|--no-bias' in result.stdout
 
     # Build against a fake installed CANN/vendor layout through the real build
-    # script, checking discovery, linkage and the default FlagGems helper path.
+    # script, checking discovery and linkage.
     cann=folder/'cann'
     for name in ('acl/acl.h','aclnnop/aclnn_convolution.h','aclnnop/aclnn_permute.h'):
         target=cann/'include'/name
@@ -407,13 +366,12 @@ print('  * conv3d_flaggems error statistics: elements=256, nonfinite errors=0, m
     cache=(profiling/'build/convolution/CMakeCache.txt').read_text()
     assert f'FCONV_LIBRARY:FILEPATH={vendor}/op_api/lib/libcust_opapi.so' in cache
     installed_exe=profiling/'build/convolution/convolution_benchmark'
-    build_env.pop('FCONV_BENCHMARK_SOURCE',None)
     result=subprocess.run([str(installed_exe),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',
-                           'bf16','--zero-input','--conv3d_flaggems'],
-                          env={**build_env,'FCONV_PYTHON':str(fake_python)},text=True,capture_output=True)
+                           'bf16','--zero-input'],
+                          env=build_env,text=True,capture_output=True)
     assert result.returncode==0,result.stdout+result.stderr
-    assert 'conv3d_flaggems time: 2 ms' in result.stdout
-print(f'PASS: {count} example runs plus {conv3d_catlass_count} conv3d_catlass flag/bias/dtype cases, 6 Ascend C and 6 FlagGems adapter cases, missing-backend and unaligned-shape handling; host stubs only, no device arithmetic/timing validation')
+    assert 'Fconv time:' in result.stdout
+print(f'PASS: {count} example runs plus {conv3d_catlass_count} conv3d_catlass flag/bias/dtype cases, 6 Ascend C adapter cases, missing-backend and unaligned-shape handling; host stubs only, no device arithmetic/timing validation')
 
 
 plugin = (examples / 'conv3d_catlass/conv3d_catlass_plugin.cpp').read_text()

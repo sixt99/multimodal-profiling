@@ -174,7 +174,7 @@ class FconvSweepTests(unittest.TestCase):
             with patch.dict(os.environ, {'COMMIT_LABEL': 'stats'}, clear=True), \
                  patch.object(artifact_paths, 'REPO_DIR', root), \
                  contextlib.redirect_stdout(io.StringIO()):
-                status = sweep.main([str(source), '--exe', str(exe)] + (['--conv3d_catlass'] if catlass else []) + list(extra_flags))
+                status = sweep.main([str(source), '--exe', str(exe)] + (['--catlass'] if catlass else []) + list(extra_flags))
             results = {}
             for path in root.rglob('shapes_*.csv'):
                 with path.open() as handle:
@@ -185,47 +185,45 @@ class FconvSweepTests(unittest.TestCase):
             return status, results, manifest, log
 
     def test_new_backends_keep_independent_metrics_and_columns(self):
-        for backend in ("conv3d_ascendc", "conv3d_flaggems"):
+        for backend in ("conv3d_ascendc", "conv3d_catlass"):
             optional = (f"  {backend} time: 0.010 ms\n  {backend} TFLOP/s: 3\n"
                         f"  {backend} error statistics: elements=18, nonfinite errors=0, mean abs error=2, variance abs error=3\n")
             status, results, manifest, _ = self.run_fixture(
                 f"print({(self.fixture_output()+optional)!r})\n",
-                [dict(dtype="BF16", shape=SHAPE, has_bias=False)], extra_flags=[f"--{backend}"])
+                [dict(dtype="BF16", shape=SHAPE, has_bias=True)], extra_flags=["--" + backend.removeprefix("conv3d_")])
             self.assertEqual(status, 0)
             fields, rows = results["shapes_BF16"]
             self.assertIn(f"{backend}_time_us", fields)
             self.assertEqual(float(rows[0][f"{backend}_time_us"]), 10)
             self.assertEqual(float(rows[0][f"{backend}_speedup"]), 2)
             self.assertEqual(float(rows[0]["speedup"]), 3)
-            self.assertIn(f"--{backend}", manifest["runs"][0]["command"])
+            self.assertIn("--" + backend.removeprefix("conv3d_"), manifest["runs"][0]["command"])
             self.assertTrue(manifest[backend])
-            other = "conv3d_flaggems" if backend == "conv3d_ascendc" else "conv3d_ascendc"
+            other = "conv3d_catlass" if backend == "conv3d_ascendc" else "conv3d_ascendc"
             self.assertNotIn(f"{other}_time_us", fields)
 
     def test_optional_failure_preserves_other_backend_and_fconv(self):
         output = (self.fixture_output() + "  conv3d_ascendc execution error: missing plugin\n"
-                  "  conv3d_flaggems time: 0.010 ms\n  conv3d_flaggems TFLOP/s: 3\n"
-                  "  conv3d_flaggems error statistics: elements=18, nonfinite errors=0, mean abs error=0, variance abs error=0\n")
+                  "  conv3d_catlass time: 0.010 ms\n  conv3d_catlass TFLOP/s: 3\n"
+                  "  conv3d_catlass error statistics: elements=18, nonfinite errors=0, mean abs error=0, variance abs error=0\n")
         status, results, manifest, _ = self.run_fixture(
             f"print({output!r})\nraise SystemExit({500001 % 256})\n",
-            [dict(dtype="BF16", shape=SHAPE)], extra_flags=["--conv3d_ascendc", "--conv3d_flaggems"])
+            [dict(dtype="BF16", shape=SHAPE)], extra_flags=["--ascendc", "--catlass"])
         self.assertEqual(status, 1)
         row = results["shapes_BF16"][1][0]
         self.assertEqual(float(row["fconv_time_us"]), 5)
-        self.assertEqual(float(row["conv3d_flaggems_time_us"]), 10)
+        self.assertEqual(float(row["conv3d_catlass_time_us"]), 10)
         self.assertEqual(row["conv3d_ascendc_time_us"], "")
         self.assertIn("missing plugin", manifest["runs"][0]["error"])
 
-    def test_ascendc_fp32_skip_and_flaggems_fp32_columns(self):
-        output = (self.fixture_output() + "  conv3d_ascendc FP32 is not available.\n"
-                  "  conv3d_flaggems time: 0.010 ms\n  conv3d_flaggems TFLOP/s: 3\n"
-                  "  conv3d_flaggems error statistics: elements=18, nonfinite errors=0, mean abs error=0, variance abs error=0\n")
+    def test_optional_backends_skip_fp32_columns(self):
+        output = self.fixture_output() + "  conv3d_ascendc FP32 is not available.\n"
         status, results, _, _ = self.run_fixture(
             f"print({output!r})\n", [dict(dtype="FP32", shape=SHAPE)],
-            extra_flags=["--conv3d_ascendc", "--conv3d_flaggems"])
+            extra_flags=["--ascendc", "--catlass"])
         self.assertEqual(status, 0)
         fields, _ = results["shapes_FP32"]
-        self.assertIn("conv3d_flaggems_time_us", fields)
+        self.assertNotIn("conv3d_catlass_time_us", fields)
         self.assertNotIn("conv3d_ascendc_time_us", fields)
 
     @staticmethod
@@ -316,7 +314,7 @@ class FconvSweepTests(unittest.TestCase):
         catlass_output = ('  conv3d_catlass time: 0.010 ms\n  conv3d_catlass TFLOP/s: 3\n'
                           '  conv3d_catlass error statistics: elements=18, nonfinite errors=0, mean abs error=0, variance abs error=0\n')
         body = ('import sys\n'+f'print({output!r})\n'+
-                "if '--conv3d_catlass' in sys.argv and 'fp32' not in sys.argv:\n"+
+                "if '--catlass' in sys.argv and 'fp32' not in sys.argv:\n"+
                 f'    print({catlass_output!r})\n')
         rows=[dict(dtype=dtype,shape=SHAPE,has_bias=bias)
               for dtype in ('FP32','BF16','FP16') for bias in (True,False)]
@@ -331,7 +329,7 @@ class FconvSweepTests(unittest.TestCase):
                     self.assertEqual(saved[0]['conv3d_catlass_time_us'],'10.0')
                     self.assertEqual(saved[1]['conv3d_catlass_time_us'],'')
             for run in manifest['runs']:
-                self.assertEqual('--conv3d_catlass' in run['command'],enabled and run['case']%2==1)
+                self.assertEqual('--catlass' in run['command'],enabled and run['case']%2==1)
 
 
 if __name__ == "__main__":

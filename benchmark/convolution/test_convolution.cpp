@@ -29,7 +29,6 @@
 #include <limits>
 #include <type_traits>
 #include "convolution_benchmark.hpp"
-#include "conv3d_flaggems/conv3d_flaggems.hpp"
 
 #define CHECK_RET(cond, return_expr) \
     do {                             \
@@ -210,7 +209,7 @@ template <typename T>
 int aclnnFconvTest(
     std::vector<int64_t> shapeInput, std::vector<int64_t> shapeWeight, std::vector<int64_t> shapeResult,
     aclrtStream& stream, aclDataType dataType, bool useBias, bool matchingBias, bool zeroInput, bool runCatlass,
-    bool runAscendc, FlagGemsComparison* flaggems)
+    bool runAscendc)
 {
     aclError ret = ACL_SUCCESS;
     // [SIXTE]
@@ -453,30 +452,12 @@ int aclnnFconvTest(
                     std::cout << "  * " << backend << " execution error: " << error.what() << std::endl;
                 }
             }
-            if (flaggems) {
-                try {
-                    flaggems->Save(0, inputData.data(), inputData.size() * sizeof(T));
-                    flaggems->Save(1, weightData.data(), weightData.size() * sizeof(T));
-                    flaggems->Save(2, goldenHost.data(), goldenHost.size() * sizeof(T));
-                    flaggems->referenceMs = baselineElapsedMs;
-                } catch (const std::exception& error) {
-                    optionalBackendFailed = true;
-                    std::cout << "conv3d_flaggems\n  * conv3d_flaggems execution error: "
-                              << error.what() << std::endl;
-                }
-            }
-            // Keep Fconv last in the display even though Python executes after ACL cleanup.
-            std::ostringstream fconvOutput;
-            std::ostream& report = flaggems ? static_cast<std::ostream&>(fconvOutput) : std::cout;
-            report << "Fconv\n"
+            std::cout << "Fconv\n"
                       << "  * Fconv time: " << elapsedMs << " ms\n"
                       << "  * Fconv TFLOP/s: " << tflops / elapsedMs * 1e3 << " TFLOP/s\n"
                       << "  * Fconv speedup over conv3d_ops_nn: " << baselineElapsedMs / elapsedMs << "x\n";
             const auto errors = MeasureConvolutionError(resultData.data(), goldenHost.data(), size, dataType);
-            PrintConvolutionError(errors, "Fconv", report);
-            if (flaggems) {
-                flaggems->summary = fconvOutput.str();
-            }
+            PrintConvolutionError(errors, "Fconv", std::cout);
             ret = aclrtSynchronizeStream(stream);
             CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
         }
@@ -517,8 +498,7 @@ int main(int argc, char** argv)
     std::string dtypeName = "fp32";
 
     bool runCatlass = false;
-    bool runAscendc = false, runFlagGems = false;
-    FlagGemsComparison flaggems;
+    bool runAscendc = false;
     bool useBias = true;
     bool matchingBias = true;
     bool zeroInput = false;
@@ -527,12 +507,10 @@ int main(int argc, char** argv)
     std::vector<std::string> positional;
     for (int i = 1; i < argc; ++i) {
         const std::string argument = argv[i];
-        if (argument == "--conv3d_catlass") {
+        if (argument == "--catlass") {
             runCatlass = true;
-        } else if (argument == "--conv3d_ascendc") {
+        } else if (argument == "--ascendc") {
             runAscendc = true;
-        } else if (argument == "--conv3d_flaggems") {
-            runFlagGems = true;
         } else if (argument == "--bias") {
             useBias = true;
             explicitBias = true;
@@ -555,7 +533,7 @@ int main(int argc, char** argv)
         } else if (argument == "--help" || argument == "-h") {
             std::cout << "Usage: " << argv[0]
                       << " [<N,C,D,H,W> <Cout,Cin,Kd,Kh,Kw> <N,Cout,Dout,Hout,Wout>]"
-                      << " [fp32|fp16|bf16] [--bias|--no-bias] [--bias-dtype=fp32|matching] [--zero-input] [--conv3d_catlass] [--conv3d_ascendc] [--conv3d_flaggems] [--preprocess-only=input|weights|both]\n"
+                      << " [fp32|fp16|bf16] [--bias|--no-bias] [--bias-dtype=fp32|matching] [--zero-input] [--catlass] [--ascendc] [--preprocess-only=input|weights|both]\n"
                       << "Bias is enabled by default; --no-bias disables it. --bias uses input-dtype [Cout] bias unless --bias-dtype=fp32 is supplied.\n";
             return 0;
         } else if (argument.rfind("--", 0) == 0) {
@@ -566,7 +544,7 @@ int main(int argc, char** argv)
         }
     }
     const char* preprocessing = std::getenv("FCONV_BENCH_PREPROCESS");
-    if ((runCatlass || runAscendc || runFlagGems) && preprocessing && *preprocessing) {
+    if ((runCatlass || runAscendc) && preprocessing && *preprocessing) {
         std::cerr << "Optional convolution backends cannot be combined with preprocessing-only mode.\n";
         return 1;
     }
@@ -625,22 +603,12 @@ int main(int argc, char** argv)
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
 
     if (dataType == ACL_FLOAT) {
-        ret = aclnnFconvTest<float>(shapeInput, shapeWeight, shapeResult, stream, dataType, useBias, matchingBias, zeroInput, runCatlass, runAscendc, runFlagGems ? &flaggems : nullptr);
+        ret = aclnnFconvTest<float>(shapeInput, shapeWeight, shapeResult, stream, dataType, useBias, matchingBias, zeroInput, runCatlass, runAscendc);
     } else {
-        ret = aclnnFconvTest<uint16_t>(shapeInput, shapeWeight, shapeResult, stream, dataType, useBias, matchingBias, zeroInput, runCatlass, runAscendc, runFlagGems ? &flaggems : nullptr);
+        ret = aclnnFconvTest<uint16_t>(shapeInput, shapeWeight, shapeResult, stream, dataType, useBias, matchingBias, zeroInput, runCatlass, runAscendc);
     }
     // The test's local smart pointers must free device resources before reset.
     Finalize(deviceId, stream);
-    if (runFlagGems && flaggems.descriptors[2] >= 0 && !flaggems.summary.empty()) {
-        try {
-            const int status = flaggems.Run(shapeInput, shapeWeight, shapeResult, dtypeName, useBias, matchingBias);
-            if (status && ret == ACL_SUCCESS) ret = status;
-        } catch (const std::exception& error) {
-            std::cout << "  * conv3d_flaggems execution error: " << error.what() << std::endl;
-            if (ret == ACL_SUCCESS) ret = 500001;
-        }
-    }
-    std::cout << flaggems.summary;
     if (ret != ACL_SUCCESS) return ret;
     return 0;
 }

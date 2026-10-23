@@ -57,7 +57,7 @@ output=1,2048,18,40,128
 
 Fconv and installed ops-nn always run. Bias defaults to enabled; use `--no-bias`
 or `--bias-dtype=fp32` as needed. Set up any optional backends below, then add
-`--conv3d_catlass`, `--conv3d_ascendc`, and/or `--conv3d_flaggems` to the command.
+`--catlass` and/or `--ascendc` to the command.
 The same flags work with CSV sweeps:
 
 ```bash
@@ -70,12 +70,10 @@ python3 benchmark/run_fconv_sweep.py results_COMMIT/shapes_BF16.csv --fconv-sour
 | ops-nn | BF16, FP16, FP32 (configured for HF32 math) | Optional |
 | CATLASS adapter | BF16, FP16 | Required |
 | Ascend C adapter | BF16, FP16 | Optional |
-| FlagGems adapter | BF16, FP16, FP32 accepted; NPU verification pending | Optional |
 
 Each backend uses two warm-ups and one timed call. Error statistics report mean
 and population variance of absolute errors against ops-nn, without a tolerance verdict.
 CATLASS/Ascend C timings include device packing and unpacking; host tiling is excluded.
-FlagGems compilation and host transfers are outside its NPU event timing.
 Optional CSV columns appear only when requested; speedups are backend time / Fconv time.
 Results: `results_<commit>/fconv_sweep/`. Logs: `experiments_<commit>/fconv_sweep/`.
 
@@ -119,41 +117,6 @@ Cin/Cout must be multiples of 16; unsupported cases print a skip message.
 bash benchmark/convolution/conv3d_ascendc/build.sh
 export FCONV_CONV3D_ASCENDC_LIBRARY="$PWD/build/conv3d_ascendc-current/libconv3d_ascendc.so"
 ```
-
-### FlagGems
-
-Requires working PyTorch/`torch_npu`. Reuses an installed Ascend Triton compiler.
-Download packages on the target machine using the same Python version, then install locally:
-
-```bash
-export PIP_TRUSTED_HOST="resource.flagos.net"
-
-python3 -m pip download \
-  --only-binary=:all: \
-  --dest ../flaggems-packages \
-  --extra-index-url https://resource.flagos.net/repository/flagos-pypi-ascend/simple \
-  flag_gems \
-  decorator attrs psutil \
-&& bash benchmark/convolution/conv3d_flaggems/build.sh \
-&& export FCONV_PYTHON="$PWD/build/conv3d_flaggems-venv/bin/python"
-```
-
-If no Ascend Triton compiler is installed, download FlagTree too, then rerun the build:
-
-```bash
-python3 -m pip download --only-binary=:all: --dest ../flaggems-packages --extra-index-url https://resource.flagos.net/repository/flagos-pypi-ascend/simple 'flagtree==0.7.1a1+ascend3.5'
-```
-
-The script installs from local packages into a separate environment, reusing
-PyTorch/NPU and Ascend Triton when available. Pass a package directory or set
-`FLAGGEMS_PACKAGES` to override `../flaggems-packages`. The setup checks one BF16
-shape, including its values. Other shapes compile on first use. Validation prints
-each native-NPU and FlagGems stage, dumps Python stacks every 30 seconds while
-waiting, and terminates after 180 seconds. Set `FCONV_FLAGGEMS_SETUP_TIMEOUT=600`
-to allow a longer first compilation. Compiler reuse checks the Ascend import;
-the Conv3D validation is still required to establish that the installed stack works.
-The adapter calls the unmodified Python operator; no C++ plugin is needed.
-[Upstream installation](https://flagos-ai.github.io/FlagGems/getting-started/install/).
 
 - [Fconv inference bridge](fconv/README.md)
 - [Model examples](examples/README.md)
