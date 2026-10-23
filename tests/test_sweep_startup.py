@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class SweepStartupTests(unittest.TestCase):
-    def run_sweep(self, label=None, repetitions="1", enabled="1"):
+    def run_sweep(self, label=None, repetitions="1", enabled="1", devices="0", runner_body=None):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             # Model bridge logging during Python startup and shutdown.
@@ -20,10 +20,10 @@ class SweepStartupTests(unittest.TestCase):
                 "    atexit.register(print, 'bridge exit report')\n"
             )
             runner = directory / "python"
-            runner.write_text('#!/bin/sh\necho "RUNNER_STARTED PYTHONPATH=$PYTHONPATH"\nexit 0\n')
+            runner.write_text(runner_body or '#!/bin/sh\necho "RUNNER_STARTED PYTHONPATH=$PYTHONPATH"\nexit 0\n')
             runner.chmod(0o755)
             env = dict(os.environ, FCONV_ENABLE=enabled, FCONV_SOURCE_PATH=str(ROOT),
-                       REPETITIONS=repetitions,
+                       REPETITIONS=repetitions, ASCEND_RT_VISIBLE_DEVICES=devices,
                        PYTHONPATH=tmp, PATH=tmp + os.pathsep + os.environ["PATH"])
             env.pop("COMMIT_LABEL", None)
             if label is not None:
@@ -32,6 +32,40 @@ class SweepStartupTests(unittest.TestCase):
                 ["bash", str(ROOT / "benchmark/run_i2v_sweep.sh")],
                 env=env, capture_output=True, text=True, timeout=15,
             )
+
+    def test_multiple_npus_split_every_experiment_once(self):
+        runner = r'''#!/bin/sh
+lock="$(dirname "$0")/npu-$ASCEND_RT_VISIBLE_DEVICES"
+mkdir "$lock" || exit 99
+trap 'rmdir "$lock"' EXIT
+sleep 0.01
+printf 'EXPERIMENT %s %s\n' "$ASCEND_RT_VISIBLE_DEVICES" "$*"
+case "$ASCEND_RT_VISIBLE_DEVICES" in
+    1) exit 3 ;;
+    3) exit 1 ;;
+esac
+'''
+        serial = self.run_sweep(enabled="0", runner_body=runner)
+        parallel = self.run_sweep(enabled="0", devices="0,1,2,3", runner_body=runner)
+        self.assertEqual(serial.returncode, 0, serial.stderr)
+        self.assertEqual(parallel.returncode, 1, parallel.stderr)
+        def experiments(result):
+            return [line.split(" ", 2)[1:] for line in result.stdout.splitlines()
+                    if line.startswith("EXPERIMENT ")]
+        baseline, actual = experiments(serial), experiments(parallel)
+        self.assertTrue(baseline)
+        self.assertEqual(sorted(args for _, args in baseline), sorted(args for _, args in actual))
+        counts = {device: sum(npu == device for npu, _ in actual) for device in "0123"}
+        self.assertLessEqual(max(counts.values()) - min(counts.values()), 1)
+        self.assertIn(f"{counts['0'] + counts['2']} completed, {counts['1']} skipped, {counts['3']} failed", parallel.stderr)
+        self.assertNotIn("File exists", parallel.stderr)
+
+    def test_invalid_device_lists_fail_before_experiments(self):
+        for devices in ("0,0", "0,00", "0,", "0,,1", "-1", "abc"):
+            with self.subTest(devices=devices):
+                result = self.run_sweep(enabled="0", devices=devices)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn("RUNNER_STARTED", result.stdout)
 
     def test_metadata_ignores_bridge_logs(self):
         result = self.run_sweep()

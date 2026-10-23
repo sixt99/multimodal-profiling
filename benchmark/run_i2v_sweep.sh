@@ -9,7 +9,7 @@ set -uo pipefail
 #   - FCONV_SOURCE_PATH=/workspace/ops-nn-fconv-9.1.0
 #   - COMMIT_LABEL=<commit> (Fconv runs only)
 #   - FCONV_ENABLE=0 (0 or 1)
-#   - ASCEND_RT_VISIBLE_DEVICES=0
+#   - ASCEND_RT_VISIBLE_DEVICES=0,1,2,3 (one experiment at a time per NPU)
 #   - RUNNER=/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py
 #   - ENABLE_MSPROF=0 (0 or 1)
 #   - ENABLE_TORCH_PROFILER=0 (0 or 1)
@@ -161,6 +161,22 @@ if [[ "${ENABLE_MSPROF}" == 1 && "${ENABLE_TORCH_PROFILER}" == 1 ]]; then
     exit 2
 fi
 
+# Each worker sees exactly one physical NPU. Reject duplicates to avoid oversubscription.
+if [[ ! "${ASCEND_RT_VISIBLE_DEVICES}" =~ ^[0-9]+(,[0-9]+)*$ ]]; then
+    echo "ASCEND_RT_VISIBLE_DEVICES must be a comma-separated list of NPU IDs" >&2
+    exit 2
+fi
+IFS=',' read -r -a NPU_DEVICES <<< "${ASCEND_RT_VISIBLE_DEVICES}"
+declare -A seen_devices=()
+for device in "${NPU_DEVICES[@]}"; do
+    device=$((10#${device}))
+    if [[ -n "${seen_devices[$device]:-}" ]]; then
+        echo "Duplicate NPU ID: ${device}" >&2
+        exit 2
+    fi
+    seen_devices[$device]=1
+done
+
 if [[ "${FCONV_ENABLE}" == 1 ]]; then
     if ! git -C "${FCONV_SOURCE_PATH}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         echo "Fconv source path is not a Git checkout: ${FCONV_SOURCE_PATH}" >&2
@@ -230,6 +246,10 @@ echo "  Skip existing completed runs: ${SKIP_EXISTING}"
 echo "-------------------"
 echo
 
+run_worker() {
+local worker_index="$1"
+export ASCEND_RT_VISIBLE_DEVICES="${NPU_DEVICES[$worker_index]}"
+local RUN_NUMBER=0 FAILED_RUNS=0 COMPLETED_RUNS=0 SKIPPED_RUNS=0
 for model in "${MODELS[@]}"; do
     configure_model "${model}"
     for image in "${IMAGES[@]}"; do
@@ -243,6 +263,7 @@ for model in "${MODELS[@]}"; do
                         for fps in "${MODEL_FPS_VALUES[@]}"; do
                             for ((repetition = 1; repetition <= REPETITIONS; repetition++)); do
                                 RUN_NUMBER=$((RUN_NUMBER + 1))
+                                (( (RUN_NUMBER - 1) % ${#NPU_DEVICES[@]} == worker_index )) || continue
                                 run_label="$(basename "${model}") | $(basename "${image}") | prompt-$((prompt_index + 1)) | ${resolution} | frames-${num_frames} | steps-${num_steps} | fps-${fps} | repetition-${repetition}"
 
                                 command=(
@@ -275,7 +296,7 @@ for model in "${MODELS[@]}"; do
                                 [[ "${ENABLE_TORCH_PROFILER}" == 1 ]] && command+=(--torch-profiler)
                                 [[ "${SKIP_EXISTING}" == 1 ]] && command+=(--skip-existing)
 
-                                echo "[${RUN_NUMBER}/${TOTAL_RUNS}] ${run_label}"
+                                echo "[${RUN_NUMBER}/${TOTAL_RUNS}] [NPU ${ASCEND_RT_VISIBLE_DEVICES}] ${run_label}"
                                 "${command[@]}"
                                 return_code=$?
                                 case "${return_code}" in
@@ -302,6 +323,34 @@ for model in "${MODELS[@]}"; do
     done
 done
 
+printf '%s %s %s\n' "${COMPLETED_RUNS}" "${SKIPPED_RUNS}" "${FAILED_RUNS}" > "${WORKER_RESULTS}/${worker_index}"
+}
+
+WORKER_RESULTS="$(mktemp -d)" || exit 2
+trap 'rm -rf -- "${WORKER_RESULTS}"' EXIT
+worker_pids=()
+for worker_index in "${!NPU_DEVICES[@]}"; do
+    run_worker "${worker_index}" &
+    worker_pids+=("$!")
+done
+worker_failed=0
+for pid in "${worker_pids[@]}"; do
+    wait "${pid}" || worker_failed=1
+done
+for worker_index in "${!NPU_DEVICES[@]}"; do
+    if read -r completed skipped failed < "${WORKER_RESULTS}/${worker_index}"; then
+        COMPLETED_RUNS=$((COMPLETED_RUNS + completed))
+        SKIPPED_RUNS=$((SKIPPED_RUNS + skipped))
+        FAILED_RUNS=$((FAILED_RUNS + failed))
+    else
+        worker_failed=1
+    fi
+done
+
+if (( worker_failed )); then
+    echo "Sweep failed: an NPU worker exited unexpectedly." >&2
+    exit 1
+fi
 if (( FAILED_RUNS > 0 )); then
     echo "Sweep finished: ${COMPLETED_RUNS} completed, ${SKIPPED_RUNS} skipped, ${FAILED_RUNS} failed (${TOTAL_RUNS} total)." >&2
     exit 1
