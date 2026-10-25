@@ -134,6 +134,10 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
         # Build provenance should not prevent an otherwise identical conv3d_ops_nn
         # run from being paired with its Fconv-enabled counterpart.
         fconv.pop("FCONV_GIT_COMMIT", None)
+        # The Fconv launcher adds this default; shared baseline runs may omit it.
+        # Keep non-default allocator settings significant when pairing runs.
+        if fconv.get("PYTORCH_NPU_ALLOC_CONF") == "expandable_segments:True":
+            fconv.pop("PYTORCH_NPU_ALLOC_CONF")
         fconv = {key: value for key, value in fconv.items() if value is not None}
         if fconv:
             normalized["fconv"] = fconv

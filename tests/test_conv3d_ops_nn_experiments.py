@@ -18,6 +18,17 @@ from benchmark import run_i2v
 
 
 class conv3d_ops_nnExperimentsTests(unittest.TestCase):
+    def test_pairing_allows_launcher_allocator_default_but_preserves_overrides(self):
+        baseline = {'fconv': {'FCONV_ENABLE': '0'}}
+        enabled = {'fconv': {'FCONV_ENABLE': '1',
+                             'PYTORCH_NPU_ALLOC_CONF': 'expandable_segments:True'}}
+        directory = Path('/runs/example')
+        normalize = analyse_end2end.normalized_manifest
+        self.assertEqual(normalize(baseline, directory), normalize(enabled, directory))
+        self.assertEqual(normalize({}, directory), normalize(enabled, directory))
+        enabled['fconv']['PYTORCH_NPU_ALLOC_CONF'] = 'expandable_segments:False'
+        self.assertNotEqual(normalize(baseline, directory), normalize(enabled, directory))
+
     def test_all_analysis_parsers_accept_shared_directory_options(self):
         # Exercise plotting CLIs even on hosts without pandas/matplotlib.
         for name in ('analyse_traces', 'analyse_trace_histograms', 'analyse_end2end', 'summarize_experiments'):
