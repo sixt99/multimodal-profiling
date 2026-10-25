@@ -22,9 +22,14 @@ class SweepStartupTests(unittest.TestCase):
             runner = directory / "python"
             runner.write_text(runner_body or '#!/bin/sh\necho "RUNNER_STARTED PYTHONPATH=$PYTHONPATH"\nexit 0\n')
             runner.chmod(0o755)
-            env = dict(os.environ, FCONV_ENABLE=enabled, FCONV_SOURCE_PATH=str(ROOT),
+            env = dict(os.environ, FCONV_SOURCE_PATH=str(ROOT),
                        REPETITIONS=repetitions, ASCEND_RT_VISIBLE_DEVICES=devices,
                        PYTHONPATH=tmp, PATH=tmp + os.pathsep + os.environ["PATH"])
+            if enabled is None:
+                env.pop("FCONV_ENABLE", None)
+            else:
+                env["FCONV_ENABLE"] = enabled
+            env.pop("PYTORCH_NPU_ALLOC_CONF", None)
             env.pop("COMMIT_LABEL", None)
             if label is not None:
                 env["COMMIT_LABEL"] = label
@@ -74,6 +79,41 @@ esac
         self.assertNotIn("bridge startup log", result.stdout)
         self.assertNotIn("bridge exit report", result.stdout)
         self.assertIn(f"PYTHONPATH={ROOT}/benchmark/../fconv:", result.stdout)
+
+    def test_default_runs_native_then_fconv_for_each_configuration(self):
+        runner = r'''#!/bin/sh
+printf 'MODE\t%s\t%s\t%s\t%s\t%s\n' \
+    "$FCONV_ENABLE" \
+    "$ASCEND_RT_VISIBLE_DEVICES" \
+    "${PYTORCH_NPU_ALLOC_CONF:-NONE}" \
+    "${FCONV_GIT_COMMIT:-NONE}" \
+    "$*"
+'''
+        result = self.run_sweep(enabled=None, devices="0,1", runner_body=runner)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        groups = {}
+        for line in result.stdout.splitlines():
+            if not line.startswith("MODE\t"):
+                continue
+            _, mode, device, allocator, commit, arguments = line.split("\t", 5)
+            groups.setdefault(arguments, []).append((mode, device, allocator, commit))
+
+        self.assertTrue(groups)
+        for pair in groups.values():
+            self.assertEqual([entry[0] for entry in pair], ["0", "1"])
+            self.assertEqual(pair[0][1], pair[1][1])
+            self.assertEqual(pair[0][2], pair[1][2])
+            self.assertEqual(pair[0][2], "expandable_segments:True")
+            self.assertEqual(pair[0][3], "NONE")
+            self.assertNotEqual(pair[1][3], "NONE")
+
+    def test_invalid_fconv_mode_list_fails_before_experiments(self):
+        for enabled in ("", "2", "0 2", "0 0", "0,1"):
+            with self.subTest(enabled=enabled):
+                result = self.run_sweep(enabled=enabled)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertNotIn("RUNNER_STARTED", result.stdout)
 
     def test_invalid_label_fails_before_first_experiment(self):
         result = self.run_sweep("bad label\nbridge exit report")

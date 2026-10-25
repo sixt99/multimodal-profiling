@@ -8,7 +8,7 @@ set -uo pipefail
 #   - SKIP_EXISTING=1 (0 or 1)
 #   - FCONV_SOURCE_PATH=/workspace/ops-nn-fconv-9.1.0
 #   - COMMIT_LABEL=<commit> (Fconv runs only)
-#   - FCONV_ENABLE=0 (0 or 1)
+#   - FCONV_ENABLE="0 1" (ordered modes; default runs baseline, then Fconv)
 #   - ASCEND_RT_VISIBLE_DEVICES=0,1,2,3 (one experiment at a time per NPU)
 #   - RUNNER=/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py
 #   - ENABLE_MSPROF=0 (0 or 1)
@@ -16,13 +16,18 @@ set -uo pipefail
 #   - KEEP_MSPROF_OUTPUT=0 (0 or 1)
 #   - VAE_USE_TILING=1 (0 or 1)
 #   - ENABLE_CPU_OFFLOAD=1 (0 or 1)
-# FCONV_ENABLE=1 automatically loads the Python bridge for inference.
+# Each configuration runs every FCONV_ENABLE mode consecutively on the same NPU.
+# A single value (0 or 1) still runs only that implementation.
 
 REPETITIONS="${REPETITIONS:-1}"
 SEED="${SEED:-42}"
 SKIP_EXISTING="${SKIP_EXISTING:-1}"
 export FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-/workspace/ops-nn-fconv-9.1.0}"
-export FCONV_ENABLE="${FCONV_ENABLE:-1}"
+FCONV_ENABLE="${FCONV_ENABLE-0 1}"
+read -r -a FCONV_MODES <<< "${FCONV_ENABLE}"
+# Keep setup/metadata Python processes on the native path. Workers set this for
+# each experiment immediately before launching it.
+export FCONV_ENABLE=0
 export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0}"
 RUNNER="${RUNNER:-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
 ENABLE_MSPROF="${ENABLE_MSPROF:-1}"
@@ -139,7 +144,6 @@ BOOLEAN_VARIABLES=(
     VAE_USE_TILING
     ENABLE_CPU_OFFLOAD
     SKIP_EXISTING
-    FCONV_ENABLE
 )
 for variable in "${BOOLEAN_VARIABLES[@]}"; do
     value="${!variable}"
@@ -147,6 +151,22 @@ for variable in "${BOOLEAN_VARIABLES[@]}"; do
         echo "${variable} must be 0 or 1, got: ${value}" >&2
         exit 2
     fi
+done
+if (( ${#FCONV_MODES[@]} == 0 )); then
+    echo "FCONV_ENABLE must contain at least one mode (0 or 1)" >&2
+    exit 2
+fi
+declare -A seen_fconv_modes=()
+for mode in "${FCONV_MODES[@]}"; do
+    if [[ "${mode}" != 0 && "${mode}" != 1 ]]; then
+        echo "FCONV_ENABLE modes must be 0 or 1, got: ${mode}" >&2
+        exit 2
+    fi
+    if [[ -n "${seen_fconv_modes[$mode]:-}" ]]; then
+        echo "Duplicate FCONV_ENABLE mode: ${mode}" >&2
+        exit 2
+    fi
+    seen_fconv_modes[$mode]=1
 done
 if [[ "${KEEP_MSPROF_OUTPUT}" == 1 && "${ENABLE_MSPROF}" != 1 ]]; then
     echo "KEEP_MSPROF_OUTPUT=1 requires ENABLE_MSPROF=1" >&2
@@ -177,27 +197,27 @@ for device in "${NPU_DEVICES[@]}"; do
     seen_devices[$device]=1
 done
 
-if [[ "${FCONV_ENABLE}" == 1 ]]; then
+FCONV_BUILD_COMMIT=""
+if [[ -n "${seen_fconv_modes[1]:-}" ]]; then
     if ! git -C "${FCONV_SOURCE_PATH}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         echo "Fconv source path is not a Git checkout: ${FCONV_SOURCE_PATH}" >&2
         exit 2
     fi
-    export FCONV_GIT_COMMIT
-    FCONV_GIT_COMMIT="$(git -C "${FCONV_SOURCE_PATH}" rev-parse HEAD)"
-else
-    unset FCONV_GIT_COMMIT
+    FCONV_BUILD_COMMIT="$(git -C "${FCONV_SOURCE_PATH}" rev-parse HEAD)"
 fi
+unset FCONV_GIT_COMMIT
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER_SCRIPT="${SCRIPT_DIR}/run_i2v.py"
 # Freeze the Fconv label once; conv3d_ops_nn runs always use experiments_conv3d_ops_nn.
-if [[ "${FCONV_ENABLE}" == 1 ]]; then
+if [[ -n "${seen_fconv_modes[1]:-}" ]]; then
     # This metadata process must not load the bridge or capture its stdout logs.
     if ! COMMIT_LABEL="$(FCONV_ENABLE=0 python3 "${SCRIPT_DIR}/../artifact_paths.py")"; then
         exit 2
     fi
     export COMMIT_LABEL
     export PYTHONPATH="${SCRIPT_DIR}/../fconv${PYTHONPATH:+:${PYTHONPATH}}"
+    # Both modes in a paired run must use the same allocator configuration.
     export PYTORCH_NPU_ALLOC_CONF="${PYTORCH_NPU_ALLOC_CONF:-expandable_segments:True}"
 fi
 
@@ -215,6 +235,8 @@ for model in "${MODELS[@]}"; do
         * REPETITIONS
     ))
 done
+TOTAL_CONFIGURATIONS="${TOTAL_RUNS}"
+TOTAL_RUNS=$((TOTAL_CONFIGURATIONS * ${#FCONV_MODES[@]}))
 RUN_NUMBER=0
 FAILED_RUNS=0
 COMPLETED_RUNS=0
@@ -240,8 +262,9 @@ echo "  Keep complete msprof output: ${KEEP_MSPROF_OUTPUT}"
 echo "  torch profiler: ${ENABLE_TORCH_PROFILER}"
 echo "  VAE tiling: ${VAE_USE_TILING}"
 echo "  CPU offload: ${ENABLE_CPU_OFFLOAD}"
+echo "  FCONV_ENABLE modes (innermost): ${FCONV_MODES[*]}"
 echo "  Fconv source: ${FCONV_SOURCE_PATH}"
-echo "  Fconv commit: ${FCONV_GIT_COMMIT:-disabled}"
+echo "  Fconv commit: ${FCONV_BUILD_COMMIT:-disabled}"
 echo "  Skip existing completed runs: ${SKIP_EXISTING}"
 echo "-------------------"
 echo
@@ -296,24 +319,38 @@ for model in "${MODELS[@]}"; do
                                 [[ "${ENABLE_TORCH_PROFILER}" == 1 ]] && command+=(--torch-profiler)
                                 [[ "${SKIP_EXISTING}" == 1 ]] && command+=(--skip-existing)
 
-                                echo "[${RUN_NUMBER}/${TOTAL_RUNS}] [NPU ${ASCEND_RT_VISIBLE_DEVICES}] ${run_label}"
-                                "${command[@]}"
-                                return_code=$?
-                                case "${return_code}" in
-                                    0)
-                                        COMPLETED_RUNS=$((COMPLETED_RUNS + 1))
-                                        echo "Completed: ${run_label}"
-                                        ;;
-                                    3)
-                                        SKIPPED_RUNS=$((SKIPPED_RUNS + 1))
-                                        echo "Skipped: ${run_label}"
-                                        ;;
-                                    *)
-                                        echo "FAILED: ${run_label}" >&2
-                                        FAILED_RUNS=$((FAILED_RUNS + 1))
-                                        ;;
-                                esac
-                                echo
+                                for mode_index in "${!FCONV_MODES[@]}"; do
+                                    export FCONV_ENABLE="${FCONV_MODES[$mode_index]}"
+                                    if [[ "${FCONV_ENABLE}" == 1 ]]; then
+                                        export FCONV_GIT_COMMIT="${FCONV_BUILD_COMMIT}"
+                                    else
+                                        unset FCONV_GIT_COMMIT
+                                    fi
+
+                                    experiment_number=$((
+                                        (RUN_NUMBER - 1) * ${#FCONV_MODES[@]}
+                                        + mode_index + 1
+                                    ))
+                                    mode_label="${run_label} | FCONV_ENABLE-${FCONV_ENABLE}"
+                                    echo "[${experiment_number}/${TOTAL_RUNS}] [NPU ${ASCEND_RT_VISIBLE_DEVICES}] ${mode_label}"
+                                    "${command[@]}"
+                                    return_code=$?
+                                    case "${return_code}" in
+                                        0)
+                                            COMPLETED_RUNS=$((COMPLETED_RUNS + 1))
+                                            echo "Completed: ${mode_label}"
+                                            ;;
+                                        3)
+                                            SKIPPED_RUNS=$((SKIPPED_RUNS + 1))
+                                            echo "Skipped: ${mode_label}"
+                                            ;;
+                                        *)
+                                            echo "FAILED: ${mode_label}" >&2
+                                            FAILED_RUNS=$((FAILED_RUNS + 1))
+                                            ;;
+                                    esac
+                                    echo
+                                done
                             done
                         done
                     done
