@@ -42,6 +42,18 @@ python3 analysis/analyse_end2end.py --experiments-dir experiments_COMMIT
 Results and shape CSVs go to `results_<commit>/`.
 Trace analysis does not merge standalone convolution sweep results.
 
+To investigate faster convolutions accompanied by a slower total operation sum:
+
+```bash
+python3 analysis/diagnose_end2end.py --comparison-csv results_COMMIT/end2end_comparison.csv
+```
+
+The diagnostic inspects the five largest regressions and writes operator/type
+deltas, call counts, metadata differences and available task timelines to
+`results_diagnostics/`. Use `--top 20` to inspect more pairs, or `--before RUN_DIR
+--after RUN_DIR` for one explicit pair. Operation-duration sums and task timeline
+spans are distinct from wall-clock inference latency.
+
 ## Convolution benchmarks
 
 Complete [Setup](#setup) first: **build and install Fconv**, then source its environment.
