@@ -56,7 +56,7 @@ def error_column(technique: str) -> str:
 
 
 def require_columns(frame: pd.DataFrame) -> None:
-    required = {"dtype", "shape", "arithmetic_intensity", "fconv_time_us"}
+    required = {"dtype", "arithmetic_intensity", "fconv_time_us"}
     for technique, _label, _color in TECHNIQUES:
         required.update((f"{technique}_tflops", f"{technique}_time_us"))
     missing = sorted(required - set(frame.columns))
@@ -65,9 +65,7 @@ def require_columns(frame: pd.DataFrame) -> None:
 
 
 def plot(frame: pd.DataFrame, source_name: str, output_path: Path) -> None:
-    weights = frame["shape"].str.split().str[1].str.split(",", expand=True).astype(int)
-    pointwise = weights[[2, 3, 4]].eq(1).all(axis=1)
-    frame = frame.loc[~pointwise & frame["arithmetic_intensity"].gt(0)].copy()
+    frame = frame.loc[frame["arithmetic_intensity"].gt(0)].copy()
     frame = frame.sort_values("arithmetic_intensity", kind="stable")
     if frame.empty:
         raise ValueError("No convolution measurements remain after filtering")
@@ -159,8 +157,7 @@ def plot(frame: pd.DataFrame, source_name: str, output_path: Path) -> None:
 
     dtypes = ", ".join(frame["dtype"].dropna().astype(str).unique())
     figure.suptitle(
-        f"{source_name} — {dtypes} — excluding 1×1×1 kernels — "
-        "measured timings, including correctness failures"
+        f"{source_name} — {dtypes} — measured timings, including correctness failures"
     )
     figure.tight_layout(pad=0.6, w_pad=0.5, h_pad=0.4, rect=(0, 0, 1, 0.97))
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -210,7 +207,7 @@ def plot(frame: pd.DataFrame, source_name: str, output_path: Path) -> None:
     summary = pd.DataFrame(statistics)
     summary.index.name = "Statistic"
     print(summary.to_string())
-    print("\nSame filters as the figure: 1x1x1 kernels excluded; timings include correctness failures.")
+    print("\nTimings include correctness failures.")
     print("Speedups use positive paired timings; sample counts can differ between comparisons.")
     print("Errors are averaged equally across cases, not weighted by output size; missing data: —.")
     print("Fconv versus itself is 1x throughout: all cases are ties.")
