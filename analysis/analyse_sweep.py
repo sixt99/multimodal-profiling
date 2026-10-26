@@ -22,6 +22,8 @@ except ModuleNotFoundError as error:
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from analysis.analyse_traces import (  # noqa: E402
+    CLI_DTYPE_TO_PROFILER_DTYPE,
+    MMAD_PEAKS,
     format_logarithmic_tick,
     logarithmic_ticks,
     speedup_logarithmic_ticks,
@@ -73,6 +75,12 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
     frame = frame.sort_values("arithmetic_intensity", kind="stable")
     if frame.empty:
         raise ValueError("No convolution measurements remain after filtering")
+    dtype_names = tuple(frame["dtype"].dropna().astype(str).unique())
+    peak_limits = []
+    for dtype_name in dtype_names:
+        profiler_dtype = CLI_DTYPE_TO_PROFILER_DTYPE.get(dtype_name.upper(), dtype_name.upper())
+        if profiler_dtype in MMAD_PEAKS:
+            peak_limits.append(MMAD_PEAKS[profiler_dtype])
 
     figure, axes = plt.subplots(
         3, len(TECHNIQUES), figsize=(24, 13), sharex=True,
@@ -92,6 +100,15 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
             measured["arithmetic_intensity"], measured[throughput_name],
             s=30, alpha=0.65, color=color, marker="o", label=label,
         )
+        for peak_mode, peak_tflops in peak_limits:
+            throughput_axis.axhline(
+                peak_tflops,
+                color="red",
+                linestyle="--",
+                linewidth=1.5,
+                label=f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
+                zorder=4,
+            )
         throughput_axis.set_title(label)
 
         paired = frame.loc[frame[time_name].gt(0) & frame["fconv_time_us"].gt(0)]
@@ -148,7 +165,8 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
     axes[2, 0].set_ylabel("Mean absolute error")
 
     throughput_names = [f"{technique}_tflops" for technique, _label, _color in TECHNIQUES]
-    throughput_max = frame[throughput_names].max().max()
+    peak_max = max((peak_tflops for _peak_mode, peak_tflops in peak_limits), default=0.0)
+    throughput_max = max(frame[throughput_names].max().max(), peak_max)
     axes[0, 0].set_ylim(0, 1.05 * throughput_max)
     axes[0, 0].set_ylabel("Throughput (TFLOP/s)")
     axes[1, 0].set_ylabel("Speedup (Fconv / technique)")
@@ -159,7 +177,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
     axes[1, 0].xaxis.set_major_locator(FixedLocator(ticks))
     axes[1, 0].xaxis.set_major_formatter(FuncFormatter(format_logarithmic_tick))
 
-    dtypes = ", ".join(frame["dtype"].dropna().astype(str).unique())
+    dtypes = ", ".join(dtype_names)
     figure.suptitle(f"Conv3D sweep — {dtypes}")
     figure.tight_layout(pad=0.6, w_pad=0.5, h_pad=0.4, rect=(0, 0, 1, 0.97))
     output_path.parent.mkdir(parents=True, exist_ok=True)
