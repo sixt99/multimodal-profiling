@@ -3,6 +3,7 @@
 import os
 import re
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 
@@ -64,11 +65,21 @@ def analysis_roots(source: Path, conv3d_ops_nn: Path | None = None, *, include_c
     return roots
 
 
-def discover_files(roots: list[Path], pattern: str, *, limit_per_root: int | None = None) -> list[Path]:
+def discover_files(
+    roots: list[Path],
+    pattern: str,
+    *,
+    limit_per_root: int | None = None,
+    include: Callable[[Path], bool] | None = None,
+) -> list[Path]:
     """Deduplicate files when roots overlap, optionally limiting each root."""
     discovered = set()
     for root in roots:
-        files = sorted(p.resolve() for p in root.rglob(pattern) if p.is_file())
+        files = sorted(
+            p.resolve()
+            for p in root.rglob(pattern)
+            if p.is_file() and (include is None or include(p))
+        )
         discovered.update(files[:limit_per_root] if limit_per_root is not None else files)
     return sorted(discovered)
 

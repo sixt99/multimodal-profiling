@@ -113,6 +113,13 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
             with self.subTest(script=name), patch.object(sys, 'argv', [name, '--conv3d_ops_nn-experiments-dir', '/baseline']):
                 args = namespace['parse_args']()
                 self.assertEqual(args.conv3d_ops_nn_experiments_dir, Path('/baseline'))
+            if name != 'summarize_experiments':
+                with self.subTest(script=name), patch.object(sys, 'argv', [
+                        name, '--query', 'VAE_DTYPE=bf16', '--query', 'model=/models/wan'
+                    ]):
+                    self.assertEqual(namespace['parse_args']().query, [
+                        'VAE_DTYPE=bf16', 'model=/models/wan'
+                    ])
             if name in ('analyse_traces', 'analyse_trace_histograms'):
                 with patch.object(sys, 'argv', [name, '--fconv-experiments-dir', '/fconv']):
                     self.assertEqual(namespace['parse_args']().fconv_experiments_dir, Path('/fconv'))

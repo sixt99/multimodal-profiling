@@ -1,6 +1,7 @@
 import argparse
 import ast
 import csv
+import json
 import os
 import sys
 import tempfile
@@ -10,6 +11,7 @@ from unittest.mock import patch
 
 import artifact_paths as paths
 from analysis import analyse_end2end
+from analysis.manifest_query import artifact_matches_queries, parse_queries
 
 
 class ArtifactPathsTests(unittest.TestCase):
@@ -90,6 +92,13 @@ class ArtifactPathsTests(unittest.TestCase):
             self.assertEqual(namespace["parse_args"]().shapes_csv, Path("custom.csv"))
         with patch.object(sys, "argv", ["analyse_traces", "--limit", "7"]):
             self.assertEqual(namespace["parse_args"]().limit, 7)
+        with patch.object(sys, "argv", [
+            "analyse_traces", "--query", "VAE_DTYPE=bf16",
+            "--query", "model=/models/wan",
+        ]):
+            self.assertEqual(namespace["parse_args"]().query, [
+                "VAE_DTYPE=bf16", "model=/models/wan",
+            ])
         with patch.object(sys, "argv", ["analyse_traces", "--limit", "0"]), \
              self.assertRaises(SystemExit):
             namespace["parse_args"]()
@@ -107,6 +116,27 @@ class ArtifactPathsTests(unittest.TestCase):
                 paths.discover_files([first, second], "*.csv", limit_per_root=1),
                 [first / "a.csv", second / "a.csv"],
             )
+
+    def test_manifest_query_filters_before_per_root_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for index, dtype in enumerate(("fp32", "bf16", "bf16")):
+                run = root / f"run-{index}"
+                trace = run / "PROF_test" / "op_summary.csv"
+                trace.parent.mkdir(parents=True)
+                trace.touch()
+                (run / "run.json").write_text(json.dumps({
+                    "environment": {"VAE_DTYPE": dtype},
+                    "parameters": {"model": "/models/wan"},
+                }))
+            queries = parse_queries(["VAE_DTYPE=BF16", "model=/models/wan"])
+            selected = paths.discover_files(
+                [root], "op_summary*.csv", limit_per_root=1,
+                include=lambda path: artifact_matches_queries(path, queries),
+            )
+            self.assertEqual(selected, [
+                (root / "run-1/PROF_test/op_summary.csv").resolve()
+            ])
 
 
 if __name__ == "__main__":

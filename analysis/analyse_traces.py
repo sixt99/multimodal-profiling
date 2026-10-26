@@ -31,6 +31,7 @@ except ModuleNotFoundError as error:
 
 
 from analysis.layout_overhead import conv3d_ops_nn_layout_assignments
+from analysis.manifest_query import artifact_matches_queries, parse_queries
 
 
 MARKERSIZE = 10
@@ -135,6 +136,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--limit", type=int, metavar="N",
         help="Process at most N inference trace files per experiments directory.",
+    )
+    parser.add_argument(
+        "--query",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help=(
+            "Only analyze traces whose run.json matches KEY=VALUE. KEY may be "
+            "a dotted path or an unqualified field name. Repeat for AND queries."
+        ),
     )
     args = parser.parse_args()
     if args.limit is not None and args.limit <= 0:
@@ -870,6 +881,11 @@ def plot_merged_trace(
 
 def main() -> int:
     args = parse_args()
+    try:
+        queries = parse_queries(args.query)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
     dtypes = selected_dtypes(args.dtype)
     experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
@@ -898,10 +914,21 @@ def main() -> int:
     else:
         progress_callback = None
 
-    paths = discover_files(roots, "op_summary*.csv", limit_per_root=args.limit)
+    paths = discover_files(
+        roots,
+        "op_summary*.csv",
+        limit_per_root=args.limit,
+        include=lambda path: artifact_matches_queries(path, queries),
+    )
     if not paths:
-        print(f"No op_summary*.csv files found in {roots}", file=sys.stderr)
+        query_label = (
+            " matching " + ", ".join(f"{key}={value}" for key, value in queries)
+            if queries else ""
+        )
+        print(f"No op_summary*.csv files{query_label} found in {roots}", file=sys.stderr)
         return 2
+    if queries:
+        print("Query: " + ", ".join(f"{key}={value}" for key, value in queries))
     limit_label = f" (limited to {args.limit} per directory)" if args.limit is not None else ""
     print(f"Discovered {len(paths)} op_summary file(s) in {', '.join(map(str, roots))}{limit_label}")
     for path in paths:

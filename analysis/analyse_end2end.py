@@ -24,6 +24,7 @@ from analysis.trace_shapes import canonical_convolution_shape, convolution_has_b
 
 
 from analysis.layout_overhead import conv3d_ops_nn_layout_assignments
+from analysis.manifest_query import manifest_matches_queries, parse_queries
 
 
 RUN_DIRECTORY_RE = re.compile(r"\d{8}_\d{6}_\d{6}Z")
@@ -131,61 +132,6 @@ def vae_dtype(manifest: dict[str, object]) -> str | None:
     if normalized == "bf16":
         return "BF16"
     return None
-
-
-def parse_queries(expressions: list[str]) -> list[tuple[str, str]]:
-    queries: list[tuple[str, str]] = []
-    for expression in expressions:
-        key, separator, value = expression.partition("=")
-        key = key.strip()
-        if not separator or not key:
-            raise ValueError(f"invalid --query {expression!r}; expected KEY=VALUE")
-        queries.append((key, value))
-    return queries
-
-
-def _manifest_values(value: object, key: str) -> list[object]:
-    """Return values at a dotted path or at every recursively matching leaf."""
-    parts = key.split(".")
-    if len(parts) > 1:
-        current = value
-        for part in parts:
-            if not isinstance(current, dict) or part not in current:
-                return []
-            current = current[part]
-        return [current]
-
-    matches: list[object] = []
-    if isinstance(value, dict):
-        for field, item in value.items():
-            if field == key:
-                matches.append(item)
-            matches.extend(_manifest_values(item, key))
-    elif isinstance(value, list):
-        for item in value:
-            matches.extend(_manifest_values(item, key))
-    return matches
-
-
-def manifest_matches_queries(
-    manifest: dict[str, object], queries: list[tuple[str, str]]
-) -> bool:
-    for key, expected in queries:
-        values = _manifest_values(manifest, key)
-        # Missing VAE_DTYPE in legacy manifests means the unchanged FP32 default.
-        is_vae_dtype = key.split(".")[-1] == "VAE_DTYPE"
-        if not values and is_vae_dtype:
-            values = ["fp32"]
-        if is_vae_dtype:
-            matches = any(
-                str(value).strip().casefold() == expected.strip().casefold()
-                for value in values
-            )
-        else:
-            matches = any(str(value) == expected for value in values)
-        if not matches:
-            return False
-    return True
 
 
 def dtype_output_path(path: Path, dtype: str) -> Path:

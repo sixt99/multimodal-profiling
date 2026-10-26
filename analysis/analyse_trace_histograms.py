@@ -12,6 +12,7 @@ from artifact_paths import (
 )
 
 from analysis import analyse_traces as traces
+from analysis.manifest_query import artifact_matches_queries, parse_queries
 
 
 DEFAULT_BINS = 120
@@ -36,6 +37,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--limit", type=int, metavar="N",
         help="Process at most N inference trace files per experiments directory.",
+    )
+    parser.add_argument(
+        "--query",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help=(
+            "Only analyze traces whose run.json matches KEY=VALUE. KEY may be "
+            "a dotted path or an unqualified field name. Repeat for AND queries."
+        ),
     )
     args = parser.parse_args()
     if args.bins <= 0:
@@ -175,6 +186,11 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
 
 def main() -> int:
     args = parse_args()
+    try:
+        queries = parse_queries(args.query)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
     dtypes = traces.selected_dtypes(args.dtype)
     experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
@@ -189,10 +205,21 @@ def main() -> int:
         / "trace_histograms.png"
     )
 
-    paths = discover_files(roots, "op_summary*.csv", limit_per_root=args.limit)
+    paths = discover_files(
+        roots,
+        "op_summary*.csv",
+        limit_per_root=args.limit,
+        include=lambda path: artifact_matches_queries(path, queries),
+    )
     if not paths:
-        print(f"No op_summary*.csv files found in {roots}", file=sys.stderr)
+        query_label = (
+            " matching " + ", ".join(f"{key}={value}" for key, value in queries)
+            if queries else ""
+        )
+        print(f"No op_summary*.csv files{query_label} found in {roots}", file=sys.stderr)
         return 2
+    if queries:
+        print("Query: " + ", ".join(f"{key}={value}" for key, value in queries))
     limit_label = f" (limited to {args.limit} per directory)" if args.limit is not None else ""
     print(f"Discovered {len(paths)} op_summary file(s) in {', '.join(map(str, roots))}{limit_label}")
     for path in paths:
