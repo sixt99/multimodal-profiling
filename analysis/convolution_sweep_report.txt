@@ -1,0 +1,19 @@
+                                                 CATLASS            AscendC             ops-nn           Fconv
+Statistic                                                                                                     
+Throughput samples                                   868                868                868             868
+Median throughput (TFLOP/s)                        30.51              31.97             136.16          140.66
+Paired speedup samples                               868                868                868             868
+Median Fconv speedup                              4.079×             3.334×             1.154×          1.000×
+Geometric mean Fconv speedup                      5.231×             3.626×             1.119×          1.000×
+Fconv speedup range                       1.710–244.554×      0.779–10.675×       0.222–2.568×    1.000–1.000×
+Fconv wins (>1×)                      868 / 868 (100.0%)  865 / 868 (99.7%)  679 / 868 (78.2%)  0 / 868 (0.0%)
+Error samples                                        868                868                  —             868
+Average of per-case mean abs. errors                   0                  0                  —        0.126748
+Largest per-case mean abs. error                       0                  0                  —        0.296503
+
+Timings include correctness failures.
+Speedups use positive paired timings; sample counts can differ between comparisons.
+Errors are averaged equally across cases, not weighted by output size; missing data: —.
+Fconv versus itself is 1x throughout: all cases are ties.
+
+Plot: /home/s50057815/workspace/multimodal-profiling/analysis/convolution_sweep_analysis.png

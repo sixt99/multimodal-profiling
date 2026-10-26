@@ -46,7 +46,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--output", type=Path,
-        help="PNG path (default: <input directory>/all.png).",
+        help="PNG path (default: <input directory>/convolution_sweep_analysis.png).",
+    )
+    parser.add_argument(
+        "--report", type=Path,
+        help="Text report path (default: convolution_sweep_report.txt beside the PNG).",
     )
     return parser.parse_args()
 
@@ -64,7 +68,7 @@ def require_columns(frame: pd.DataFrame) -> None:
         raise ValueError("CSV is missing required columns: " + ", ".join(missing))
 
 
-def plot(frame: pd.DataFrame, output_path: Path) -> None:
+def plot(frame: pd.DataFrame, output_path: Path) -> str:
     frame = frame.loc[frame["arithmetic_intensity"].gt(0)].copy()
     frame = frame.sort_values("arithmetic_intensity", kind="stable")
     if frame.empty:
@@ -204,12 +208,16 @@ def plot(frame: pd.DataFrame, output_path: Path) -> None:
 
     summary = pd.DataFrame(statistics)
     summary.index.name = "Statistic"
-    print(summary.to_string())
-    print("\nTimings include correctness failures.")
-    print("Speedups use positive paired timings; sample counts can differ between comparisons.")
-    print("Errors are averaged equally across cases, not weighted by output size; missing data: —.")
-    print("Fconv versus itself is 1x throughout: all cases are ties.")
-    print(f"\nPlot: {output_path}")
+    return "\n".join((
+        summary.to_string(),
+        "",
+        "Timings include correctness failures.",
+        "Speedups use positive paired timings; sample counts can differ between comparisons.",
+        "Errors are averaged equally across cases, not weighted by output size; missing data: —.",
+        "Fconv versus itself is 1x throughout: all cases are ties.",
+        "",
+        f"Plot: {output_path}",
+    ))
 
 
 def main() -> None:
@@ -219,11 +227,19 @@ def main() -> None:
         raise SystemExit(f"Input CSV does not exist: {input_path}")
     output_path = (
         args.output.expanduser().resolve()
-        if args.output else input_path.with_name("all.png")
+        if args.output else input_path.with_name("convolution_sweep_analysis.png")
+    )
+    report_path = (
+        args.report.expanduser().resolve()
+        if args.report else output_path.with_name("convolution_sweep_report.txt")
     )
     frame = pd.read_csv(input_path).replace([np.inf, -np.inf], np.nan)
     require_columns(frame)
-    plot(frame, output_path)
+    report = plot(frame, output_path)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(report + "\n", encoding="utf-8")
+    print(report)
+    print(f"Report: {report_path}")
 
 
 if __name__ == "__main__":
