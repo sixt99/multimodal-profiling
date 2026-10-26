@@ -242,14 +242,6 @@ def matched_runs(runs: list[Run]):
         yield from product(grouped[match_key][0], grouped[match_key][1])
 
 
-def write_csv(rows: list[dict[str, object]], output_path: Path) -> None:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=CSV_FIELDS)
-        writer.writeheader()
-        writer.writerows(rows)
-
-
 def printable(value: object) -> str:
     if isinstance(value, float):
         if math.isinf(value):
@@ -303,36 +295,45 @@ def main() -> int:
         if manifest_matches_queries(run.manifest, queries)
     ]
     rows: list[dict[str, object]] = []
-    for baseline_run, fconv_run in matched_runs(runs):
-        try:
-            baseline_video = video_path(baseline_run)
-            fconv_video = video_path(fconv_run)
-            metrics = compare_videos(baseline_video, fconv_video)
-            model, experiment, _ = experiment_details(baseline_run.manifest)
-            row: dict[str, object] = {
-                "vae_dtype": vae_dtype(baseline_run.manifest),
-                "model": model,
-                "experiment": experiment,
-                "run": relative_path(baseline_run.directory, experiments_dir),
-                "fconv_run": relative_path(fconv_run.directory, experiments_dir),
-                "baseline_video": relative_path(baseline_video, experiments_dir),
-                "fconv_video": relative_path(fconv_video, experiments_dir),
-                **metrics,
-            }
-            rows.append(row)
-            print(
-                f"Compared pair {len(rows)}: {baseline_video} -> {fconv_video}",
-                flush=True,
-            )
-            if args.max_pairs is not None and len(rows) >= args.max_pairs:
-                break
-        except (OSError, ValueError, cv2.error) as error:
-            print(
-                f"Skipping {baseline_run.directory} -> {fconv_run.directory}: {error}",
-                file=sys.stderr,
-            )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    print(f"Writing CSV progressively: {output_path}", flush=True)
+    # Write directly to the final CSV and flush every completed comparison so
+    # long analyses remain inspectable and preserve progress if interrupted.
+    with output_path.open("w", newline="", encoding="utf-8") as output_handle:
+        writer = csv.DictWriter(output_handle, fieldnames=CSV_FIELDS)
+        writer.writeheader()
+        output_handle.flush()
+        for baseline_run, fconv_run in matched_runs(runs):
+            try:
+                baseline_video = video_path(baseline_run)
+                fconv_video = video_path(fconv_run)
+                metrics = compare_videos(baseline_video, fconv_video)
+                model, experiment, _ = experiment_details(baseline_run.manifest)
+                row: dict[str, object] = {
+                    "vae_dtype": vae_dtype(baseline_run.manifest),
+                    "model": model,
+                    "experiment": experiment,
+                    "run": relative_path(baseline_run.directory, experiments_dir),
+                    "fconv_run": relative_path(fconv_run.directory, experiments_dir),
+                    "baseline_video": relative_path(baseline_video, experiments_dir),
+                    "fconv_video": relative_path(fconv_video, experiments_dir),
+                    **metrics,
+                }
+                rows.append(row)
+                writer.writerow(row)
+                output_handle.flush()
+                print(
+                    f"Compared pair {len(rows)}: {baseline_video} -> {fconv_video}",
+                    flush=True,
+                )
+                if args.max_pairs is not None and len(rows) >= args.max_pairs:
+                    break
+            except (OSError, ValueError, cv2.error) as error:
+                print(
+                    f"Skipping {baseline_run.directory} -> {fconv_run.directory}: {error}",
+                    file=sys.stderr,
+                )
 
-    write_csv(rows, output_path)
     if rows:
         print_table(rows)
     else:
