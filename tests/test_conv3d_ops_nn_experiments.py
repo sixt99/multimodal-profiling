@@ -29,6 +29,23 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
         enabled['fconv']['PYTORCH_NPU_ALLOC_CONF'] = 'expandable_segments:False'
         self.assertNotEqual(normalize(baseline, directory), normalize(enabled, directory))
 
+    def test_pairing_treats_missing_vae_dtype_as_fp32(self):
+        directory = Path('/runs/example')
+        legacy = {'parameters': {}, 'environment': {}}
+        explicit_fp32 = {'parameters': {}, 'environment': {'VAE_DTYPE': 'fp32'}}
+        bf16 = {'parameters': {}, 'environment': {'VAE_DTYPE': 'bf16'}}
+        normalize = analyse_end2end.normalized_manifest
+        self.assertEqual(normalize(legacy, directory), normalize(explicit_fp32, directory))
+        self.assertNotEqual(normalize(legacy, directory), normalize(bf16, directory))
+        self.assertEqual(
+            find_fconv_pair.experiment_identity(legacy),
+            find_fconv_pair.experiment_identity(explicit_fp32),
+        )
+        self.assertNotEqual(
+            find_fconv_pair.experiment_identity(legacy),
+            find_fconv_pair.experiment_identity(bf16),
+        )
+
     def test_all_analysis_parsers_accept_shared_directory_options(self):
         # Exercise plotting CLIs even on hosts without pandas/matplotlib.
         for name in ('analyse_traces', 'analyse_trace_histograms', 'analyse_end2end', 'summarize_experiments'):

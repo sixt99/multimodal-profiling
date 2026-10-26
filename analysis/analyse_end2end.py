@@ -115,6 +115,20 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
     normalized = copy.deepcopy(manifest)
     normalized.pop("timestamp_utc", None)
 
+    # VAE_DTYPE was added after the first experiment manifests. The patcher's
+    # unchanged/default behavior is FP32, so missing legacy metadata means fp32.
+    environment = normalized.get("environment")
+    if not isinstance(environment, dict):
+        environment = {}
+    else:
+        environment = dict(environment)
+    vae_dtype = environment.get("VAE_DTYPE")
+    environment["VAE_DTYPE"] = (
+        "fp32" if vae_dtype is None or not str(vae_dtype).strip()
+        else str(vae_dtype).strip().lower()
+    )
+    normalized["environment"] = environment
+
     parameters = normalized.get("parameters")
     if isinstance(parameters, dict):
         # Optional arguments were added to newer manifests as explicit nulls.

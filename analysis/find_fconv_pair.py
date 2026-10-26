@@ -43,6 +43,9 @@ def experiment_identity(manifest: dict[str, object]) -> str | None:
         if value is not None
     }
     parameters.setdefault("repetition", 1)
+    environment = manifest.get("environment")
+    vae_dtype = environment.get("VAE_DTYPE") if isinstance(environment, dict) else None
+    vae_dtype = "fp32" if vae_dtype is None or not str(vae_dtype).strip() else str(vae_dtype).strip().lower()
     return json.dumps(
         {
             "parameters": parameters,
@@ -50,6 +53,7 @@ def experiment_identity(manifest: dict[str, object]) -> str | None:
             "torch_profiler_enabled": bool(
                 manifest.get("torch_profiler_enabled")
             ),
+            "vae_dtype": vae_dtype,
         },
         sort_keys=True,
         separators=(",", ":"),

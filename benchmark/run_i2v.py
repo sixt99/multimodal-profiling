@@ -30,6 +30,8 @@ FCONV_ENVIRONMENT_NAMES = (
     "FCONV_GIT_COMMIT",
     "PYTORCH_NPU_ALLOC_CONF",
 )
+VAE_DTYPE_DEFAULT = "fp32"
+VAE_DTYPES = {"fp32", "bf16"}
 IDENTITY_PARAMETER_NAMES = (
     "model",
     "model_class_name",
@@ -136,6 +138,14 @@ def replay_manifest(manifest_path: str) -> None:
     for name in saved_run.get("unset_environment", []):
         saved_environment.pop(name, None)
     saved_environment.update(saved_run["environment"])
+    # Legacy manifests predate this field but were created with the FP32 VAE
+    # loader. Do not let a caller's BF16 environment silently change a replay.
+    recorded_environment = saved_run.get("environment")
+    recorded_vae_dtype = (
+        recorded_environment.get("VAE_DTYPE")
+        if isinstance(recorded_environment, dict) else None
+    )
+    saved_environment["VAE_DTYPE"] = str(normalize_vae_dtype(recorded_vae_dtype))
     # msprof runs with the bridge disabled; restore the recorded mode only
     # when exec starts the actual inference application.
     saved_environment["FCONV_ENABLE"] = str(
@@ -176,12 +186,20 @@ def normalize_fconv_environment(fconv: object) -> dict[str, object]:
     return normalized
 
 
+def normalize_vae_dtype(value: object) -> object:
+    """Treat legacy manifests and an unset environment as the FP32 default."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return VAE_DTYPE_DEFAULT
+    return value.strip().lower() if isinstance(value, str) else value
+
+
 def experiment_identity(
     *,
     parameters: dict[str, object],
     msprof_enabled: bool,
     torch_profiler_enabled: bool,
     fconv_environment: object,
+    vae_dtype: object = None,
 ) -> dict[str, object]:
     identity_parameters = {
         name: parameters.get(name) for name in IDENTITY_PARAMETER_NAMES
@@ -194,6 +212,7 @@ def experiment_identity(
         "msprof_enabled": bool(msprof_enabled),
         "torch_profiler_enabled": bool(torch_profiler_enabled),
         "fconv": normalize_fconv_environment(fconv_environment),
+        "vae_dtype": normalize_vae_dtype(vae_dtype),
     }
 
 
@@ -220,6 +239,8 @@ def find_completed_run(
             msprof_enabled=bool(manifest.get("msprof_enabled")),
             torch_profiler_enabled=bool(manifest.get("torch_profiler_enabled")),
             fconv_environment=manifest.get("fconv"),
+            vae_dtype=(manifest.get("environment") or {}).get("VAE_DTYPE")
+            if isinstance(manifest.get("environment"), dict) else None,
         )
         if existing_identity == identity:
             return manifest_path
@@ -386,6 +407,10 @@ def main() -> int:
         if value is not None and value not in {"0", "1"}:
             parser.error(f"{name} must be 0 or 1, got: {value}")
 
+    vae_dtype = normalize_vae_dtype(os.environ.get("VAE_DTYPE"))
+    if vae_dtype not in VAE_DTYPES:
+        parser.error(f"VAE_DTYPE must be fp32 or bf16, got: {vae_dtype}")
+
     repo_dir = Path(__file__).resolve().parent.parent
     model_path = resolve_path(args.model, repo_dir)
     runner_path = resolve_path(args.runner, repo_dir)
@@ -435,6 +460,7 @@ def main() -> int:
         msprof_enabled=args.msprof,
         torch_profiler_enabled=args.torch_profiler,
         fconv_environment=fconv_environment,
+        vae_dtype=vae_dtype,
     )
     experiments_path = (
         args.experiments_dir.expanduser().resolve()
@@ -456,6 +482,8 @@ def main() -> int:
     hardware = collect_hardware_metadata()
 
     environment: dict[str, str] = {}
+    # Record the effective default explicitly so future pairing is unambiguous.
+    environment["VAE_DTYPE"] = str(vae_dtype)
     unset_environment = ["VLLM_TORCH_PROFILER_DIR"]
     if args.torch_profiler:
         unset_environment.clear()

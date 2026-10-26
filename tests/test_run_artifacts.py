@@ -76,6 +76,22 @@ class RunArtifactsTests(unittest.TestCase):
             self.assertIsNone(run_i2v.find_completed_run(root, identity))
             self.assertTrue(run.exists())  # Existing history is not deleted by a skip lookup.
 
+    def test_missing_vae_dtype_is_fp32_for_skip_identity(self):
+        legacy = run_i2v.experiment_identity(
+            parameters={}, msprof_enabled=True, torch_profiler_enabled=False,
+            fconv_environment={'FCONV_ENABLE': '0'},
+        )
+        explicit_fp32 = run_i2v.experiment_identity(
+            parameters={}, msprof_enabled=True, torch_profiler_enabled=False,
+            fconv_environment={'FCONV_ENABLE': '0'}, vae_dtype='fp32',
+        )
+        bf16 = run_i2v.experiment_identity(
+            parameters={}, msprof_enabled=True, torch_profiler_enabled=False,
+            fconv_environment={'FCONV_ENABLE': '0'}, vae_dtype='bf16',
+        )
+        self.assertEqual(legacy, explicit_fp32)
+        self.assertNotEqual(legacy, bf16)
+
     def test_runner_returns_failure_after_removing_incomplete_experiment(self):
         for complete in (False, True, 'launch-error'):
             with self.subTest(complete=complete), tempfile.TemporaryDirectory() as tmp:
@@ -110,6 +126,9 @@ class RunArtifactsTests(unittest.TestCase):
                     self.assertEqual(manifest['status'], 'failed')
                     self.assertEqual(manifest['return_code'], 2)
                     self.assertIn('msprof not found', manifest['error'])
+                elif complete:
+                    manifest = json.loads(next(experiments.glob('*/run.json')).read_text())
+                    self.assertEqual(manifest['environment']['VAE_DTYPE'], 'fp32')
 
     def make_outputs(self, run):
         (run / 'output.mp4').write_bytes(b'video')
