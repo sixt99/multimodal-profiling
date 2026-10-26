@@ -34,6 +34,7 @@ from analysis.layout_overhead import conv3d_ops_nn_layout_assignments
 
 
 MARKERSIZE = 8
+POINT_ALPHA = 0.65
 CONV3D_OPS_NN_KERNEL_NAME = "Conv3DV2"
 FCONV_KERNEL_NAME = "Fconv"
 SUPPORTED_KERNELS = (CONV3D_OPS_NN_KERNEL_NAME, FCONV_KERNEL_NAME)
@@ -758,6 +759,7 @@ def plot_merged_trace(
             s=MARKERSIZE * 3,
             color=style["color"],
             marker=style["marker"],
+            alpha=POINT_ALPHA,
             label=f"{KERNEL_DISPLAY_NAMES[kernel]} ({len(rows)} points)",
             zorder=5,
         )
@@ -793,6 +795,7 @@ def plot_merged_trace(
             s=MARKERSIZE * 3,
             color="blue",
             marker="o",
+            alpha=POINT_ALPHA,
             label=(
                 "Fconv / ops-nn "
                 f"({len(positive_speedups)} paired points)"

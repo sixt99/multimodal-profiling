@@ -75,7 +75,9 @@ class TraceBiasIntegrationTests(unittest.TestCase):
             main, speedup = figure.axes
             self.assertEqual([text.get_text() for text in main.get_legend().get_texts()],
                              ['ops-nn (4 points)', 'Fconv (4 points)'])
+            self.assertTrue(all(collection.get_alpha() == 0.65 for collection in main.collections))
             self.assertEqual(len(speedup.collections[0].get_offsets()), 2)
+            self.assertEqual(speedup.collections[0].get_alpha(), 0.65)
             self.assertIn('2 paired points', speedup.get_legend().get_texts()[0].get_text())
             self.assertAlmostEqual(main.get_position().x0, speedup.get_position().x0)
             self.assertAlmostEqual(main.get_position().width, speedup.get_position().width)
