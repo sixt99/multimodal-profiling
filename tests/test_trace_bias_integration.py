@@ -81,6 +81,7 @@ class TraceBiasIntegrationTests(unittest.TestCase):
             self.assertIn('2 paired points', speedup.get_legend().get_texts()[0].get_text())
             self.assertAlmostEqual(main.get_position().x0, speedup.get_position().x0)
             self.assertAlmostEqual(main.get_position().width, speedup.get_position().width)
+            self.assertAlmostEqual(main.get_position().height, speedup.get_position().height)
             self.assertTrue((root / 'plot.png').is_file())
             traces.plt.close('all')
 

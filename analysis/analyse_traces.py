@@ -752,7 +752,7 @@ def plot_merged_trace(
         1,
         figsize=(30, 14),
         sharex=True,
-        gridspec_kw={"height_ratios": [3, 1]},
+        gridspec_kw={"height_ratios": [1, 1]},
     )
 
     for kernel in SUPPORTED_KERNELS:
