@@ -13,7 +13,7 @@ try:
     import matplotlib.pyplot as plt
     import numpy as np
     import pandas as pd
-    from matplotlib.ticker import FixedLocator, FuncFormatter
+    from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter, NullLocator
 except ModuleNotFoundError as error:
     raise SystemExit(
         f"Missing analysis dependency: {error.name}. "
@@ -47,11 +47,11 @@ LEGEND_LOCATIONS = (
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Plot throughput, Fconv-relative speedup, and mean absolute error from all.csv."
+        description="Plot throughput, Fconv-relative speedup, and mean absolute error from by.csv."
     )
     parser.add_argument(
-        "input", nargs="?", type=Path, default=Path("all.csv"),
-        help="Sweep CSV (default: all.csv in the current directory).",
+        "input", nargs="?", type=Path, default=Path("by.csv"),
+        help="Sweep CSV (default: by.csv in the current directory).",
     )
     parser.add_argument(
         "--output", type=Path,
@@ -195,6 +195,9 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
     axes[1, 0].set_xlim(low, high)
     axes[1, 0].xaxis.set_major_locator(FixedLocator(ticks))
     axes[1, 0].xaxis.set_major_formatter(FuncFormatter(format_intensity_tick))
+    for axis in axes.flat:
+        axis.xaxis.set_minor_locator(NullLocator())
+        axis.xaxis.set_minor_formatter(NullFormatter())
 
     dtypes = ", ".join(dtype_names)
     figure.suptitle(f"Conv3D sweep — {dtypes}", y=0.995)
@@ -245,8 +248,9 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
 
     summary = pd.DataFrame(statistics)
     summary.index.name = "Statistic"
+    summary_text = "\n".join(line.rstrip() for line in summary.to_string().splitlines())
     return "\n".join((
-        summary.to_string(),
+        summary_text,
         "",
         "Timings include correctness failures.",
         "Speedups use positive paired timings; sample counts can differ between comparisons.",

@@ -1,15 +1,15 @@
-                                                 CATLASS            AscendC             ops-nn           Fconv
-Statistic                                                                                                     
-Throughput samples                                   868                868                868             868
-Median throughput (TFLOP/s)                        30.51              31.97             136.16          140.66
-Paired speedup samples                               868                868                868             868
-Median Fconv speedup                              4.079×             3.334×             1.154×          1.000×
-Geometric mean Fconv speedup                      5.231×             3.626×             1.119×          1.000×
-Fconv speedup range                       1.710–244.554×      0.779–10.675×       0.222–2.568×    1.000–1.000×
-Fconv wins (>1×)                      868 / 868 (100.0%)  865 / 868 (99.7%)  679 / 868 (78.2%)  0 / 868 (0.0%)
-Error samples                                        868                868                  —             868
-Average of per-case mean abs. errors                   0                  0                  —        0.126748
-Largest per-case mean abs. error                       0                  0                  —        0.296503
+                                                 CATLASS             AscendC             ops-nn           Fconv
+Statistic
+Throughput samples                                   710                 710                710             544
+Median throughput (TFLOP/s)                        44.72               57.34             166.14          195.19
+Paired speedup samples                               544                 544                544             544
+Median Fconv speedup                              3.158×              2.992×             1.178×          1.000×
+Geometric mean Fconv speedup                      4.252×              3.333×             1.143×          1.000×
+Fconv speedup range                       1.772–241.968×        1.332–8.399×       0.598–2.128×    1.000–1.000×
+Fconv wins (>1×)                      544 / 544 (100.0%)  544 / 544 (100.0%)  476 / 544 (87.5%)  0 / 544 (0.0%)
+Error samples                                        710                 710                  —             544
+Average of per-case mean abs. errors                   0                   0                  —        0.134307
+Largest per-case mean abs. error                       0                   0                  —        0.291825
 
 Timings include correctness failures.
 Speedups use positive paired timings; sample counts can differ between comparisons.
