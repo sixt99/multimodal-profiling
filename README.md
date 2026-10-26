@@ -30,6 +30,31 @@ FCONV_ENABLE=1 bash benchmark/run_i2v_sweep.sh
 Traces go to `experiments_conv3d_ops_nn/` and `experiments_<commit>/`.
 Set `ASCEND_RT_VISIBLE_DEVICES` to choose the NPU (default: 0).
 
+### VAE precision in vLLM-Omni
+
+Inside the inference container, patch the four known Wan/Hunyuan FP32 VAE
+loading arguments once (the default source checkout is `/vllm-workspace/vllm-omni`):
+
+```bash
+python3 benchmark/patch_vae_dtype.py --check
+python3 benchmark/patch_vae_dtype.py
+VAE_DTYPE=bf16 FCONV_ENABLE=0 bash benchmark/run_i2v_sweep.sh
+```
+
+Use `VAE_DTYPE=fp32`, or leave it unset, to pass the original `torch.float32`
+loading argument. The script backs up each changed file as `*.py.vae-dtype.bak`,
+preserves unrelated edits, and refuses unexpected VAE dtype configurations.
+It can be rerun safely. Restart inference processes after patching. Review the
+changes with `git -C /vllm-workspace/vllm-omni diff` and retain them as a commit
+in that checkout if you maintain it. Recheck the patch after updating the container.
+
+This switch covers those four pipeline loaders, not every model/backend. Verify
+BF16 input compatibility and video quality with a short run before a sweep.
+FP32 preserves the original loading choice; bitwise reproducibility still depends
+on the runtime. Keep FP32 and BF16 experiments in separate `--experiments-dir`
+directories: the current run metadata and automatic skip matching do not record
+this environment variable.
+
 ## Analyse traces
 
 Replace `COMMIT` with the suffix of your experiment directory:
