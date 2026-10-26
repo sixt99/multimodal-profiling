@@ -38,7 +38,7 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
             dtypes = {'FP32': 'FLOAT', 'BF16': 'BF16', 'FP16': 'FP16'}
             namespace = {'argparse': argparse, 'Path': Path, '__file__': str(file),
                          'add_conv3d_ops_nn_arguments': paths.add_conv3d_ops_nn_arguments,
-                         'CLI_DTYPE_TO_PROFILER_DTYPE': dtypes, 'DEFAULT_BINS': 150,
+                         'CLI_DTYPE_TO_PROFILER_DTYPE': dtypes, 'DEFAULT_BINS': 120,
                          'traces': SimpleNamespace(CLI_DTYPE_TO_PROFILER_DTYPE=dtypes)}
             exec(compile(ast.Module(body=[parser], type_ignores=[]), str(file), 'exec'), namespace)
             with self.subTest(script=name), patch.object(sys, 'argv', [name, '--conv3d_ops_nn-experiments-dir', '/baseline']):

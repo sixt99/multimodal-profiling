@@ -14,7 +14,7 @@ from artifact_paths import (
 from analysis import analyse_traces as traces
 
 
-DEFAULT_BINS = 150
+DEFAULT_BINS = 120
 
 
 def parse_args() -> argparse.Namespace:
@@ -32,7 +32,7 @@ def parse_args() -> argparse.Namespace:
         "--dtype", type=str.upper, choices=tuple(traces.CLI_DTYPE_TO_PROFILER_DTYPE),
         help="Only this dtype (default: all).",
     )
-    parser.add_argument("--bins", type=int, default=DEFAULT_BINS, help="Histogram bins (default: 150).")
+    parser.add_argument("--bins", type=int, default=DEFAULT_BINS, help="Histogram bins (default: 120).")
     parser.add_argument(
         "--limit", type=int, metavar="N",
         help="Process at most N inference trace files per experiments directory.",
