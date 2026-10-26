@@ -788,9 +788,10 @@ def plot_merged_trace(
     )
     axis.minorticks_off()
     dtype_label = dtype_display_name(dtype)
+    trace_label = "trace file" if trace_count == 1 else "trace files"
     axis.set_title(
         f"{dtype_label} ops-nn (red circles) and Fconv (green triangles); "
-        "independent shape sets"
+        f"independent shape sets across {trace_count} {trace_label}"
     )
     peak_mode, peak_tflops = MMAD_PEAKS[dtype]
     axis.axhline(
@@ -837,10 +838,7 @@ def plot_merged_trace(
         zorder=4,
     )
     speedup_axis.set_ylabel("Speedup (Fconv / ops-nn)")
-    speedup_axis.set_xlabel(
-        "Arithmetic intensity "
-        f"(one point per shape and bias setting; unique across {trace_count} trace file(s))"
-    )
+    speedup_axis.set_xlabel("Arithmetic intensity (FLOPs / tensor element moved)")
     speedup_axis.set_xscale("log")
     speedup_axis.set_yscale("log")
     speedup_axis.set_xlim(x_minimum, x_maximum)
