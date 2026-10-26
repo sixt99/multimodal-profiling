@@ -64,7 +64,7 @@ def require_columns(frame: pd.DataFrame) -> None:
         raise ValueError("CSV is missing required columns: " + ", ".join(missing))
 
 
-def plot(frame: pd.DataFrame, source_name: str, output_path: Path) -> None:
+def plot(frame: pd.DataFrame, output_path: Path) -> None:
     frame = frame.loc[frame["arithmetic_intensity"].gt(0)].copy()
     frame = frame.sort_values("arithmetic_intensity", kind="stable")
     if frame.empty:
@@ -156,9 +156,7 @@ def plot(frame: pd.DataFrame, source_name: str, output_path: Path) -> None:
     axes[1, 0].xaxis.set_major_formatter(FuncFormatter(format_logarithmic_tick))
 
     dtypes = ", ".join(frame["dtype"].dropna().astype(str).unique())
-    figure.suptitle(
-        f"{source_name} — {dtypes} — measured timings, including correctness failures"
-    )
+    figure.suptitle(f"Conv3D sweep — {dtypes}")
     figure.tight_layout(pad=0.6, w_pad=0.5, h_pad=0.4, rect=(0, 0, 1, 0.97))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=160, bbox_inches="tight")
@@ -225,7 +223,7 @@ def main() -> None:
     )
     frame = pd.read_csv(input_path).replace([np.inf, -np.inf], np.nan)
     require_columns(frame)
-    plot(frame, input_path.name, output_path)
+    plot(frame, output_path)
 
 
 if __name__ == "__main__":
