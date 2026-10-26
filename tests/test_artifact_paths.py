@@ -55,10 +55,12 @@ class ArtifactPathsTests(unittest.TestCase):
             with patch.object(paths, "REPO_DIR", root), patch.object(sys, "argv", ["analyse_end2end", "--experiments-dir", str(experiments)]):
                 self.assertEqual(analyse_end2end.main(), 0)
             output = root / "results_old" / "end2end_comparison.csv"
+            report = root / "results_old" / "report_end2end.txt"
             with output.open() as handle:
                 columns = next(csv.reader(handle))
             self.assertIn("end2end_speedup", columns)
             self.assertFalse(any("commit" in column for column in columns))
+            self.assertEqual(report.read_text(), "Matched 0 before/after run pair(s)\n")
             self.assertFalse((root / "results").exists())
 
     def test_shapes_flag_keeps_explicit_paths_and_default_sentinel(self):

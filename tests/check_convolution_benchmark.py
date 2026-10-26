@@ -90,8 +90,8 @@ inline int aclnnFconvGetWorkspaceSize(aclTensor*,aclTensor* weight,aclTensor* bi
 inline int aclnnConvolutionGetWorkspaceSize(aclTensor*,aclTensor* weight,aclTensor* bias,
         aclIntArray*,aclIntArray*,aclIntArray*,bool,aclIntArray*,int,aclTensor* output,int8_t,
         uint64_t* size,aclOpExecutor** executor) {
-    assert(bool(bias)==bool(lastFconvBias));
-    if(bias) {
+    if(lastFconvBias) {
+        assert(bool(bias)==bool(lastFconvBias));
         assert(bias->dtype==ACL_FLOAT);
         for(int64_t c=0;c<bias->shape[0];++c) assert(readBias(bias,c)==readBias(lastFconvBias,c));
     }
@@ -224,7 +224,7 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
     for dtype in ('bf16','fp16','fp32'):
         for flag in ('--bias','--no-bias'):
             result=subprocess.run([str(executable),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',
-                                   dtype,flag,'--catlass'],env=conv3d_catlass_env,text=True,capture_output=True)
+                                   dtype,flag,'--ops-nn','--fconv','--catlass'],env=conv3d_catlass_env,text=True,capture_output=True)
             assert result.returncode==0,result.stdout+result.stderr
             if dtype=='fp32':
                 assert 'conv3d_catlass FP32 is not available.' in result.stdout
@@ -251,7 +251,7 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
     for dtype in ('bf16','fp16'):
         for bad in ('finite','nan','partial'):
             result=subprocess.run([str(executable),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',
-                                   dtype,'--bias','--catlass'],
+                                   dtype,'--bias','--ops-nn','--fconv','--catlass'],
                                   env={**conv3d_catlass_env,'FCONV_TEST_CONV3D_CATLASS_BAD_OUTPUT':bad},text=True,capture_output=True)
             assert result.returncode==0,result.stdout+result.stderr
             stats = re.search(r'conv3d_catlass error statistics: elements=256, nonfinite errors=(\d+), mean abs error=([^,]+), variance abs error=([^\s]+)', result.stdout)
@@ -265,22 +265,22 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
             assert 'Fconv error statistics: elements=256, nonfinite errors=0, mean abs error=0, variance abs error=0' in result.stdout
             assert 'conv3d_catlass time:' in result.stdout
     result=subprocess.run([str(executable),'1,32,1,1,16','16,32,1,1,1','1,16,1,1,16',
-                           'bf16','--bias','--catlass'],env={**env,'FCONV_CONV3D_CATLASS_LIBRARY':str(folder/'missing.so')},
+                           'bf16','--bias','--ops-nn','--fconv','--catlass'],env={**env,'FCONV_CONV3D_CATLASS_LIBRARY':str(folder/'missing.so')},
                           text=True,capture_output=True)
     assert result.returncode==500001%256 and 'conv3d_catlass execution error:' in result.stdout,result.stdout+result.stderr
     assert 'conv3d_ops_nn time:' in result.stdout and 'Fconv time:' in result.stdout
     result=subprocess.run([str(executable),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',
-                           'bf16','--bias','--catlass'],env={**conv3d_catlass_env,'FCONV_TEST_CONV3D_CATLASS_FAIL':'1'},
+                           'bf16','--bias','--ops-nn','--fconv','--catlass'],env={**conv3d_catlass_env,'FCONV_TEST_CONV3D_CATLASS_FAIL':'1'},
                           text=True,capture_output=True)
     assert result.returncode==500001%256 and 'conv3d_catlass launch failed: 12345' in result.stdout,result.stdout+result.stderr
     assert 'conv3d_catlass time:' not in result.stdout
     result=subprocess.run([str(executable),'1,1,1,1,16','16,1,1,1,1','1,16,1,1,16',
-                           'fp16','--bias','--catlass'],env=conv3d_catlass_env,text=True,capture_output=True)
+                           'fp16','--bias','--ops-nn','--fconv','--catlass'],env=conv3d_catlass_env,text=True,capture_output=True)
     assert result.returncode==0 and 'conv3d_catlass skipped: Cin and Cout' in result.stdout,result.stdout+result.stderr
     for dtype in ('fp16','bf16','fp32'):
         for bias in ('--bias','--no-bias'):
             result=subprocess.run([str(executable),'1,32,3,3,18','16,32,3,3,3','1,16,1,1,16',
-                                   dtype,bias,'--ascendc'],
+                                   dtype,bias,'--ops-nn','--fconv','--ascendc'],
                                   env={**conv3d_catlass_env,'FCONV_CONV3D_ASCENDC_LIBRARY':str(library)},
                                   text=True,capture_output=True)
             assert result.returncode==0,result.stdout+result.stderr
@@ -290,6 +290,23 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
                 assert 'conv3d_ascendc time: 1 ms' in result.stdout
                 assert 'conv3d_ascendc error statistics: elements=256, nonfinite errors=0, mean abs error=0, variance abs error=0' in result.stdout
             assert result.stdout.index('\nconv3d_ascendc\n') < result.stdout.index('\nFconv\n')
+
+    standalone = {
+        '--ops-nn': ('conv3d_ops_nn', env),
+        '--fconv': ('Fconv', env),
+        '--catlass': ('conv3d_catlass', conv3d_catlass_env),
+        '--ascendc': ('conv3d_ascendc', {**conv3d_catlass_env, 'FCONV_CONV3D_ASCENDC_LIBRARY': str(library)}),
+    }
+    for flag, (backend, standalone_env) in standalone.items():
+        result = subprocess.run(
+            [str(executable), '1,32,3,3,18', '16,32,3,3,3', '1,16,1,1,16',
+             'bf16', '--bias', flag], env=standalone_env, text=True, capture_output=True)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert f'{backend} time:' in result.stdout
+        assert 'speedup over conv3d_ops_nn:' not in result.stdout
+        assert 'error statistics:' not in result.stdout
+        for absent in {'conv3d_ops_nn', 'Fconv', 'conv3d_catlass', 'conv3d_ascendc'} - {backend}:
+            assert f'\n{absent}\n' not in result.stdout
     count=0
     for shapes in [('1,32,1,1,16','16,32,1,1,1','1,16,1,1,16'),
                    ('1,32,3,3,18','16,32,3,3,3','1,16,1,1,16')]:

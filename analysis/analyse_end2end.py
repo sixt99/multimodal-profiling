@@ -74,6 +74,11 @@ def parse_args() -> argparse.Namespace:
         help="Plot path (default: <repo-dir>/results_<commit_label>/end2end_comparison.png).",
     )
     parser.add_argument(
+        "--report-output",
+        type=Path,
+        help="Text report path (default: <repo-dir>/results_<commit_label>/report_end2end.txt).",
+    )
+    parser.add_argument(
         "--max-pairs",
         type=int,
         help="Stop after analyzing this many successfully matched run pairs.",
@@ -411,33 +416,36 @@ def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
     return result
 
 
-def print_top_convolution_shapes(row):
-    print(f"  {row['model']} | {row['_experiment_label']}", flush=True)
-    print(
+def format_top_convolution_shapes(row) -> str:
+    lines = [f"  {row['model']} | {row['_experiment_label']}"]
+    lines.append(
         "  Matched convolution time: "
         f"conv3d_ops_nn={row['conv_ms']:.3f} ms, Fconv={row['fconv_conv_ms']:.3f} ms, "
-        f"speedup={row['conv_speedup']:.3f}x",
-        flush=True,
+        f"speedup={row['conv_speedup']:.3f}x"
     )
-    print(
+    lines.append(
         f"  Total operation time: conv3d_ops_nn={row['total_ms']:.3f} ms, "
         f"Fconv={row['fconv_total_ms']:.3f} ms, "
-        f"speedup={row['end2end_speedup']:.3f}x",
-        flush=True,
+        f"speedup={row['end2end_speedup']:.3f}x"
     )
     for index, entry in enumerate(row['_top_conv_shapes'], 1):
         speedup = entry['speedup']
         speedup_text = f"{speedup:.3f}x" if speedup is not None else "N/A"
         display_shape = entry['shape'].replace(' -> ', ', ', 1)
-        print(f"    {index}. {display_shape} | bias={entry['has_bias']} | speedup={speedup_text}", flush=True)
+        lines.append(f"    {index}. {display_shape} | bias={entry['has_bias']} | speedup={speedup_text}")
         for label in ('conv3d_ops_nn', 'fconv'):
             stats = entry[label]
             throughput = stats['tflops']
             throughput_text = f"{throughput:.3f}" if throughput is not None else "N/A"
-            print(f"       {label:6s}: calls={stats['count']}, TFLOP/s={throughput_text}, "
-                  f"mean={stats['mean_ms']:.6f} ms, "
-                  f"total={stats['total_ms']:.6f} ms, "
-                  f"{stats['total_percent']:.3f}% of total operation time", flush=True)
+            lines.append(f"       {label:6s}: calls={stats['count']}, TFLOP/s={throughput_text}, "
+                         f"mean={stats['mean_ms']:.6f} ms, "
+                         f"total={stats['total_ms']:.6f} ms, "
+                         f"{stats['total_percent']:.3f}% of total operation time")
+    return "\n".join(lines)
+
+
+def print_top_convolution_shapes(row):
+    print(format_top_convolution_shapes(row), flush=True)
 
 
 def restrict_to_eligible_convolutions(
@@ -543,6 +551,7 @@ def build_comparisons(
     runs: list[Run],
     experiments_dir: Path,
     max_pairs: int | None = None,
+    report_handle=None,
 ) -> list[dict[str, object]]:
     grouped: dict[str, dict[int, list[Run]]] = defaultdict(
         lambda: {0: [], 1: []}
@@ -557,12 +566,13 @@ def build_comparisons(
             try:
                 row = comparison_row(before, after, experiments_dir)
                 rows.append(row)
-                print(
+                report = (
                     f"-------\nMatched pair {len(rows)}: conv3d_ops_nn: {before.directory} "
-                    f"Fconv: {after.directory}",
-                    flush=True,
+                    f"Fconv: {after.directory}\n{format_top_convolution_shapes(row)}"
                 )
-                print_top_convolution_shapes(row)
+                print(report, flush=True)
+                if report_handle is not None:
+                    print(report, file=report_handle, flush=True)
                 if max_pairs is not None and len(rows) >= max_pairs:
                     return rows
             except (OSError, ValueError, csv.Error) as error:
@@ -846,10 +856,19 @@ def main() -> int:
         else results_dir(experiments_dir)
         / "end2end_comparison.png"
     )
+    report_output_path = (
+        args.report_output.expanduser().resolve()
+        if args.report_output
+        else results_dir(experiments_dir)
+        / "report_end2end.txt"
+    )
 
     runs_by_path = {run.directory: run for root in roots for run in discover_runs(root)}
     runs = list(runs_by_path.values())
-    rows = build_comparisons(runs, experiments_dir, args.max_pairs)
+    report_output_path.parent.mkdir(parents=True, exist_ok=True)
+    with report_output_path.open("w", encoding="utf-8") as report_handle:
+        rows = build_comparisons(runs, experiments_dir, args.max_pairs, report_handle)
+        print(f"Matched {len(rows)} before/after run pair(s)", file=report_handle)
     write_csv(rows, output_path)
     try:
         plot_comparisons(rows, plot_output_path, histogram=args.histogram)
@@ -857,6 +876,7 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 2
     print(f"Matched {len(rows)} before/after run pair(s)")
+    print(f"Saved report: {report_output_path}")
     print(f"Saved CSV: {output_path}")
     if rows:
         print(f"Saved plot: {plot_output_path}")

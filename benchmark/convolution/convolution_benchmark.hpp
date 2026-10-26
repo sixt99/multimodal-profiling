@@ -286,8 +286,10 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
     }
     if (!(elapsed > 0) || !std::isfinite(elapsed)) throw std::runtime_error("Invalid conv3d_catlass event timing");
     std::cout << "  * " << backend << " time: " << elapsed << " ms\n"
-              << "  * " << backend << " TFLOP/s: " << workTflops / elapsed * 1e3 << " TFLOP/s\n"
-              << "  * " << backend << " speedup over conv3d_ops_nn: " << opsNnMs / elapsed << "x\n";
+              << "  * " << backend << " TFLOP/s: " << workTflops / elapsed * 1e3 << " TFLOP/s\n";
+    if (opsNnMs > 0) {
+        std::cout << "  * " << backend << " speedup over conv3d_ops_nn: " << opsNnMs / elapsed << "x\n";
+    }
     std::cout << "  * " << backend << " cores: available=" << info[0] << ", launched=" << info[1]
               << ", tasks=" << info[2] << ", cores_with_tasks=" << info[3] << std::endl;
     const aclrtEvent boundaries[] = {start.data, inputStop.data, weightStop.data, kernelStop.data, stop.data};
@@ -303,7 +305,9 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
     const size_t count = Elements(y), bytes = count * sizeof(uint16_t);
     std::vector<uint16_t> actual(count);
     Check(aclrtMemcpy(actual.data(), bytes, output.data, bytes, ACL_MEMCPY_DEVICE_TO_HOST), "conv3d_catlass result download");
-    const auto errors = MeasureConvolutionError(actual.data(), conv3d_ops_nnReference, count, dtype);
-    PrintConvolutionError(errors, backend);
+    if (conv3d_ops_nnReference != nullptr) {
+        const auto errors = MeasureConvolutionError(actual.data(), conv3d_ops_nnReference, count, dtype);
+        PrintConvolutionError(errors, backend);
+    }
 }
 } // namespace ConvolutionBenchmark

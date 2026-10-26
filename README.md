@@ -39,20 +39,9 @@ python3 analysis/analyse_traces.py --fconv-experiments-dir experiments_COMMIT --
 python3 analysis/analyse_end2end.py --experiments-dir experiments_COMMIT
 ```
 
-Results and shape CSVs go to `results_<commit>/`.
+Results and shape CSVs go to `results_<commit>/`. The end-to-end analysis also
+writes its detailed matched-pair output to `results_<commit>/report_end2end.txt`.
 Trace analysis does not merge standalone convolution sweep results.
-
-To investigate faster convolutions accompanied by a slower total operation sum:
-
-```bash
-python3 analysis/diagnose_end2end.py --comparison-csv results_COMMIT/end2end_comparison.csv
-```
-
-The diagnostic inspects the five largest regressions and writes operator/type
-deltas, call counts, metadata differences and available task timelines to
-`results_diagnostics/`. Use `--top 20` to inspect more pairs, or `--before RUN_DIR
---after RUN_DIR` for one explicit pair. Operation-duration sums and task timeline
-spans are distinct from wall-clock inference latency.
 
 ## Convolution benchmarks
 
@@ -67,10 +56,15 @@ output=1,2048,18,40,128
 ./build/convolution/convolution_benchmark "$inputs" "$weights" "$output" bf16
 ```
 
-Fconv and installed ops-nn always run. Bias defaults to enabled; use `--no-bias`
-or `--bias-dtype=fp32` as needed. Set up any optional backends below, then add
-`--catlass` and/or `--ascendc` to the command.
-The same flags work with CSV sweeps:
+The standalone executable runs Fconv and installed ops-nn by default. Passing
+one or more of `--ops-nn`, `--fconv`, `--catlass`, and `--ascendc` runs only the
+selected implementations. Bias defaults to enabled; use `--no-bias` or
+`--bias-dtype=fp32` as needed. The same flags work with CSV sweeps.
+
+Select any combination of implementations with `--ops-nn`, `--fconv`,
+`--catlass`, and `--ascendc`. With no implementation flags, the sweep runs all
+four. Speedup and numerical-error comparisons are emitted only when `--ops-nn`
+is selected.
 
 ```bash
 python3 benchmark/run_fconv_sweep.py results_COMMIT/shapes_BF16.csv --fconv-source "$FCONV_SOURCE_PATH"
@@ -86,7 +80,8 @@ python3 benchmark/run_fconv_sweep.py results_COMMIT/shapes_BF16.csv --fconv-sour
 Each backend uses two warm-ups and one timed call. Error statistics report mean
 and population variance of absolute errors against ops-nn, without a tolerance verdict.
 CATLASS/Ascend C timings include device packing and unpacking; host tiling is excluded.
-Optional CSV columns appear only when requested; speedups are backend time / Fconv time.
+CSV columns appear only for selected techniques; speedups are ops-nn time divided by
+the selected alternative's time and therefore appear only when ops-nn is selected.
 Results: `results_<commit>/fconv_sweep/`. Logs: `experiments_<commit>/fconv_sweep/`.
 
 ### CATLASS

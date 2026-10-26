@@ -149,6 +149,9 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
                  contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(analyse_end2end.main(), 0)
             self.assertTrue((root / 'results_old/end2end_comparison.csv').is_file())
+            report = (root / 'results_old/report_end2end.txt').read_text()
+            self.assertIn('Matched pair 1:', report)
+            self.assertIn('Matched 1 before/after run pair(s)', report)
             with patch.object(sys, 'argv', ['find_fconv_pair', str(fconv)]), contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(find_fconv_pair.main(), 0)
             self.assertEqual(out.getvalue().strip(), str(moved))

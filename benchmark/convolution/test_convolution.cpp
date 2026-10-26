@@ -209,7 +209,7 @@ template <typename T>
 int aclnnFconvTest(
     std::vector<int64_t> shapeInput, std::vector<int64_t> shapeWeight, std::vector<int64_t> shapeResult,
     aclrtStream& stream, aclDataType dataType, bool useBias, bool matchingBias, bool zeroInput, bool runCatlass,
-    bool runAscendc)
+    bool runAscendc, bool runFconv, bool runOpsNn)
 {
     aclError ret = ACL_SUCCESS;
     // [SIXTE]
@@ -355,7 +355,10 @@ int aclnnFconvTest(
 
     bool optionalBackendFailed = false;
     constexpr int kNumIters = 3;
-    for (int iter = 0; iter < kNumIters; iter++) {
+    const auto size = GetShapeSize(shapeResult);
+    std::vector<T> resultData(size, EncodeValue<T>(0.0f, dataType));
+    float fconvElapsedMs = 0.0f;
+    for (int iter = 0; runFconv && iter < kNumIters; iter++) {
         uint64_t workspaceSize = 0;
         aclOpExecutor* executor;
         // 调用aclnnConvolution第一段接口
@@ -403,8 +406,6 @@ int aclnnFconvTest(
             continue;
         }
         // 5. 获取输出的值，将device侧内存上的结果拷贝至host侧，需要根据具体API的接口定义修改
-        auto size = GetShapeSize(shapeResult);
-        std::vector<T> resultData(size, EncodeValue<T>(0.0f, dataType));
         ret = aclrtMemcpy(
             resultData.data(), resultData.size() * sizeof(T), deviceDataResult, size * sizeof(T),
             ACL_MEMCPY_DEVICE_TO_HOST);
@@ -414,52 +415,46 @@ int aclnnFconvTest(
         //     LOG_PRINT("result[%ld] is: %f\n", i, resultData[i]);
         // }
         if (iter == kNumIters - 1) {
-            float elapsedMs = 0.0f;
-            ACL_CHECK(aclrtEventElapsedTime(&elapsedMs, startEvent, stopEvent));
-
-            double tflops = 2.0 * N * Cout * Dout * Hout * Wout * Cin * Kd * Kh * Kw / 1e12;
-
-
-            // ---- Correctness check against standard Convolution ----
-            float baselineElapsedMs = 0.0f;
-            ret = executeBaselineConvolution(
-                input, weight, referenceBias, golden, strides, pads, dilations, outPads, shapeResult, stream, dataType,
-                &baselineElapsedMs);
-            CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("executeBaselineConvolution failed. ERROR: %d\n", ret);
-                           return ret);
-            std::cout << "conv3d_ops_nn\n";
-            std::cout << "  * conv3d_ops_nn time: " << baselineElapsedMs << " ms" << std::endl;
-            std::cout << "  * conv3d_ops_nn TFLOP/s: " << (tflops / baselineElapsedMs * 1e3) << " TFLOP/s"
-                      << std::endl;
-
-            // Compare result vs golden on host
-            std::vector<T> goldenHost(size, EncodeValue<T>(0.0f, dataType));
-            ret = aclrtMemcpy(
-                goldenHost.data(), size * sizeof(T), deviceDataGolden, size * sizeof(T),
-                ACL_MEMCPY_DEVICE_TO_HOST);
-            CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("copy golden from device to host failed. ERROR: %d\n", ret);
-                           return ret);
-
-            for (bool ascendc : {false, true}) {
-                if (!(ascendc ? runAscendc : runCatlass)) continue;
-                const char* backend = ascendc ? "conv3d_ascendc" : "conv3d_catlass";
-                std::cout << backend << "\n";
-                try {
-                    ConvolutionBenchmark::Benchmark(shapeInput, shapeWeight, shapeResult, deviceDataA, deviceDataB,
-                        goldenHost.data(), dataType, useBias, stream, tflops, baselineElapsedMs, ascendc);
-                } catch (const std::exception& error) {
-                    optionalBackendFailed = true;
-                    std::cout << "  * " << backend << " execution error: " << error.what() << std::endl;
-                }
-            }
-            std::cout << "Fconv\n"
-                      << "  * Fconv time: " << elapsedMs << " ms\n"
-                      << "  * Fconv TFLOP/s: " << tflops / elapsedMs * 1e3 << " TFLOP/s\n"
-                      << "  * Fconv speedup over conv3d_ops_nn: " << baselineElapsedMs / elapsedMs << "x\n";
-            const auto errors = MeasureConvolutionError(resultData.data(), goldenHost.data(), size, dataType);
-            PrintConvolutionError(errors, "Fconv", std::cout);
-            ret = aclrtSynchronizeStream(stream);
-            CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
+            ACL_CHECK(aclrtEventElapsedTime(&fconvElapsedMs, startEvent, stopEvent));
+        }
+    }
+    const double tflops = 2.0 * N * Cout * Dout * Hout * Wout * Cin * Kd * Kh * Kw / 1e12;
+    float baselineElapsedMs = 0.0f;
+    std::vector<T> goldenHost;
+    if (runOpsNn) {
+        ret = executeBaselineConvolution(
+            input, weight, referenceBias, golden, strides, pads, dilations, outPads, shapeResult, stream, dataType,
+            &baselineElapsedMs);
+        CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("executeBaselineConvolution failed. ERROR: %d\n", ret); return ret);
+        std::cout << "conv3d_ops_nn\n"
+                  << "  * conv3d_ops_nn time: " << baselineElapsedMs << " ms\n"
+                  << "  * conv3d_ops_nn TFLOP/s: " << (tflops / baselineElapsedMs * 1e3) << " TFLOP/s\n";
+        goldenHost.resize(size, EncodeValue<T>(0.0f, dataType));
+        ret = aclrtMemcpy(goldenHost.data(), size * sizeof(T), deviceDataGolden, size * sizeof(T),
+                          ACL_MEMCPY_DEVICE_TO_HOST);
+        CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("copy golden from device to host failed. ERROR: %d\n", ret); return ret);
+    }
+    for (bool ascendc : {false, true}) {
+        if (!(ascendc ? runAscendc : runCatlass)) continue;
+        const char* backend = ascendc ? "conv3d_ascendc" : "conv3d_catlass";
+        std::cout << backend << "\n";
+        try {
+            ConvolutionBenchmark::Benchmark(shapeInput, shapeWeight, shapeResult, deviceDataA, deviceDataB,
+                runOpsNn ? goldenHost.data() : nullptr, dataType, useBias, stream, tflops,
+                runOpsNn ? baselineElapsedMs : 0.0f, ascendc);
+        } catch (const std::exception& error) {
+            optionalBackendFailed = true;
+            std::cout << "  * " << backend << " execution error: " << error.what() << std::endl;
+        }
+    }
+    if (runFconv) {
+        std::cout << "Fconv\n"
+                  << "  * Fconv time: " << fconvElapsedMs << " ms\n"
+                  << "  * Fconv TFLOP/s: " << tflops / fconvElapsedMs * 1e3 << " TFLOP/s\n";
+        if (runOpsNn) {
+            std::cout << "  * Fconv speedup over conv3d_ops_nn: " << baselineElapsedMs / fconvElapsedMs << "x\n";
+            PrintConvolutionError(MeasureConvolutionError(resultData.data(), goldenHost.data(), size, dataType),
+                                  "Fconv", std::cout);
         }
     }
     ACL_CHECK(aclrtDestroyEvent(startEvent));
@@ -499,6 +494,9 @@ int main(int argc, char** argv)
 
     bool runCatlass = false;
     bool runAscendc = false;
+    bool runFconv = false;
+    bool runOpsNn = false;
+    bool techniqueSelected = false;
     bool useBias = true;
     bool matchingBias = true;
     bool zeroInput = false;
@@ -509,8 +507,16 @@ int main(int argc, char** argv)
         const std::string argument = argv[i];
         if (argument == "--catlass") {
             runCatlass = true;
+            techniqueSelected = true;
         } else if (argument == "--ascendc") {
             runAscendc = true;
+            techniqueSelected = true;
+        } else if (argument == "--fconv") {
+            runFconv = true;
+            techniqueSelected = true;
+        } else if (argument == "--ops-nn") {
+            runOpsNn = true;
+            techniqueSelected = true;
         } else if (argument == "--bias") {
             useBias = true;
             explicitBias = true;
@@ -533,7 +539,8 @@ int main(int argc, char** argv)
         } else if (argument == "--help" || argument == "-h") {
             std::cout << "Usage: " << argv[0]
                       << " [<N,C,D,H,W> <Cout,Cin,Kd,Kh,Kw> <N,Cout,Dout,Hout,Wout>]"
-                      << " [fp32|fp16|bf16] [--bias|--no-bias] [--bias-dtype=fp32|matching] [--zero-input] [--catlass] [--ascendc] [--preprocess-only=input|weights|both]\n"
+                      << " [fp32|fp16|bf16] [--bias|--no-bias] [--bias-dtype=fp32|matching] [--zero-input]"
+                      << " [--ops-nn] [--fconv] [--catlass] [--ascendc] [--preprocess-only=input|weights|both]\n"
                       << "Bias is enabled by default; --no-bias disables it. --bias uses input-dtype [Cout] bias unless --bias-dtype=fp32 is supplied.\n";
             return 0;
         } else if (argument.rfind("--", 0) == 0) {
@@ -544,8 +551,12 @@ int main(int argc, char** argv)
         }
     }
     const char* preprocessing = std::getenv("FCONV_BENCH_PREPROCESS");
-    if ((runCatlass || runAscendc) && preprocessing && *preprocessing) {
-        std::cerr << "Optional convolution backends cannot be combined with preprocessing-only mode.\n";
+    if (!techniqueSelected) {
+        runFconv = true;
+        runOpsNn = !(preprocessing && *preprocessing);
+    }
+    if (preprocessing && *preprocessing && (!runFconv || runOpsNn || runCatlass || runAscendc)) {
+        std::cerr << "Preprocessing-only mode requires Fconv as the only selected technique.\n";
         return 1;
     }
     if (explicitBias && explicitNoBias) {
@@ -603,9 +614,9 @@ int main(int argc, char** argv)
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
 
     if (dataType == ACL_FLOAT) {
-        ret = aclnnFconvTest<float>(shapeInput, shapeWeight, shapeResult, stream, dataType, useBias, matchingBias, zeroInput, runCatlass, runAscendc);
+        ret = aclnnFconvTest<float>(shapeInput, shapeWeight, shapeResult, stream, dataType, useBias, matchingBias, zeroInput, runCatlass, runAscendc, runFconv, runOpsNn);
     } else {
-        ret = aclnnFconvTest<uint16_t>(shapeInput, shapeWeight, shapeResult, stream, dataType, useBias, matchingBias, zeroInput, runCatlass, runAscendc);
+        ret = aclnnFconvTest<uint16_t>(shapeInput, shapeWeight, shapeResult, stream, dataType, useBias, matchingBias, zeroInput, runCatlass, runAscendc, runFconv, runOpsNn);
     }
     // The test's local smart pointers must free device resources before reset.
     Finalize(deviceId, stream);

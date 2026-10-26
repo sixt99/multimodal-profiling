@@ -85,7 +85,7 @@ class FconvSweepTests(unittest.TestCase):
             exe.write_text("#!/bin/sh\nexit 1\n")
             exe.chmod(0o755)
             path = root / "input.csv"
-            self.make_csv(path, [{"dtype": "FP32", "shape": SHAPE}])
+            self.make_csv(path, [{"dtype": "BF16", "shape": SHAPE}])
             output = io.StringIO()
             with patch.dict(os.environ, {}, clear=True), \
                  patch.object(artifact_paths, "REPO_DIR", root), \
@@ -93,7 +93,9 @@ class FconvSweepTests(unittest.TestCase):
                  contextlib.redirect_stdout(output):
                 self.assertEqual(sweep.main([str(path), "--exe", str(exe), "--dry-run"]), 0)
             self.assertIn("results_abcdef123456", output.getvalue())
-            self.assertIn("fp32", output.getvalue())
+            self.assertIn("bf16", output.getvalue())
+            for flag in ("--ops-nn", "--fconv", "--catlass", "--ascendc"):
+                self.assertIn(flag, output.getvalue())
             self.assertEqual(list(root.glob("results_*")), [])
             self.assertEqual(list(root.glob("experiments_*")), [])
 
@@ -112,6 +114,21 @@ class FconvSweepTests(unittest.TestCase):
                 checker.assert_called_once_with(repo.parent / "ops-nn-fconv-9.1.0")
             self.assertIn(str(repo / "build/convolution/convolution_benchmark"), output.getvalue())
 
+    def test_single_technique_columns_have_no_baseline_comparisons(self):
+        expected = {
+            "conv3d_ops_nn": ("conv3d_ops_nn_tflops", "conv3d_ops_nn_time_us"),
+            "fconv": ("fconv_tflops", "fconv_time_us"),
+            "conv3d_catlass": ("conv3d_catlass_tflops", "conv3d_catlass_time_us"),
+            "conv3d_ascendc": ("conv3d_ascendc_tflops", "conv3d_ascendc_time_us"),
+        }
+        for technique, measurements in expected.items():
+            with self.subTest(technique=technique):
+                columns = sweep.result_columns({technique}, "BF16")
+                self.assertTrue(set(measurements) <= set(columns))
+                self.assertNotIn("speedup", columns)
+                self.assertFalse(any(column.endswith("_speedup") for column in columns))
+                self.assertFalse(set(sweep.ERROR_COLUMNS) & set(columns))
+
     def test_unsupported_shape_is_skipped_without_running_executable(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -126,18 +143,19 @@ class FconvSweepTests(unittest.TestCase):
                  patch.object(sweep, "load_shape_check", return_value=lambda *_: "direct_cin_unaligned"), \
                  patch.object(sweep.subprocess, "run") as run, \
                  contextlib.redirect_stdout(output):
-                self.assertEqual(sweep.main([str(path), "--exe", str(exe)]), 0)
+                self.assertEqual(sweep.main([str(path), "--exe", str(exe), "--fconv"]), 0)
                 run.assert_not_called()
             self.assertIn("[1/1]", output.getvalue())
             self.assertNotIn("SKIPPED:", output.getvalue())
             self.assertNotIn("Speedup:", output.getvalue())
             self.assertNotIn("FAILED:", output.getvalue())
             manifest = json.loads(next(root.rglob("run.json")).read_text())
-            self.assertEqual(manifest["runs"][0]["skip_reason"], "direct_cin_unaligned")
+            self.assertEqual(manifest["runs"][0]["skip_reason"], "fconv skipped: direct_cin_unaligned")
             self.assertIsNone(manifest["runs"][0]["error"])
             with next(root.rglob("shapes_BF16.csv")).open() as handle:
-                self.assertEqual(next(csv.DictReader(handle))["speedup"], "")
-            self.assertIn("SKIPPED: direct_cin_unaligned", next(root.rglob("sweep.log")).read_text())
+                self.assertNotIn("speedup", next(csv.DictReader(handle)))
+            self.assertIn("SKIPPED: fconv skipped: direct_cin_unaligned",
+                          next(root.rglob("sweep.log")).read_text())
 
     def test_timeout_keeps_partial_log_and_blank_metrics(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -162,6 +180,27 @@ class FconvSweepTests(unittest.TestCase):
             with result.open() as handle:
                 self.assertEqual(next(csv.DictReader(handle))["fconv_tflops"], "")
 
+    def test_plugin_only_unsupported_case_has_a_real_skip_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root / "benchmark"
+            exe.write_text("#!/bin/sh\nexit 99\n")
+            exe.chmod(0o755)
+            source = root / "input.csv"
+            self.make_csv(source, [{"dtype": "FP32", "shape": SHAPE, "has_bias": True}])
+            with patch.dict(os.environ, {"COMMIT_LABEL": "skip-plugin"}, clear=True), \
+                 patch.object(artifact_paths, "REPO_DIR", root), \
+                 patch.object(sweep.subprocess, "run") as run, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sweep.main([str(source), "--exe", str(exe), "--catlass"]), 0)
+                run.assert_not_called()
+            manifest = json.loads(next(root.rglob("run.json")).read_text())
+            self.assertEqual(manifest["runs"][0]["skip_reason"],
+                             "conv3d_catlass skipped: FP32 is not available")
+            log = next(root.rglob("sweep.log")).read_text()
+            self.assertIn("SKIPPED: conv3d_catlass skipped: FP32 is not available", log)
+            self.assertNotIn("None", log)
+
 
     def run_fixture(self, body, rows, *, catlass=False, extra_flags=()):
         with tempfile.TemporaryDirectory() as tmp:
@@ -174,7 +213,8 @@ class FconvSweepTests(unittest.TestCase):
             with patch.dict(os.environ, {'COMMIT_LABEL': 'stats'}, clear=True), \
                  patch.object(artifact_paths, 'REPO_DIR', root), \
                  contextlib.redirect_stdout(io.StringIO()):
-                status = sweep.main([str(source), '--exe', str(exe)] + (['--catlass'] if catlass else []) + list(extra_flags))
+                status = sweep.main([str(source), '--exe', str(exe), '--ops-nn', '--fconv'] +
+                                    (['--catlass'] if catlass else []) + list(extra_flags))
             results = {}
             for path in root.rglob('shapes_*.csv'):
                 with path.open() as handle:
@@ -195,7 +235,7 @@ class FconvSweepTests(unittest.TestCase):
             fields, rows = results["shapes_BF16"]
             self.assertIn(f"{backend}_time_us", fields)
             self.assertEqual(float(rows[0][f"{backend}_time_us"]), 10)
-            self.assertEqual(float(rows[0][f"{backend}_speedup"]), 2)
+            self.assertEqual(float(rows[0][f"{backend}_speedup"]), 1.5)
             self.assertEqual(float(rows[0]["speedup"]), 3)
             self.assertIn("--" + backend.removeprefix("conv3d_"), manifest["runs"][0]["command"])
             self.assertTrue(manifest[backend])
@@ -329,7 +369,7 @@ class FconvSweepTests(unittest.TestCase):
                     self.assertEqual(saved[0]['conv3d_catlass_time_us'],'10.0')
                     self.assertEqual(saved[1]['conv3d_catlass_time_us'],'')
             for run in manifest['runs']:
-                self.assertEqual('--catlass' in run['command'],enabled and run['case']%2==1)
+                self.assertEqual('--catlass' in run['command'], enabled and run['case'] in (3, 5))
 
 
 if __name__ == "__main__":
