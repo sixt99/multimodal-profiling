@@ -21,6 +21,7 @@
 
 struct ConvolutionErrorStats {
     uint64_t elements = 0, nonfiniteErrors = 0;
+    uint64_t absErrorLt1e3 = 0, absErrorLt1e2 = 0, absErrorLt1e1 = 0;
     double meanAbsError = 0, varianceAbsError = 0;
 };
 
@@ -50,6 +51,9 @@ inline ConvolutionErrorStats MeasureConvolutionError(
             continue;
         }
         const double error = std::fabs(a - b);
+        if (error < 1e-3) ++result.absErrorLt1e3;
+        if (error < 1e-2) ++result.absErrorLt1e2;
+        if (error < 1e-1) ++result.absErrorLt1e1;
         // Welford's algorithm; population variance of absolute errors.
         const double delta = error - result.meanAbsError;
         result.meanAbsError += delta / ++finiteCount;
@@ -67,10 +71,16 @@ inline void PrintConvolutionError(const ConvolutionErrorStats& result, const cha
                                   std::ostream& output = std::cout)
 {
     const auto precision = output.precision();
+    const auto percent = [&result](uint64_t count) {
+        return result.elements ? 100.0 * count / result.elements : 0.0;
+    };
     output << std::setprecision(10) << "  * " << backend << " error statistics: elements=" << result.elements
               << ", nonfinite errors=" << result.nonfiniteErrors
               << ", mean abs error=" << result.meanAbsError
-              << ", variance abs error=" << result.varianceAbsError << "\n";
+              << ", variance abs error=" << result.varianceAbsError
+              << ", abs error < 1e-3=" << percent(result.absErrorLt1e3) << "%"
+              << ", abs error < 1e-2=" << percent(result.absErrorLt1e2) << "%"
+              << ", abs error < 1e-1=" << percent(result.absErrorLt1e1) << "%\n";
     output.precision(precision);
 }
 

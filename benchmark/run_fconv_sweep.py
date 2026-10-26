@@ -18,7 +18,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import artifact_paths
 
 
-ERROR_COLUMNS = ("elements", "nonfinite_errors", "mean_abs_error", "variance_abs_error")
+ERROR_COLUMNS = (
+    "elements", "nonfinite_errors", "mean_abs_error", "variance_abs_error",
+    "abs_error_lt_1e_3_percent", "abs_error_lt_1e_2_percent", "abs_error_lt_1e_1_percent",
+)
 BASE_COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity")
 COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "conv3d_ops_nn_tflops", "fconv_tflops", "speedup",
            "conv3d_ops_nn_time_us", "fconv_time_us", *ERROR_COLUMNS, "error_code", "return_code")
@@ -107,20 +110,27 @@ def read_cases(inputs, dtype_override=None):
 def parse_error_stats(output, backend="Fconv"):
     match = re.search(
         r"(?:^|\n)[ \t]*(?:\*[ \t]+)?" + re.escape(backend) + r" error statistics: elements=(\d+), "
-        r"nonfinite errors=(\d+), mean abs error=([^,\s]+), variance abs error=([^\s]+)", output,
+        r"nonfinite errors=(\d+), mean abs error=([^,\s]+), variance abs error=([^,\s]+), "
+        r"abs error < 1e-3=([^,%\s]+)%, abs error < 1e-2=([^,%\s]+)%, "
+        r"abs error < 1e-1=([^,%\s]+)%", output,
     )
     if not match:
         raise ValueError(f"missing {backend} error statistics")
-    elements, nonfinite, mean, variance = match.groups()
+    elements, nonfinite, mean, variance, below_1e_3, below_1e_2, below_1e_1 = match.groups()
     elements, nonfinite = int(elements), int(nonfinite)
     mean, variance = float(mean), float(variance)
+    percentages = tuple(map(float, (below_1e_3, below_1e_2, below_1e_1)))
     if not 0 <= nonfinite <= elements or any(math.isnan(v) or v < 0 for v in (mean, variance)):
         raise ValueError(f"invalid {backend} error statistics")
     if nonfinite and not (math.isinf(mean) and math.isinf(variance)):
         raise ValueError(f"nonfinite {backend} errors require infinite statistics")
     if not nonfinite and not all(math.isfinite(v) for v in (mean, variance)):
         raise ValueError(f"invalid {backend} error statistics")
-    return dict(zip(ERROR_COLUMNS, (elements, nonfinite, mean, variance)))
+    if not all(math.isfinite(value) and 0 <= value <= 100 for value in percentages):
+        raise ValueError(f"invalid {backend} error percentages")
+    if not percentages[0] <= percentages[1] <= percentages[2]:
+        raise ValueError(f"non-monotonic {backend} error percentages")
+    return dict(zip(ERROR_COLUMNS, (elements, nonfinite, mean, variance, *percentages)))
 
 
 def parse_metrics(output, returncode):

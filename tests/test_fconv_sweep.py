@@ -227,7 +227,8 @@ class FconvSweepTests(unittest.TestCase):
     def test_new_backends_keep_independent_metrics_and_columns(self):
         for backend in ("conv3d_ascendc", "conv3d_catlass"):
             optional = (f"  {backend} time: 0.010 ms\n  {backend} TFLOP/s: 3\n"
-                        f"  {backend} error statistics: elements=18, nonfinite errors=0, mean abs error=2, variance abs error=3\n")
+                        f"  {backend} error statistics: elements=18, nonfinite errors=0, mean abs error=2, variance abs error=3, "
+                        "abs error < 1e-3=25%, abs error < 1e-2=50%, abs error < 1e-1=75%\n")
             status, results, manifest, _ = self.run_fixture(
                 f"print({(self.fixture_output()+optional)!r})\n",
                 [dict(dtype="BF16", shape=SHAPE, has_bias=True)], extra_flags=["--" + backend.removeprefix("conv3d_")])
@@ -245,7 +246,8 @@ class FconvSweepTests(unittest.TestCase):
     def test_optional_failure_preserves_other_backend_and_fconv(self):
         output = (self.fixture_output() + "  conv3d_ascendc execution error: missing plugin\n"
                   "  conv3d_catlass time: 0.010 ms\n  conv3d_catlass TFLOP/s: 3\n"
-                  "  conv3d_catlass error statistics: elements=18, nonfinite errors=0, mean abs error=0, variance abs error=0\n")
+                  "  conv3d_catlass error statistics: elements=18, nonfinite errors=0, mean abs error=0, variance abs error=0, "
+                  "abs error < 1e-3=100%, abs error < 1e-2=100%, abs error < 1e-1=100%\n")
         status, results, manifest, _ = self.run_fixture(
             f"print({output!r})\nraise SystemExit({500001 % 256})\n",
             [dict(dtype="BF16", shape=SHAPE)], extra_flags=["--ascendc", "--catlass"])
@@ -272,17 +274,29 @@ class FconvSweepTests(unittest.TestCase):
             '  * conv3d_ops_nn time: 0.015 ms\n  * conv3d_ops_nn TFLOP/s: 2\n'
             '  * Fconv time: 0.005 ms\n  * Fconv TFLOP/s: 6\n'
             f'  * Fconv error statistics: elements=18, nonfinite errors={nonfinite}, '
-            f'mean abs error={mean}, variance abs error={variance}\n'
+            f'mean abs error={mean}, variance abs error={variance}, '
+            'abs error < 1e-3=25%, abs error < 1e-2=50%, abs error < 1e-1=75%\n'
         )
 
     def test_error_statistics_parse_indentation_and_population_variance(self):
         stats = sweep.parse_error_stats(self.fixture_output('1.75', '2.1875'))
         self.assertEqual(stats, dict(elements=18, nonfinite_errors=0,
-                                     mean_abs_error=1.75, variance_abs_error=2.1875))
+                                     mean_abs_error=1.75, variance_abs_error=2.1875,
+                                     abs_error_lt_1e_3_percent=25,
+                                     abs_error_lt_1e_2_percent=50,
+                                     abs_error_lt_1e_1_percent=75))
         for mean, variance, count in (('nan','0',0), ('-1','0',0), ('0','-1',0),
                                      ('inf','inf',0), ('0','0',1), ('inf','inf',19)):
             with self.subTest(mean=mean, variance=variance, count=count), self.assertRaises(ValueError):
                 sweep.parse_error_stats(self.fixture_output(mean, variance, count))
+        for broken in (
+            self.fixture_output().replace('1e-3=25%', '1e-3=nan%'),
+            self.fixture_output().replace('1e-3=25%', '1e-3=-1%'),
+            self.fixture_output().replace('1e-1=75%', '1e-1=101%'),
+            self.fixture_output().replace('1e-3=25%', '1e-3=60%'),
+        ):
+            with self.assertRaises(ValueError):
+                sweep.parse_error_stats(broken)
         with self.assertRaises(ValueError):
             sweep.parse_error_stats('')
 
@@ -298,6 +312,9 @@ class FconvSweepTests(unittest.TestCase):
             self.assertEqual(float(saved[0]['mean_abs_error']), float(mean))
             self.assertEqual(float(saved[0]['variance_abs_error']), float(variance))
             self.assertEqual(int(saved[0]['nonfinite_errors']), nonfinite)
+            self.assertEqual(float(saved[0]['abs_error_lt_1e_3_percent']), 25)
+            self.assertEqual(float(saved[0]['abs_error_lt_1e_2_percent']), 50)
+            self.assertEqual(float(saved[0]['abs_error_lt_1e_1_percent']), 75)
             self.assertEqual(float(saved[0]['speedup']), 3)
             self.assertIsNone(manifest['runs'][0]['error'])
             self.assertNotIn('PASSED', log)
@@ -316,12 +333,16 @@ class FconvSweepTests(unittest.TestCase):
 
     def test_catlass_metrics_and_separate_error_statistics(self):
         output = ('  conv3d_catlass time: 0.010 ms\n  conv3d_catlass TFLOP/s: 3\n'
-                  '  conv3d_catlass error statistics: elements=18, nonfinite errors=0, mean abs error=2, variance abs error=3\n')
+                  '  conv3d_catlass error statistics: elements=18, nonfinite errors=0, mean abs error=2, variance abs error=3, '
+                  'abs error < 1e-3=25%, abs error < 1e-2=50%, abs error < 1e-1=75%\n')
         metrics = sweep.parse_optional_metrics(output,5,"conv3d_catlass")
         self.assertEqual(metrics, dict(conv3d_catlass_tflops=3,conv3d_catlass_time_us=10,
                                       conv3d_catlass_speedup=2,conv3d_catlass_elements=18,
                                       conv3d_catlass_nonfinite_errors=0,conv3d_catlass_mean_abs_error=2,
-                                      conv3d_catlass_variance_abs_error=3))
+                                      conv3d_catlass_variance_abs_error=3,
+                                      conv3d_catlass_abs_error_lt_1e_3_percent=25,
+                                      conv3d_catlass_abs_error_lt_1e_2_percent=50,
+                                      conv3d_catlass_abs_error_lt_1e_1_percent=75))
         self.assertEqual(sweep.parse_optional_metrics('  conv3d_catlass skipped: unsupported shape',5,'conv3d_catlass'),{})
         for invalid in ('',output.replace('0.010','0'),output.replace('TFLOP/s: 3','TFLOP/s: nan')):
             with self.assertRaises(ValueError):
@@ -352,7 +373,8 @@ class FconvSweepTests(unittest.TestCase):
     def test_opt_in_columns_bias_and_fp32_skip(self):
         output = self.fixture_output()
         catlass_output = ('  conv3d_catlass time: 0.010 ms\n  conv3d_catlass TFLOP/s: 3\n'
-                          '  conv3d_catlass error statistics: elements=18, nonfinite errors=0, mean abs error=0, variance abs error=0\n')
+                          '  conv3d_catlass error statistics: elements=18, nonfinite errors=0, mean abs error=0, variance abs error=0, '
+                          'abs error < 1e-3=100%, abs error < 1e-2=100%, abs error < 1e-1=100%\n')
         body = ('import sys\n'+f'print({output!r})\n'+
                 "if '--catlass' in sys.argv and 'fp32' not in sys.argv:\n"+
                 f'    print({catlass_output!r})\n')

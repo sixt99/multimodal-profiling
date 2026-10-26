@@ -135,11 +135,13 @@ int main() {
     float actual[] = {0,-1,3,0}, reference[] = {0,0,1,4};
     auto stats = MeasureConvolutionError(actual, reference, 4, ACL_FLOAT);
     assert(stats.elements == 4 && stats.nonfiniteErrors == 0);
+    assert(stats.absErrorLt1e3 == 1 && stats.absErrorLt1e2 == 1 && stats.absErrorLt1e1 == 1);
     assert(std::fabs(stats.meanAbsError - 1.75) < 1e-12);
     assert(std::fabs(stats.varianceAbsError - 2.1875) < 1e-12);
     actual[2] = std::numeric_limits<float>::quiet_NaN();
     stats = MeasureConvolutionError(actual, reference, 4, ACL_FLOAT);
     assert(stats.nonfiniteErrors == 1 && std::isinf(stats.meanAbsError) && std::isinf(stats.varianceAbsError));
+    assert(stats.absErrorLt1e3 == 1 && stats.absErrorLt1e2 == 1 && stats.absErrorLt1e1 == 1);
 }
 ''')
     stats_exe=folder/'error_stats'
@@ -254,9 +256,15 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
                                    dtype,'--bias','--ops-nn','--fconv','--catlass'],
                                   env={**conv3d_catlass_env,'FCONV_TEST_CONV3D_CATLASS_BAD_OUTPUT':bad},text=True,capture_output=True)
             assert result.returncode==0,result.stdout+result.stderr
-            stats = re.search(r'conv3d_catlass error statistics: elements=256, nonfinite errors=(\d+), mean abs error=([^,]+), variance abs error=([^\s]+)', result.stdout)
+            stats = re.search(
+                r'conv3d_catlass error statistics: elements=256, nonfinite errors=(\d+), '
+                r'mean abs error=([^,]+), variance abs error=([^,]+), '
+                r'abs error < 1e-3=([^%]+)%, abs error < 1e-2=([^%]+)%, abs error < 1e-1=([^%]+)%',
+                result.stdout)
             assert stats,result.stdout
             nonfinite, mean, variance = int(stats[1]), float(stats[2]), float(stats[3])
+            percentages = tuple(map(float, stats.groups()[3:]))
+            assert all(math.isclose(value, 255 / 256 * 100, rel_tol=1e-8) for value in percentages)
             if bad == 'finite':
                 assert nonfinite == 0 and math.isclose(mean, 101/256, rel_tol=1e-8)
                 assert math.isclose(variance, 101**2 * 255 / 256**2, rel_tol=1e-8)
