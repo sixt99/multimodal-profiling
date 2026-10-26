@@ -442,6 +442,14 @@ def format_top_convolution_shapes(row) -> str:
         f"Fconv={row['fconv_total_ms']:.3f} ms, "
         f"speedup={row['end2end_speedup']:.3f}x"
     )
+    lines.append(
+        "  Non-convolution remainder: "
+        f"conv3d_ops_nn={row['non_convolution_ms']:.3f} ms, "
+        f"Fconv={row['fconv_non_convolution_ms']:.3f} ms, "
+        f"difference={row['non_convolution_difference_ms']:.3f} ms "
+        f"({row['non_convolution_difference_%']:.3f}%), "
+        f"Fconv/conv3d_ops_nn={row['non_convolution_time_ratio']:.3f}x"
+    )
     for index, entry in enumerate(row['_top_conv_shapes'], 1):
         speedup = entry['speedup']
         speedup_text = f"{speedup:.3f}x" if speedup is not None else "N/A"
@@ -526,6 +534,13 @@ def comparison_row(before: Run, after: Run, experiments_dir: Path) -> dict[str, 
     top_shapes = top_convolution_shapes(
         before_traces, after_traces, eligible_shapes, before_stats, after_stats
     )
+    # Remove every detected convolution workload, not only shapes eligible for
+    # the direct ops-nn/Fconv comparison. For ops-nn this includes attributed
+    # layout operations; it also removes any fallback convolutions in either run.
+    before_non_convolution = before_stats["total_ms"] - before_stats["conv_ms"]
+    after_non_convolution = after_stats["total_ms"] - after_stats["conv_ms"]
+    non_convolution_difference = abs(after_non_convolution - before_non_convolution)
+    non_convolution_scale = max(before_non_convolution, after_non_convolution)
     restrict_to_eligible_convolutions(before_stats, before_eligible_ms, 0.0)
     restrict_to_eligible_convolutions(after_stats, 0.0, after_eligible_ms)
     before_total = before_stats["total_ms"]
@@ -551,6 +566,17 @@ def comparison_row(before: Run, after: Run, experiments_dir: Path) -> dict[str, 
             else 0.0
         ),
         "end2end_speedup": before_total / after_total if after_total else 0.0,
+        "non_convolution_ms": before_non_convolution,
+        "fconv_non_convolution_ms": after_non_convolution,
+        "non_convolution_difference_ms": non_convolution_difference,
+        "non_convolution_difference_%": (
+            100 * non_convolution_difference / non_convolution_scale
+            if non_convolution_scale else 0.0
+        ),
+        "non_convolution_time_ratio": (
+            after_non_convolution / before_non_convolution
+            if before_non_convolution else (1.0 if not after_non_convolution else 0.0)
+        ),
         "_experiment_label": experiment_label,
         "_experiment_sort_key": experiment_sort_key,
         "_top_conv_shapes": top_shapes,
@@ -613,6 +639,11 @@ def write_csv(rows: list[dict[str, object]], output_path: Path) -> None:
         "total_ms_change_%",
         "conv_speedup",
         "end2end_speedup",
+        "non_convolution_ms",
+        "fconv_non_convolution_ms",
+        "non_convolution_difference_ms",
+        "non_convolution_difference_%",
+        "non_convolution_time_ratio",
     ]
     for metric in METRICS[1:]:
         fieldnames.extend((metric, f"fconv_{metric}"))

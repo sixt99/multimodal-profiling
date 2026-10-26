@@ -93,6 +93,15 @@ class LayoutTests(unittest.TestCase):
             self.assertIn(
                 'Total operation time: conv3d_ops_nn=0.138 ms, Fconv=0.123 ms, '
                 'speedup=1.122x', output.getvalue())
+            self.assertIn(
+                'Non-convolution remainder: conv3d_ops_nn=0.100 ms, '
+                'Fconv=0.100 ms, difference=0.000 ms (0.000%), '
+                'Fconv/conv3d_ops_nn=1.000x', output.getvalue())
+            self.assertAlmostEqual(result['non_convolution_ms'], .100)
+            self.assertAlmostEqual(result['fconv_non_convolution_ms'], .100)
+            self.assertAlmostEqual(result['non_convolution_difference_ms'], 0)
+            self.assertAlmostEqual(result['non_convolution_difference_%'], 0)
+            self.assertAlmostEqual(result['non_convolution_time_ratio'], 1)
             self.assertIn('calls=2', output.getvalue())
             self.assertIn('speedup=3.000x', output.getvalue())
             self.assertIn('(1,32,1,32,12), (32,32,1,1,1) -> (1,32,1,32,12)', output.getvalue())

@@ -59,6 +59,7 @@ class ArtifactPathsTests(unittest.TestCase):
             with output.open() as handle:
                 columns = next(csv.reader(handle))
             self.assertIn("end2end_speedup", columns)
+            self.assertIn("non_convolution_difference_%", columns)
             self.assertFalse(any("commit" in column for column in columns))
             self.assertEqual(report.read_text(), "Matched 0 before/after run pair(s)\n")
             self.assertFalse((root / "results").exists())
