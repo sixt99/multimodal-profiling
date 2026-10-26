@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class SweepStartupTests(unittest.TestCase):
-    def run_sweep(self, label=None, repetitions="1", enabled="1", devices="0", runner_body=None):
+    def run_sweep(self, label=None, repetitions="1", enabled="1", devices="0", runner_body=None,
+                  vae_dtype=None):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             # Model bridge logging during Python startup and shutdown.
@@ -31,12 +32,29 @@ class SweepStartupTests(unittest.TestCase):
                 env["FCONV_ENABLE"] = enabled
             env.pop("PYTORCH_NPU_ALLOC_CONF", None)
             env.pop("COMMIT_LABEL", None)
+            if vae_dtype is None:
+                env.pop("VAE_DTYPE", None)
+            else:
+                env["VAE_DTYPE"] = vae_dtype
             if label is not None:
                 env["COMMIT_LABEL"] = label
             return subprocess.run(
                 ["bash", str(ROOT / "benchmark/run_i2v_sweep.sh")],
                 env=env, capture_output=True, text=True, timeout=15,
             )
+
+    def test_vae_dtype_is_normalized_and_printed(self):
+        default = self.run_sweep(enabled="0")
+        bf16 = self.run_sweep(enabled="0", vae_dtype="BF16")
+        self.assertEqual(default.returncode, 0, default.stdout + default.stderr)
+        self.assertEqual(bf16.returncode, 0, bf16.stdout + bf16.stderr)
+        self.assertIn("  VAE dtype: fp32\n", default.stdout)
+        self.assertIn("  VAE dtype: bf16\n", bf16.stdout)
+
+        invalid = self.run_sweep(enabled="0", vae_dtype="fp16")
+        self.assertEqual(invalid.returncode, 2)
+        self.assertIn("VAE_DTYPE must be fp32 or bf16", invalid.stderr)
+        self.assertNotIn("RUNNER_STARTED", invalid.stdout)
 
     def test_multiple_npus_split_every_experiment_once(self):
         runner = r'''#!/bin/sh
