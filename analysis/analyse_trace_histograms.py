@@ -33,9 +33,15 @@ def parse_args() -> argparse.Namespace:
         help="Only this dtype (default: all).",
     )
     parser.add_argument("--bins", type=int, default=DEFAULT_BINS, help="Histogram bins (default: 150).")
+    parser.add_argument(
+        "--limit", type=int, metavar="N",
+        help="Process at most N inference trace files per experiments directory.",
+    )
     args = parser.parse_args()
     if args.bins <= 0:
         parser.error("--bins must be a positive integer")
+    if args.limit is not None and args.limit <= 0:
+        parser.error("--limit must be a positive integer")
     return args
 
 
@@ -175,11 +181,12 @@ def main() -> int:
         / "trace_histograms.png"
     )
 
-    paths = discover_files(roots, "op_summary*.csv")
+    paths = discover_files(roots, "op_summary*.csv", limit_per_root=args.limit)
     if not paths:
         print(f"No op_summary*.csv files found in {roots}", file=sys.stderr)
         return 2
-    print(f"Discovered {len(paths)} op_summary file(s) in {', '.join(map(str, roots))}")
+    limit_label = f" (limited to {args.limit} per directory)" if args.limit is not None else ""
+    print(f"Discovered {len(paths)} op_summary file(s) in {', '.join(map(str, roots))}{limit_label}")
     for path in paths:
         print(f"  {path.resolve()}")
     combined_df, summaries = traces.build_combined_profiler_df(

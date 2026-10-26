@@ -47,6 +47,8 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
             if name in ('analyse_traces', 'analyse_trace_histograms'):
                 with patch.object(sys, 'argv', [name, '--fconv-experiments-dir', '/fconv']):
                     self.assertEqual(namespace['parse_args']().fconv_experiments_dir, Path('/fconv'))
+                with patch.object(sys, 'argv', [name, '--limit', '3']):
+                    self.assertEqual(namespace['parse_args']().limit, 3)
                 for removed in ('--show', '--no-conv3d_ops_nn', '--experiments-dir', '--paired-shapes-csv', '--print-shapes', '--print_shapes'):
                     with self.subTest(script=name, removed=removed), \
                          patch.object(sys, 'argv', [name, removed]), \
