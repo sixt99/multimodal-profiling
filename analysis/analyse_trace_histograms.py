@@ -125,7 +125,7 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
     peak_mode, peak_tflops = traces.MMAD_PEAKS[dtype]
     throughput_axis.axvline(
         peak_tflops,
-        color="black",
+        color="red",
         linestyle="--",
         linewidth=1.5,
         label=f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
@@ -157,7 +157,7 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
     speedup_axis.axvline(
         1.0,
         color="red",
-        linestyle=":",
+        linestyle="--",
         linewidth=1.5,
         label="Break-even (1x)",
     )

@@ -77,9 +77,12 @@ class TraceBiasIntegrationTests(unittest.TestCase):
                              ['ops-nn (4 points)', 'Fconv (4 points)',
                               'HF32 MMAD limit (135.058 TFLOP/s)'])
             self.assertEqual(main.lines[0].get_ydata()[0], 135.058)
+            self.assertEqual(main.lines[0].get_color(), 'red')
+            self.assertEqual(main.lines[0].get_linestyle(), '--')
             self.assertTrue(all(collection.get_alpha() == 0.65 for collection in main.collections))
             self.assertEqual(len(speedup.collections[0].get_offsets()), 2)
             self.assertEqual(speedup.collections[0].get_alpha(), 0.65)
+            self.assertEqual(speedup.lines[0].get_linestyle(), '--')
             self.assertIn('2 paired points', speedup.get_legend().get_texts()[0].get_text())
             self.assertAlmostEqual(main.get_position().x0, speedup.get_position().x0)
             self.assertAlmostEqual(main.get_position().width, speedup.get_position().width)

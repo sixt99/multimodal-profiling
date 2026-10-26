@@ -795,7 +795,7 @@ def plot_merged_trace(
     peak_mode, peak_tflops = MMAD_PEAKS[dtype]
     axis.axhline(
         peak_tflops,
-        color="black",
+        color="red",
         linestyle="--",
         linewidth=1.5,
         label=f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
@@ -831,7 +831,7 @@ def plot_merged_trace(
     speedup_axis.axhline(
         1.0,
         color="red",
-        linestyle=":",
+        linestyle="--",
         linewidth=1.5,
         label="Break-even (1x)",
         zorder=4,
