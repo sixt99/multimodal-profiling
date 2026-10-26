@@ -1,15 +1,15 @@
                                                  CATLASS            AscendC             ops-nn           Fconv
 Statistic
-Throughput samples                                 1,046              1,046              1,046             769
-Median throughput (TFLOP/s)                        27.62              33.48             141.26          158.82
-Paired speedup samples                               769                769                769             769
-Median Fconv speedup                              3.767×             3.237×             1.168×          1.000×
-Geometric mean Fconv speedup                      4.963×             3.572×             1.116×          1.000×
-Fconv speedup range                       1.772–241.968×      0.838–10.337×       0.245–2.632×    1.000–1.000×
-Fconv wins (>1×)                      769 / 769 (100.0%)  767 / 769 (99.7%)  621 / 769 (80.8%)  0 / 769 (0.0%)
-Error samples                                      1,046              1,046                  —             769
-Average of per-case mean abs. errors                   0                  0                  —        0.121814
-Largest per-case mean abs. error                       0                  0                  —        0.293019
+Throughput samples                                 1,748              1,748              1,806             868
+Median throughput (TFLOP/s)                         9.78              19.83              65.51          146.33
+Paired speedup samples                               868                868                868             868
+Median Fconv speedup                              4.136×             3.376×             1.181×          1.000×
+Geometric mean Fconv speedup                      5.308×             3.676×             1.140×          1.000×
+Fconv speedup range                       1.772–241.968×      0.838–10.918×       0.245–2.632×    1.000–1.000×
+Fconv wins (>1×)                      868 / 868 (100.0%)  866 / 868 (99.8%)  703 / 868 (81.0%)  0 / 868 (0.0%)
+Error samples                                      1,748              1,748                  —             868
+Average of per-case mean abs. errors                   0                  0                  —        0.126738
+Largest per-case mean abs. error                       0                  0                  —        0.294042
 
 Timings include correctness failures.
 Speedups use positive paired timings; sample counts can differ between comparisons.

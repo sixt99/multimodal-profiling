@@ -104,7 +104,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
         measured = frame.loc[frame[throughput_name].gt(0)]
         throughput_axis.scatter(
             measured["arithmetic_intensity"], measured[throughput_name],
-            s=30, alpha=0.65, color=color, marker="o", label=label,
+            s=5, alpha=0.65, color=color, marker="o", label=label,
         )
         for peak_mode, peak_tflops in peak_limits:
             throughput_axis.axhline(
@@ -121,7 +121,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
         speedup = paired[time_name] / paired["fconv_time_us"]
         speedup_axis.scatter(
             paired["arithmetic_intensity"], speedup,
-            s=30, alpha=0.65, color=color, marker="o",
+            s=5, alpha=0.65, color=color, marker="o",
             label=f"Fconv / {label}", zorder=3,
         )
         speedup_axis.axhline(
