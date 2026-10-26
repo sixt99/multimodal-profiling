@@ -122,6 +122,14 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
     )
     throughput_axis.set_xlabel("Combined throughput (TFLOP/s)")
     throughput_axis.set_ylabel("Normalized occurrence (maximum = 1)")
+    peak_mode, peak_tflops = traces.MMAD_PEAKS[dtype]
+    throughput_axis.axvline(
+        peak_tflops,
+        color="black",
+        linestyle="--",
+        linewidth=1.5,
+        label=f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
+    )
     throughput_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
     throughput_axis.legend()
 

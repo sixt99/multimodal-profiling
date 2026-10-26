@@ -49,6 +49,11 @@ PROFILER_DTYPE_DISPLAY_NAMES = {
     "BF16": "BF16",
     "FP16": "FP16",
 }
+MMAD_PEAKS = {
+    "FLOAT": ("HF32", 135.058),
+    "BF16": ("BF16", 270.152),
+    "FP16": ("FP16", 270.124),
+}
 DTYPE_ALIASES = {
     "FLOAT": {"FLOAT", "DT_FLOAT", "FLOAT32", "FP32"},
     "BF16": {"BF16", "DT_BF16", "BFLOAT16", "DT_BFLOAT16"},
@@ -786,6 +791,15 @@ def plot_merged_trace(
     axis.set_title(
         f"{dtype_label} ops-nn (red circles) and Fconv (green triangles); "
         "independent shape sets"
+    )
+    peak_mode, peak_tflops = MMAD_PEAKS[dtype]
+    axis.axhline(
+        peak_tflops,
+        color="black",
+        linestyle="--",
+        linewidth=1.5,
+        label=f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
+        zorder=4,
     )
     axis.legend(loc="upper left", markerscale=4)
 
