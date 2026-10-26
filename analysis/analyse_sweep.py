@@ -37,6 +37,13 @@ TECHNIQUES = (
     ("fconv", "Fconv", "tab:orange"),
 )
 
+LEGEND_LOCATIONS = (
+    ("upper left", "upper left", "upper right"),
+    ("upper left", "upper right", "upper right"),
+    ("upper left", "upper right", "upper right"),
+    ("upper left", "upper right", "lower left"),
+)
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -90,7 +97,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
             peak_limits.append(MMAD_PEAKS[profiler_dtype])
 
     figure, axes = plt.subplots(
-        3, len(TECHNIQUES), figsize=(24, 15), sharex=True,
+        3, len(TECHNIQUES), figsize=(18, 11), sharex=True,
         gridspec_kw={"height_ratios": [1, 1, 1]},
     )
     for throughput_axis in axes[0, 1:]:
@@ -116,7 +123,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
                 label=f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
                 zorder=4,
             )
-        throughput_axis.set_title(label, pad=42)
+        throughput_axis.set_title(label)
 
         paired = frame.loc[frame[time_name].gt(0) & frame["fconv_time_us"].gt(0)]
         speedup = paired[time_name] / paired["fconv_time_us"]
@@ -156,16 +163,15 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
             )
         error_axis.set_xlabel("Arithmetic intensity (FLOPs / tensor element)")
 
-        for axis in (throughput_axis, speedup_axis, error_axis):
+        for axis, legend_location in zip(
+            (throughput_axis, speedup_axis, error_axis), LEGEND_LOCATIONS[column]
+        ):
             axis.grid(
                 True, which="major", linestyle="--", linewidth=0.8,
                 alpha=0.65, color="gray",
             )
             axis.minorticks_off()
-            axis.legend(
-                loc="lower center", bbox_to_anchor=(0.5, 1.02),
-                borderaxespad=0, fontsize=8,
-            )
+            axis.legend(loc=legend_location, fontsize=8)
 
     error_names = [error_column(technique) for technique, _label, _color in TECHNIQUES]
     error_names = [name for name in error_names if name in frame.columns]
@@ -192,7 +198,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
 
     dtypes = ", ".join(dtype_names)
     figure.suptitle(f"Conv3D sweep — {dtypes}", y=0.995)
-    figure.tight_layout(pad=0.6, w_pad=0.5, h_pad=3.2, rect=(0, 0, 1, 0.965))
+    figure.tight_layout(pad=0.6, w_pad=0.5, h_pad=0.4, rect=(0, 0, 1, 0.97))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=160, bbox_inches="tight")
     plt.close(figure)
