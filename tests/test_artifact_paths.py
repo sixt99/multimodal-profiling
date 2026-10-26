@@ -80,6 +80,25 @@ class ArtifactPathsTests(unittest.TestCase):
             self.assertIs(namespace["parse_args"]().shapes_csv, True)
         with patch.object(sys, "argv", ["analyse_traces", "--shapes-csv", "custom.csv"]):
             self.assertEqual(namespace["parse_args"]().shapes_csv, Path("custom.csv"))
+        with patch.object(sys, "argv", ["analyse_traces", "--limit", "7"]):
+            self.assertEqual(namespace["parse_args"]().limit, 7)
+        with patch.object(sys, "argv", ["analyse_traces", "--limit", "0"]), \
+             self.assertRaises(SystemExit):
+            namespace["parse_args"]()
+
+    def test_discover_files_limit_applies_per_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = Path(tmp) / "first"
+            second = Path(tmp) / "second"
+            first.mkdir()
+            second.mkdir()
+            for root in (first, second):
+                for name in ("b.csv", "a.csv"):
+                    (root / name).touch()
+            self.assertEqual(
+                paths.discover_files([first, second], "*.csv", limit_per_root=1),
+                [first / "a.csv", second / "a.csv"],
+            )
 
 
 if __name__ == "__main__":

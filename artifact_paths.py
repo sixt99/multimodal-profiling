@@ -64,9 +64,13 @@ def analysis_roots(source: Path, conv3d_ops_nn: Path | None = None, *, include_c
     return roots
 
 
-def discover_files(roots: list[Path], pattern: str) -> list[Path]:
-    """Deduplicate files when explicitly selected roots overlap."""
-    return sorted({p.resolve() for root in roots for p in root.rglob(pattern) if p.is_file()})
+def discover_files(roots: list[Path], pattern: str, *, limit_per_root: int | None = None) -> list[Path]:
+    """Deduplicate files when roots overlap, optionally limiting each root."""
+    discovered = set()
+    for root in roots:
+        files = sorted(p.resolve() for p in root.rglob(pattern) if p.is_file())
+        discovered.update(files[:limit_per_root] if limit_per_root is not None else files)
+    return sorted(discovered)
 
 
 def relative_path(path: Path, source: Path) -> str:

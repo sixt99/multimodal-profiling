@@ -127,7 +127,14 @@ def parse_args() -> argparse.Namespace:
         "--shapes-csv", nargs="?", type=Path, const=True, default=True, metavar="PATH",
         help="Shape CSV path (default: results_<label>/shapes_<DTYPE>.csv).",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--limit", type=int, metavar="N",
+        help="Process at most N inference trace files per experiments directory.",
+    )
+    args = parser.parse_args()
+    if args.limit is not None and args.limit <= 0:
+        parser.error("--limit must be a positive integer")
+    return args
 
 
 def selected_dtypes(dtype: str | None) -> tuple[str, ...]:
@@ -886,11 +893,12 @@ def main() -> int:
     else:
         progress_callback = None
 
-    paths = discover_files(roots, "op_summary*.csv")
+    paths = discover_files(roots, "op_summary*.csv", limit_per_root=args.limit)
     if not paths:
         print(f"No op_summary*.csv files found in {roots}", file=sys.stderr)
         return 2
-    print(f"Discovered {len(paths)} op_summary file(s) in {', '.join(map(str, roots))}")
+    limit_label = f" (limited to {args.limit} per directory)" if args.limit is not None else ""
+    print(f"Discovered {len(paths)} op_summary file(s) in {', '.join(map(str, roots))}{limit_label}")
     for path in paths:
         print(f"  {path.resolve()}")
 
