@@ -108,7 +108,7 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
             weights=max_normalized_weights(values, throughput_bins),
             alpha=0.5,
             color=traces.KERNEL_STYLES[kernel]["color"],
-            label=kernel,
+            label=traces.KERNEL_DISPLAY_NAMES[kernel],
         )
 
     throughput_axis.set_title(
@@ -125,7 +125,7 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
         speedup_axis.text(
             0.5,
             0.5,
-            "No shapes contain both Conv3DV2 and Fconv measurements",
+            "No shapes contain both ops-nn and Fconv measurements",
             ha="center",
             va="center",
             transform=speedup_axis.transAxes,
@@ -137,7 +137,7 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
             weights=max_normalized_weights(speedups, bins),
             alpha=0.75,
             color="blue",
-            label="Fconv / Conv3DV2",
+            label="Fconv / ops-nn",
         )
 
     speedup_axis.axvline(
@@ -148,7 +148,7 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
         label="Break-even (1x)",
     )
     speedup_axis.set_title(f"{dtype_label} paired-shape speedup distribution")
-    speedup_axis.set_xlabel("Speedup (Fconv / Conv3DV2)")
+    speedup_axis.set_xlabel("Speedup (Fconv / ops-nn)")
     speedup_axis.set_ylabel("Normalized occurrence (maximum = 1)")
     speedup_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
     speedup_axis.legend()

@@ -63,6 +63,10 @@ KERNEL_STYLES = {
     CONV3D_OPS_NN_KERNEL_NAME: {"color": "red", "marker": "o"},
     FCONV_KERNEL_NAME: {"color": "green", "marker": "^"},
 }
+KERNEL_DISPLAY_NAMES = {
+    CONV3D_OPS_NN_KERNEL_NAME: "ops-nn",
+    FCONV_KERNEL_NAME: "Fconv",
+}
 GROUP_COL = "Joined Shapes"
 KERNEL_COL = "Kernel"
 BIAS_COL = "has_bias"
@@ -754,7 +758,7 @@ def plot_merged_trace(
             s=MARKERSIZE * 3,
             color=style["color"],
             marker=style["marker"],
-            label=f"{kernel} ({len(rows)} points)",
+            label=f"{KERNEL_DISPLAY_NAMES[kernel]} ({len(rows)} points)",
             zorder=5,
         )
 
@@ -771,7 +775,7 @@ def plot_merged_trace(
     axis.minorticks_off()
     dtype_label = dtype_display_name(dtype)
     axis.set_title(
-        f"{dtype_label} Conv3DV2 (red circles) and Fconv (green triangles); "
+        f"{dtype_label} ops-nn (red circles) and Fconv (green triangles); "
         "independent shape sets"
     )
     axis.legend(loc="upper left", markerscale=4)
@@ -790,7 +794,7 @@ def plot_merged_trace(
             color="blue",
             marker="o",
             label=(
-                "Fconv / Conv3DV2 "
+                "Fconv / ops-nn "
                 f"({len(positive_speedups)} paired points)"
             ),
             zorder=5,
@@ -808,7 +812,7 @@ def plot_merged_trace(
         label="Break-even (1x)",
         zorder=4,
     )
-    speedup_axis.set_ylabel("Speedup (Fconv / Conv3DV2)")
+    speedup_axis.set_ylabel("Speedup (Fconv / ops-nn)")
     speedup_axis.set_xlabel(
         "Arithmetic intensity "
         f"(one point per shape and bias setting; unique across {trace_count} trace file(s))"
@@ -833,6 +837,16 @@ def plot_merged_trace(
     speedup_axis.minorticks_off()
     speedup_axis.legend(loc="upper left")
     figure.tight_layout()
+    throughput_position = axis.get_position()
+    speedup_position = speedup_axis.get_position()
+    speedup_axis.set_position(
+        [
+            throughput_position.x0,
+            speedup_position.y0,
+            throughput_position.width,
+            speedup_position.height,
+        ]
+    )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=160, bbox_inches="tight")
