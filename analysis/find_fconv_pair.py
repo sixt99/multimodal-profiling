@@ -43,7 +43,6 @@ def experiment_identity(manifest: dict[str, object]) -> str | None:
         if value is not None
     }
     parameters.setdefault("repetition", 1)
-    parameters.setdefault("vae_dtype", "auto")
     return json.dumps(
         {
             "parameters": parameters,

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 
 import argparse
-import os
 from pathlib import Path
 
 
@@ -25,8 +24,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--num-inference-steps", type=int, default=12)
     parser.add_argument("--fps", type=int, default=24)
     parser.add_argument("--attention-backend", default="native")
-    parser.add_argument("--vae-dtype", choices=("auto", "fp32", "bf16"),
-                        default=os.environ.get("BENCHMARK_VAE_DTYPE", "auto"))
     return parser.parse_args()
 
 
@@ -44,10 +41,6 @@ def main() -> None:
         args.model,
         torch_dtype=torch.bfloat16,
     )
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from vae_precision import configure_vae
-    configure_vae(pipeline.vae, args.vae_dtype)
     pipeline.enable_model_cpu_offload()
     pipeline.vae.enable_tiling()
 
