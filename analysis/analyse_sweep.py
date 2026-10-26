@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Plot standalone convolution throughput and report comparison statistics."""
+"""Plot convolution throughput and Fconv-relative speedup."""
 
 import argparse
 import sys
@@ -24,7 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from analysis.analyse_traces import (  # noqa: E402
     CLI_DTYPE_TO_PROFILER_DTYPE,
     MMAD_PEAKS,
+    format_logarithmic_tick,
     logarithmic_ticks,
+    speedup_logarithmic_ticks,
 )
 
 
@@ -37,7 +39,7 @@ TECHNIQUES = (
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Plot convolution throughput and report comparisons from by.csv."
+        description="Plot throughput and Fconv-relative speedup from by.csv."
     )
     parser.add_argument(
         "input", nargs="?", type=Path, default=Path("by.csv"),
@@ -87,14 +89,17 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
             peak_limits.append(MMAD_PEAKS[profiler_dtype])
 
     figure, axes = plt.subplots(
-        1, len(TECHNIQUES), figsize=(18, 4.5), sharex=True, sharey=True,
+        2, len(TECHNIQUES), figsize=(18, 8), sharex=True,
+        gridspec_kw={"height_ratios": [1, 1]},
     )
-    for throughput_axis in axes[1:]:
+    for throughput_axis in axes[0, 1:]:
+        throughput_axis.sharey(axes[0, 0])
         throughput_axis.tick_params(labelleft=False)
 
     for column, (technique, label, color) in enumerate(TECHNIQUES):
-        throughput_axis = axes[column]
+        throughput_axis, speedup_axis = axes[:, column]
         throughput_name = f"{technique}_tflops"
+        time_name = f"{technique}_time_us"
 
         measured = frame.loc[frame[throughput_name].gt(0)]
         throughput_axis.scatter(
@@ -111,26 +116,53 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
                 zorder=4,
             )
         throughput_axis.set_title(label)
-        throughput_axis.set_xlabel("Arithmetic intensity (FLOPs / tensor element)")
-        throughput_axis.grid(
-            True, which="major", linestyle="--", linewidth=0.8,
-            alpha=0.65, color="gray",
+
+        paired = frame.loc[frame[time_name].gt(0) & frame["fconv_time_us"].gt(0)]
+        speedup = paired[time_name] / paired["fconv_time_us"]
+        speedup_axis.scatter(
+            paired["arithmetic_intensity"], speedup,
+            s=30, alpha=0.65, color=color, marker="o",
+            label=f"Fconv / {label}", zorder=3,
         )
-        throughput_axis.minorticks_off()
-        throughput_axis.legend(loc="upper left", fontsize=8)
+        speedup_axis.axhline(
+            1, color="red", linestyle="--", linewidth=1.5, label="Break-even (1×)"
+        )
+        speedup_ticks, speedup_low, speedup_high = speedup_logarithmic_ticks(
+            speedup.to_numpy()
+        )
+        if len(speedup_ticks) > 12:
+            speedup_ticks = sorted(set(speedup_ticks[::2] + [1.0]))
+        speedup_axis.set_yscale("log")
+        speedup_axis.set_ylim(speedup_low, speedup_high)
+        speedup_axis.yaxis.set_major_locator(FixedLocator(speedup_ticks))
+        speedup_axis.yaxis.set_major_formatter(FuncFormatter(format_logarithmic_tick))
+        speedup_axis.set_xlabel("Arithmetic intensity (FLOPs / tensor element)")
+
+        speedup_legend_location = "upper left" if column == 0 else "upper right"
+        for axis, legend_location in (
+            (throughput_axis, "upper left"),
+            (speedup_axis, speedup_legend_location),
+        ):
+            axis.grid(
+                True, which="major", linestyle="--", linewidth=0.8,
+                alpha=0.65, color="gray",
+            )
+            axis.minorticks_off()
+            axis.legend(loc=legend_location, fontsize=8)
 
     throughput_names = [f"{technique}_tflops" for technique, _label, _color in TECHNIQUES]
     peak_max = max((peak_tflops for _peak_mode, peak_tflops in peak_limits), default=0.0)
     throughput_max = max(frame[throughput_names].max().max(), peak_max)
-    axes[0].set_ylim(0, 1.05 * throughput_max)
-    axes[0].set_ylabel("Throughput (TFLOP/s)")
+    axes[0, 0].set_ylim(0, 1.05 * throughput_max)
+    axes[0, 0].set_ylabel("Throughput (TFLOP/s)")
+    axes[1, 0].set_ylabel("Speedup (Fconv / technique)")
 
     ticks, low, high = logarithmic_ticks(frame["arithmetic_intensity"].to_numpy())
-    axes[0].set_xscale("log")
-    axes[0].set_xlim(low, high)
-    axes[0].xaxis.set_major_locator(FixedLocator(ticks))
-    axes[0].xaxis.set_major_formatter(FuncFormatter(format_intensity_tick))
-    for axis in axes:
+    axes[1, 0].set_xscale("log")
+    axes[1, 0].set_xlim(low, high)
+    axes[1, 0].xaxis.set_major_locator(FixedLocator(ticks))
+    axes[1, 0].xaxis.set_major_formatter(FuncFormatter(format_intensity_tick))
+    for axis in axes.flat:
         axis.xaxis.set_minor_locator(NullLocator())
         axis.xaxis.set_minor_formatter(NullFormatter())
 
