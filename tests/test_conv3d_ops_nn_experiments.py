@@ -46,6 +46,58 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
             find_fconv_pair.experiment_identity(bf16),
         )
 
+    def test_end2end_manifest_queries(self):
+        manifest = {
+            'parameters': {
+                'model': '/data/weights/HunyuanVideo-1.5',
+                'repetition': 1,
+            },
+            'environment': {'VAE_DTYPE': 'bf16'},
+        }
+        matches = analyse_end2end.manifest_matches_queries
+        self.assertTrue(matches(manifest, [('VAE_DTYPE', 'bf16')]))
+        self.assertTrue(matches(manifest, [('VAE_DTYPE', 'BF16')]))
+        self.assertTrue(matches(manifest, [('environment.VAE_DTYPE', 'bf16')]))
+        self.assertTrue(matches(manifest, [('model', '/data/weights/HunyuanVideo-1.5')]))
+        self.assertTrue(matches(manifest, [
+            ('VAE_DTYPE', 'bf16'),
+            ('parameters.model', '/data/weights/HunyuanVideo-1.5'),
+        ]))
+        self.assertFalse(matches(manifest, [('VAE_DTYPE', 'fp32')]))
+        self.assertFalse(matches(manifest, [('model', '/data/weights/Wan')]))
+        self.assertTrue(matches({'parameters': {}}, [('VAE_DTYPE', 'fp32')]))
+        self.assertFalse(matches({'parameters': {}}, [('VAE_DTYPE', 'bf16')]))
+
+    def test_end2end_query_filters_runs_and_dtype_outputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'experiments_old'
+            self.make_run(source, '20261012_150721_662445Z', 0, 30)
+            self.make_run(source, '20261012_151555_411680Z', 1, 10)
+            bf16_environment = {'VAE_DTYPE': 'bf16'}
+            self.make_run(source, '20261012_160721_662445Z', 0, 24,
+                          environment=bf16_environment)
+            self.make_run(source, '20261012_161555_411680Z', 1, 8,
+                          environment=bf16_environment)
+
+            with patch.object(sys, 'argv', [
+                    'analyse_end2end', '--experiments-dir', str(source),
+                    '--query', 'VAE_DTYPE=BF16',
+                    '--query', 'model=/models/model',
+                ]), patch.object(paths, 'REPO_DIR', root), \
+                 patch.object(analyse_end2end, 'plot_comparisons'), \
+                 contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(analyse_end2end.main(), 0)
+
+            self.assertIn('Matched 2 run manifest(s) before pairing', output.getvalue())
+            self.assertFalse((root / 'results_old/end2end_comparison_FP32.csv').exists())
+            bf16_csv = root / 'results_old/end2end_comparison_BF16.csv'
+            self.assertTrue(bf16_csv.is_file())
+            with bf16_csv.open() as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]['vae_dtype'], 'BF16')
+
     def test_all_analysis_parsers_accept_shared_directory_options(self):
         # Exercise plotting CLIs even on hosts without pandas/matplotlib.
         for name in ('analyse_traces', 'analyse_trace_histograms', 'analyse_end2end', 'summarize_experiments'):

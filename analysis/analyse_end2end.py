@@ -84,6 +84,17 @@ def parse_args() -> argparse.Namespace:
         help="Stop after analyzing this many successfully matched run pairs.",
     )
     parser.add_argument(
+        "--query",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help=(
+            "Only analyze run.json manifests matching KEY=VALUE. KEY may be a "
+            "dotted path (for example environment.VAE_DTYPE) or an unqualified "
+            "field name (for example VAE_DTYPE or model). Repeat for AND queries."
+        ),
+    )
+    parser.add_argument(
         "--histogram",
         action="store_true",
         help=(
@@ -120,6 +131,61 @@ def vae_dtype(manifest: dict[str, object]) -> str | None:
     if normalized == "bf16":
         return "BF16"
     return None
+
+
+def parse_queries(expressions: list[str]) -> list[tuple[str, str]]:
+    queries: list[tuple[str, str]] = []
+    for expression in expressions:
+        key, separator, value = expression.partition("=")
+        key = key.strip()
+        if not separator or not key:
+            raise ValueError(f"invalid --query {expression!r}; expected KEY=VALUE")
+        queries.append((key, value))
+    return queries
+
+
+def _manifest_values(value: object, key: str) -> list[object]:
+    """Return values at a dotted path or at every recursively matching leaf."""
+    parts = key.split(".")
+    if len(parts) > 1:
+        current = value
+        for part in parts:
+            if not isinstance(current, dict) or part not in current:
+                return []
+            current = current[part]
+        return [current]
+
+    matches: list[object] = []
+    if isinstance(value, dict):
+        for field, item in value.items():
+            if field == key:
+                matches.append(item)
+            matches.extend(_manifest_values(item, key))
+    elif isinstance(value, list):
+        for item in value:
+            matches.extend(_manifest_values(item, key))
+    return matches
+
+
+def manifest_matches_queries(
+    manifest: dict[str, object], queries: list[tuple[str, str]]
+) -> bool:
+    for key, expected in queries:
+        values = _manifest_values(manifest, key)
+        # Missing VAE_DTYPE in legacy manifests means the unchanged FP32 default.
+        is_vae_dtype = key.split(".")[-1] == "VAE_DTYPE"
+        if not values and is_vae_dtype:
+            values = ["fp32"]
+        if is_vae_dtype:
+            matches = any(
+                str(value).strip().casefold() == expected.strip().casefold()
+                for value in values
+            )
+        else:
+            matches = any(str(value) == expected for value in values)
+        if not matches:
+            return False
+    return True
 
 
 def dtype_output_path(path: Path, dtype: str) -> Path:
@@ -901,6 +967,11 @@ def main() -> int:
     if args.max_pairs is not None and args.max_pairs <= 0:
         print("--max-pairs must be a positive integer", file=sys.stderr)
         return 2
+    try:
+        queries = parse_queries(args.query)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
     experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
         roots = analysis_roots(experiments_dir, args.conv3d_ops_nn_experiments_dir, include_conv3d_ops_nn=not args.no_conv3d_ops_nn)
@@ -926,7 +997,16 @@ def main() -> int:
         / "report_end2end.txt"
     )
 
-    runs_by_path = {run.directory: run for root in roots for run in discover_runs(root)}
+    runs_by_path = {
+        run.directory: run
+        for root in roots
+        for run in discover_runs(root)
+        if manifest_matches_queries(run.manifest, queries)
+    }
+    if queries:
+        rendered_queries = ", ".join(f"{key}={value}" for key, value in queries)
+        print(f"Query: {rendered_queries}")
+        print(f"Matched {len(runs_by_path)} run manifest(s) before pairing")
     runs_by_dtype: dict[str, list[Run]] = {"FP32": [], "BF16": []}
     for run in runs_by_path.values():
         dtype = vae_dtype(run.manifest)
@@ -936,6 +1016,8 @@ def main() -> int:
         runs_by_dtype[dtype].append(run)
 
     for dtype in ("FP32", "BF16"):
+        if queries and not runs_by_dtype[dtype]:
+            continue
         output_path = dtype_output_path(output_base, dtype)
         plot_output_path = dtype_output_path(plot_output_base, dtype)
         report_output_path = dtype_output_path(report_output_base, dtype)
