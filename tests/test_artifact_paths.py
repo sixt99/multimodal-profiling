@@ -54,14 +54,21 @@ class ArtifactPathsTests(unittest.TestCase):
             experiments.mkdir()
             with patch.object(paths, "REPO_DIR", root), patch.object(sys, "argv", ["analyse_end2end", "--experiments-dir", str(experiments)]):
                 self.assertEqual(analyse_end2end.main(), 0)
-            output = root / "results_old" / "end2end_comparison.csv"
-            report = root / "results_old" / "report_end2end.txt"
+            output = root / "results_old" / "end2end_comparison_FP32.csv"
+            report = root / "results_old" / "report_end2end_FP32.txt"
             with output.open() as handle:
                 columns = next(csv.reader(handle))
             self.assertIn("end2end_speedup", columns)
             self.assertIn("non_convolution_difference_%", columns)
+            self.assertIn("vae_dtype", columns)
+            self.assertEqual(report.read_text().splitlines()[0], "VAE dtype: FP32")
+            self.assertTrue((root / "results_old/end2end_comparison_BF16.csv").is_file())
+            self.assertTrue((root / "results_old/report_end2end_BF16.txt").is_file())
             self.assertFalse(any("commit" in column for column in columns))
-            self.assertEqual(report.read_text(), "Matched 0 before/after run pair(s)\n")
+            self.assertEqual(
+                report.read_text(),
+                "VAE dtype: FP32\nMatched 0 before/after run pair(s)\n",
+            )
             self.assertFalse((root / "results").exists())
 
     def test_shapes_flag_keeps_explicit_paths_and_default_sentinel(self):

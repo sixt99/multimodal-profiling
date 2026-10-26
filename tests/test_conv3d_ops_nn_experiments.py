@@ -167,8 +167,9 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
                  patch.object(paths, 'REPO_DIR', root), patch.object(analyse_end2end, 'plot_comparisons'), \
                  contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(analyse_end2end.main(), 0)
-            self.assertTrue((root / 'results_old/end2end_comparison.csv').is_file())
-            report = (root / 'results_old/report_end2end.txt').read_text()
+            self.assertTrue((root / 'results_old/end2end_comparison_FP32.csv').is_file())
+            report = (root / 'results_old/report_end2end_FP32.txt').read_text()
+            self.assertIn('VAE dtype: FP32', report)
             self.assertIn('Matched pair 1:', report)
             self.assertIn('Matched 1 before/after run pair(s)', report)
             with patch.object(sys, 'argv', ['find_fconv_pair', str(fconv)]), contextlib.redirect_stdout(io.StringIO()) as out:
@@ -181,6 +182,34 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
                 self.assertEqual(summarize_experiments.main(), 0)
             self.assertIn(str(moved), out.getvalue())
             self.assertIn(str(fconv), out.getvalue())
+
+    def test_end2end_outputs_are_split_by_vae_dtype(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'experiments_old'
+            self.make_run(source, '20261012_150721_662445Z', 0, 30)
+            self.make_run(source, '20261012_151555_411680Z', 1, 10)
+            bf16_environment = {'VAE_DTYPE': 'bf16'}
+            self.make_run(source, '20261012_160721_662445Z', 0, 24,
+                          environment=bf16_environment)
+            self.make_run(source, '20261012_161555_411680Z', 1, 8,
+                          environment=bf16_environment)
+
+            with patch.object(sys, 'argv', ['analyse_end2end', '--experiments-dir', str(source)]), \
+                 patch.object(paths, 'REPO_DIR', root), \
+                 patch.object(analyse_end2end, 'plot_comparisons'), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(analyse_end2end.main(), 0)
+
+            for dtype in ('FP32', 'BF16'):
+                csv_path = root / f'results_old/end2end_comparison_{dtype}.csv'
+                report_path = root / f'results_old/report_end2end_{dtype}.txt'
+                with csv_path.open() as handle:
+                    rows = list(csv.DictReader(handle))
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]['vae_dtype'], dtype)
+                self.assertIn(f'VAE dtype: {dtype}', report_path.read_text())
+                self.assertIn('Matched 1 before/after run pair(s)', report_path.read_text())
 
 
 

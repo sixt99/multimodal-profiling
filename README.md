@@ -51,9 +51,8 @@ in that checkout if you maintain it. Recheck the patch after updating the contai
 This switch covers those four pipeline loaders, not every model/backend. Verify
 BF16 input compatibility and video quality with a short run before a sweep.
 FP32 preserves the original loading choice; bitwise reproducibility still depends
-on the runtime. Keep FP32 and BF16 experiments in separate `--experiments-dir`
-directories: the current run metadata and automatic skip matching do not record
-this environment variable.
+on the runtime. Run metadata records the effective VAE dtype; automatic skip
+matching and end-to-end analysis keep FP32 and BF16 experiments separate.
 
 ## Analyse traces
 
@@ -65,7 +64,9 @@ python3 analysis/analyse_end2end.py --experiments-dir experiments_COMMIT
 ```
 
 Results and shape CSVs go to `results_<commit>/`. The end-to-end analysis also
-writes its detailed matched-pair output to `results_<commit>/report_end2end.txt`.
+writes separate precision-specific outputs such as
+`results_<commit>/report_end2end_FP32.txt` and `report_end2end_BF16.txt`.
+Legacy manifests without `VAE_DTYPE` are treated as FP32.
 Trace analysis does not merge standalone convolution sweep results.
 
 ## Convolution benchmarks

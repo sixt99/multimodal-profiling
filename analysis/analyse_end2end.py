@@ -66,17 +66,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        help="CSV path (default: <repo-dir>/results_<commit_label>/end2end_comparison.csv).",
+        help="Base CSV path; _FP32/_BF16 is added before the extension.",
     )
     parser.add_argument(
         "--plot-output",
         type=Path,
-        help="Plot path (default: <repo-dir>/results_<commit_label>/end2end_comparison.png).",
+        help="Base plot path; _FP32/_BF16 is added before the extension.",
     )
     parser.add_argument(
         "--report-output",
         type=Path,
-        help="Text report path (default: <repo-dir>/results_<commit_label>/report_end2end.txt).",
+        help="Base report path; _FP32/_BF16 is added before the extension.",
     )
     parser.add_argument(
         "--max-pairs",
@@ -108,6 +108,22 @@ def fconv_setting(manifest: dict[str, object]) -> int | None:
     if normalized in {"1", "true", "yes", "on"}:
         return 1
     return None
+
+
+def vae_dtype(manifest: dict[str, object]) -> str | None:
+    """Return the effective VAE dtype; legacy manifests used FP32."""
+    environment = manifest.get("environment")
+    value = environment.get("VAE_DTYPE") if isinstance(environment, dict) else None
+    normalized = str(value).strip().casefold() if value is not None else ""
+    if normalized in {"", "fp32"}:
+        return "FP32"
+    if normalized == "bf16":
+        return "BF16"
+    return None
+
+
+def dtype_output_path(path: Path, dtype: str) -> Path:
+    return path.with_name(f"{path.stem}_{dtype}{path.suffix}")
 
 
 def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
@@ -548,6 +564,7 @@ def comparison_row(before: Run, after: Run, experiments_dir: Path) -> dict[str, 
     model, experiment_label, experiment_sort_key = experiment_details(before.manifest)
 
     row: dict[str, object] = {
+        "vae_dtype": vae_dtype(before.manifest),
         "model": model,
         "run": relative_path(before.directory, experiments_dir),
         "fconv_run": relative_path(after.directory, experiments_dir),
@@ -625,6 +642,7 @@ def build_comparisons(
 
 def write_csv(rows: list[dict[str, object]], output_path: Path) -> None:
     fieldnames = [
+        "vae_dtype",
         "model",
         "run",
         "fconv_run",
@@ -889,19 +907,19 @@ def main() -> int:
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
         return 2
-    output_path = (
+    output_base = (
         args.output.expanduser().resolve()
         if args.output
         else results_dir(experiments_dir)
         / "end2end_comparison.csv"
     )
-    plot_output_path = (
+    plot_output_base = (
         args.plot_output.expanduser().resolve()
         if args.plot_output
         else results_dir(experiments_dir)
         / "end2end_comparison.png"
     )
-    report_output_path = (
+    report_output_base = (
         args.report_output.expanduser().resolve()
         if args.report_output
         else results_dir(experiments_dir)
@@ -909,22 +927,36 @@ def main() -> int:
     )
 
     runs_by_path = {run.directory: run for root in roots for run in discover_runs(root)}
-    runs = list(runs_by_path.values())
-    report_output_path.parent.mkdir(parents=True, exist_ok=True)
-    with report_output_path.open("w", encoding="utf-8") as report_handle:
-        rows = build_comparisons(runs, experiments_dir, args.max_pairs, report_handle)
-        print(f"Matched {len(rows)} before/after run pair(s)", file=report_handle)
-    write_csv(rows, output_path)
-    try:
-        plot_comparisons(rows, plot_output_path, histogram=args.histogram)
-    except RuntimeError as error:
-        print(error, file=sys.stderr)
-        return 2
-    print(f"Matched {len(rows)} before/after run pair(s)")
-    print(f"Saved report: {report_output_path}")
-    print(f"Saved CSV: {output_path}")
-    if rows:
-        print(f"Saved plot: {plot_output_path}")
+    runs_by_dtype: dict[str, list[Run]] = {"FP32": [], "BF16": []}
+    for run in runs_by_path.values():
+        dtype = vae_dtype(run.manifest)
+        if dtype is None:
+            print(f"Skipping {run.directory}: unrecognized VAE_DTYPE value", file=sys.stderr)
+            continue
+        runs_by_dtype[dtype].append(run)
+
+    for dtype in ("FP32", "BF16"):
+        output_path = dtype_output_path(output_base, dtype)
+        plot_output_path = dtype_output_path(plot_output_base, dtype)
+        report_output_path = dtype_output_path(report_output_base, dtype)
+        report_output_path.parent.mkdir(parents=True, exist_ok=True)
+        with report_output_path.open("w", encoding="utf-8") as report_handle:
+            print(f"VAE dtype: {dtype}", file=report_handle)
+            rows = build_comparisons(
+                runs_by_dtype[dtype], experiments_dir, args.max_pairs, report_handle
+            )
+            print(f"Matched {len(rows)} before/after run pair(s)", file=report_handle)
+        write_csv(rows, output_path)
+        try:
+            plot_comparisons(rows, plot_output_path, histogram=args.histogram)
+        except RuntimeError as error:
+            print(error, file=sys.stderr)
+            return 2
+        print(f"{dtype}: matched {len(rows)} before/after run pair(s)")
+        print(f"Saved report: {report_output_path}")
+        print(f"Saved CSV: {output_path}")
+        if rows:
+            print(f"Saved plot: {plot_output_path}")
     return 0
 
 
