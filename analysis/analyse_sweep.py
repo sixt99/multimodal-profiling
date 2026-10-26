@@ -13,7 +13,6 @@ try:
     import matplotlib.pyplot as plt
     import numpy as np
     import pandas as pd
-    from matplotlib.lines import Line2D
     from matplotlib.ticker import FixedLocator, FuncFormatter
 except ModuleNotFoundError as error:
     raise SystemExit(
@@ -91,7 +90,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
             peak_limits.append(MMAD_PEAKS[profiler_dtype])
 
     figure, axes = plt.subplots(
-        3, len(TECHNIQUES), figsize=(24, 13), sharex=True,
+        3, len(TECHNIQUES), figsize=(24, 15), sharex=True,
         gridspec_kw={"height_ratios": [1, 1, 1]},
     )
     for throughput_axis in axes[0, 1:]:
@@ -117,7 +116,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
                 label=f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
                 zorder=4,
             )
-        throughput_axis.set_title(label)
+        throughput_axis.set_title(label, pad=42)
 
         paired = frame.loc[frame[time_name].gt(0) & frame["fconv_time_us"].gt(0)]
         speedup = paired[time_name] / paired["fconv_time_us"]
@@ -127,7 +126,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
             label=f"Fconv / {label}", zorder=3,
         )
         speedup_axis.axhline(
-            1, color="red", linestyle=":", linewidth=1.5, label="Break-even (1×)"
+            1, color="red", linestyle="--", linewidth=1.5, label="Break-even (1×)"
         )
         ticks, low, high = speedup_logarithmic_ticks(speedup.to_numpy())
         if len(ticks) > 12:
@@ -146,6 +145,10 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
                 label=f"{label} mean absolute error", zorder=3,
             )
         else:
+            error_axis.plot(
+                [], [], color="dimgray", marker="o", linestyle="none",
+                label=f"{label} error not recorded",
+            )
             error_axis.text(
                 0.5, 0.5, "Mean absolute error not recorded",
                 ha="center", va="center", transform=error_axis.transAxes,
@@ -159,6 +162,10 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
                 alpha=0.65, color="gray",
             )
             axis.minorticks_off()
+            axis.legend(
+                loc="lower center", bbox_to_anchor=(0.5, 1.02),
+                borderaxespad=0, fontsize=8,
+            )
 
     error_names = [error_column(technique) for technique, _label, _color in TECHNIQUES]
     error_names = [name for name in error_names if name in frame.columns]
@@ -184,26 +191,8 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
     axes[1, 0].xaxis.set_major_formatter(FuncFormatter(format_intensity_tick))
 
     dtypes = ", ".join(dtype_names)
-    legend_handles = [
-        Line2D([], [], color=color, marker="o", linestyle="none", label=label)
-        for _technique, label, color in TECHNIQUES
-    ]
-    legend_handles.extend(
-        Line2D(
-            [], [], color="red", linestyle="--", linewidth=1.5,
-            label=f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
-        )
-        for peak_mode, peak_tflops in peak_limits
-    )
-    legend_handles.append(
-        Line2D([], [], color="red", linestyle=":", linewidth=1.5, label="Break-even (1×)")
-    )
     figure.suptitle(f"Conv3D sweep — {dtypes}", y=0.995)
-    figure.legend(
-        handles=legend_handles, loc="upper center", bbox_to_anchor=(0.5, 0.972),
-        ncol=len(legend_handles), fontsize=9,
-    )
-    figure.tight_layout(pad=0.6, w_pad=0.5, h_pad=0.4, rect=(0, 0, 1, 0.93))
+    figure.tight_layout(pad=0.6, w_pad=0.5, h_pad=3.2, rect=(0, 0, 1, 0.965))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=160, bbox_inches="tight")
     plt.close(figure)
