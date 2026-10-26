@@ -139,16 +139,17 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
         speedup_axis.yaxis.set_major_formatter(FuncFormatter(format_logarithmic_tick))
         speedup_axis.set_xlabel("Arithmetic intensity (FLOPs / tensor element)")
 
-        for axis in (throughput_axis, speedup_axis):
+        speedup_legend_location = "upper left" if column == 0 else "upper right"
+        for axis, legend_location in (
+            (throughput_axis, "upper left"),
+            (speedup_axis, speedup_legend_location),
+        ):
             axis.grid(
                 True, which="major", linestyle="--", linewidth=0.8,
                 alpha=0.65, color="gray",
             )
             axis.minorticks_off()
-            # Matplotlib's overlap heuristic considers both scatter collections
-            # and the red reference line when selecting the least-obstructed
-            # inside corner/position.
-            axis.legend(loc="best", fontsize=8)
+            axis.legend(loc=legend_location, fontsize=8)
 
     throughput_names = [f"{technique}_tflops" for technique, _label, _color in TECHNIQUES]
     peak_max = max((peak_tflops for _peak_mode, peak_tflops in peak_limits), default=0.0)
