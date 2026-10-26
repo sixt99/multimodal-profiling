@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Plot standalone convolution throughput, Fconv speedup, and absolute error."""
+"""Plot standalone convolution throughput and report comparison statistics."""
 
 import argparse
 import sys
@@ -24,9 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from analysis.analyse_traces import (  # noqa: E402
     CLI_DTYPE_TO_PROFILER_DTYPE,
     MMAD_PEAKS,
-    format_logarithmic_tick,
     logarithmic_ticks,
-    speedup_logarithmic_ticks,
 )
 
 
@@ -37,17 +35,9 @@ TECHNIQUES = (
     ("fconv", "Fconv", "tab:orange"),
 )
 
-LEGEND_LOCATIONS = (
-    ("upper left", "upper left", "upper right"),
-    ("upper left", "upper right", "upper right"),
-    ("upper left", "upper right", "upper right"),
-    ("upper left", "upper right", "lower left"),
-)
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Plot throughput, Fconv-relative speedup, and mean absolute error from by.csv."
+        description="Plot convolution throughput and report comparisons from by.csv."
     )
     parser.add_argument(
         "input", nargs="?", type=Path, default=Path("by.csv"),
@@ -97,17 +87,14 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
             peak_limits.append(MMAD_PEAKS[profiler_dtype])
 
     figure, axes = plt.subplots(
-        3, len(TECHNIQUES), figsize=(18, 11), sharex=True,
-        gridspec_kw={"height_ratios": [1, 1, 1]},
+        1, len(TECHNIQUES), figsize=(18, 4.5), sharex=True, sharey=True,
     )
-    for throughput_axis in axes[0, 1:]:
-        throughput_axis.sharey(axes[0, 0])
+    for throughput_axis in axes[1:]:
         throughput_axis.tick_params(labelleft=False)
 
     for column, (technique, label, color) in enumerate(TECHNIQUES):
-        throughput_axis, speedup_axis, error_axis = axes[:, column]
+        throughput_axis = axes[column]
         throughput_name = f"{technique}_tflops"
-        time_name = f"{technique}_time_us"
 
         measured = frame.loc[frame[throughput_name].gt(0)]
         throughput_axis.scatter(
@@ -124,78 +111,26 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
                 zorder=4,
             )
         throughput_axis.set_title(label)
-
-        paired = frame.loc[frame[time_name].gt(0) & frame["fconv_time_us"].gt(0)]
-        speedup = paired[time_name] / paired["fconv_time_us"]
-        speedup_axis.scatter(
-            paired["arithmetic_intensity"], speedup,
-            s=30, alpha=0.65, color=color, marker="o",
-            label=f"Fconv / {label}", zorder=3,
+        throughput_axis.set_xlabel("Arithmetic intensity (FLOPs / tensor element)")
+        throughput_axis.grid(
+            True, which="major", linestyle="--", linewidth=0.8,
+            alpha=0.65, color="gray",
         )
-        speedup_axis.axhline(
-            1, color="red", linestyle="--", linewidth=1.5, label="Break-even (1×)"
-        )
-        ticks, low, high = speedup_logarithmic_ticks(speedup.to_numpy())
-        if len(ticks) > 12:
-            ticks = sorted(set(ticks[::2] + [1.0]))
-        speedup_axis.set_yscale("log")
-        speedup_axis.set_ylim(low, high)
-        speedup_axis.yaxis.set_major_locator(FixedLocator(ticks))
-        speedup_axis.yaxis.set_major_formatter(FuncFormatter(format_logarithmic_tick))
-
-        error_name = error_column(technique)
-        if error_name in frame.columns:
-            errors = frame.loc[frame[error_name].notna() & frame[error_name].ge(0)]
-            error_axis.scatter(
-                errors["arithmetic_intensity"], errors[error_name],
-                s=30, alpha=0.65, color=color, marker="o",
-                label=f"{label} mean absolute error", zorder=3,
-            )
-        else:
-            error_axis.plot(
-                [], [], color="dimgray", marker="o", linestyle="none",
-                label=f"{label} error not recorded",
-            )
-            error_axis.text(
-                0.5, 0.5, "Mean absolute error not recorded",
-                ha="center", va="center", transform=error_axis.transAxes,
-                color="dimgray",
-            )
-        error_axis.set_xlabel("Arithmetic intensity (FLOPs / tensor element)")
-
-        for axis, legend_location in zip(
-            (throughput_axis, speedup_axis, error_axis), LEGEND_LOCATIONS[column]
-        ):
-            axis.grid(
-                True, which="major", linestyle="--", linewidth=0.8,
-                alpha=0.65, color="gray",
-            )
-            axis.minorticks_off()
-            axis.legend(loc=legend_location, fontsize=8)
-
-    error_names = [error_column(technique) for technique, _label, _color in TECHNIQUES]
-    error_names = [name for name in error_names if name in frame.columns]
-    error_max = frame[error_names].where(frame[error_names].ge(0)).max().max()
-    for error_axis in axes[2]:
-        error_axis.set_ylim(
-            -0.03 * error_max if error_max > 0 else -0.01,
-            1.05 * error_max if error_max > 0 else 0.01,
-        )
-    axes[2, 0].set_ylabel("Mean absolute error")
+        throughput_axis.minorticks_off()
+        throughput_axis.legend(loc="upper left", fontsize=8)
 
     throughput_names = [f"{technique}_tflops" for technique, _label, _color in TECHNIQUES]
     peak_max = max((peak_tflops for _peak_mode, peak_tflops in peak_limits), default=0.0)
     throughput_max = max(frame[throughput_names].max().max(), peak_max)
-    axes[0, 0].set_ylim(0, 1.05 * throughput_max)
-    axes[0, 0].set_ylabel("Throughput (TFLOP/s)")
-    axes[1, 0].set_ylabel("Speedup (Fconv / technique)")
+    axes[0].set_ylim(0, 1.05 * throughput_max)
+    axes[0].set_ylabel("Throughput (TFLOP/s)")
 
     ticks, low, high = logarithmic_ticks(frame["arithmetic_intensity"].to_numpy())
-    axes[1, 0].set_xscale("log")
-    axes[1, 0].set_xlim(low, high)
-    axes[1, 0].xaxis.set_major_locator(FixedLocator(ticks))
-    axes[1, 0].xaxis.set_major_formatter(FuncFormatter(format_intensity_tick))
-    for axis in axes.flat:
+    axes[0].set_xscale("log")
+    axes[0].set_xlim(low, high)
+    axes[0].xaxis.set_major_locator(FixedLocator(ticks))
+    axes[0].xaxis.set_major_formatter(FuncFormatter(format_intensity_tick))
+    for axis in axes:
         axis.xaxis.set_minor_locator(NullLocator())
         axis.xaxis.set_minor_formatter(NullFormatter())
 
