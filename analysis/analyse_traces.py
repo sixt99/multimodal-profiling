@@ -33,7 +33,7 @@ except ModuleNotFoundError as error:
 from analysis.layout_overhead import conv3d_ops_nn_layout_assignments
 
 
-MARKERSIZE = 8
+MARKERSIZE = 10
 POINT_ALPHA = 0.65
 CONV3D_OPS_NN_KERNEL_NAME = "Conv3DV2"
 FCONV_KERNEL_NAME = "Fconv"
@@ -847,16 +847,9 @@ def plot_merged_trace(
     speedup_axis.minorticks_off()
     speedup_axis.legend(loc="upper left")
     figure.tight_layout()
-    throughput_position = axis.get_position()
-    speedup_position = speedup_axis.get_position()
-    speedup_axis.set_position(
-        [
-            throughput_position.x0,
-            speedup_position.y0,
-            throughput_position.width,
-            speedup_position.height,
-        ]
-    )
+    # Use one explicit horizontal layout for the shared GridSpec so neither
+    # subplot's label extents can leave it narrower than the other.
+    figure.subplots_adjust(left=0.08, right=0.98)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=160, bbox_inches="tight")
