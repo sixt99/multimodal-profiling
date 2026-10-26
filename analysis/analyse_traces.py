@@ -755,7 +755,7 @@ def plot_merged_trace(
     figure, (axis, speedup_axis) = plt.subplots(
         2,
         1,
-        figsize=(30, 14),
+        figsize=(24, 12),
         sharex=True,
         gridspec_kw={"height_ratios": [1, 1]},
     )

@@ -73,6 +73,7 @@ class TraceBiasIntegrationTests(unittest.TestCase):
                 traces.plot_merged_trace(frame, 1, root / 'plot.png', 'FLOAT')
             figure = traces.plt.gcf()
             main, speedup = figure.axes
+            self.assertEqual(tuple(figure.get_size_inches()), (24.0, 12.0))
             self.assertEqual([text.get_text() for text in main.get_legend().get_texts()],
                              ['ops-nn (4 points)', 'Fconv (4 points)',
                               'HF32 MMAD limit (135.058 TFLOP/s)'])
