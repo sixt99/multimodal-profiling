@@ -62,6 +62,13 @@ def error_column(technique: str) -> str:
     return "mean_abs_error" if technique == "fconv" else f"{technique}_mean_abs_error"
 
 
+def format_intensity_tick(value: float, _position: int) -> str:
+    """Keep the shared logarithmic x-axis labels compact enough not to overlap."""
+    if value >= 1_000:
+        return f"{value / 1_000:g}k"
+    return f"{value:g}"
+
+
 def require_columns(frame: pd.DataFrame) -> None:
     required = {"dtype", "arithmetic_intensity", "fconv_time_us"}
     for technique, _label, _color in TECHNIQUES:
@@ -174,7 +181,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
     axes[1, 0].set_xscale("log")
     axes[1, 0].set_xlim(low, high)
     axes[1, 0].xaxis.set_major_locator(FixedLocator(ticks))
-    axes[1, 0].xaxis.set_major_formatter(FuncFormatter(format_logarithmic_tick))
+    axes[1, 0].xaxis.set_major_formatter(FuncFormatter(format_intensity_tick))
 
     dtypes = ", ".join(dtype_names)
     legend_handles = [
