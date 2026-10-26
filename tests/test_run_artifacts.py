@@ -13,6 +13,15 @@ from benchmark import run_i2v
 
 
 class RunArtifactsTests(unittest.TestCase):
+    def test_vae_precision_is_part_of_identity_with_legacy_auto_default(self):
+        def identity(parameters):
+            return run_i2v.experiment_identity(
+                parameters=parameters, msprof_enabled=False,
+                torch_profiler_enabled=False, fconv_environment={},
+            )
+        self.assertEqual(identity({}), identity({"vae_dtype": "auto"}))
+        self.assertNotEqual(identity({"vae_dtype": "fp32"}), identity({"vae_dtype": "bf16"}))
+
     def test_cleanup_preserves_all_summary_names_accepted_by_analysis(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

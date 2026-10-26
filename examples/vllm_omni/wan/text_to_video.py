@@ -56,6 +56,7 @@ def parse_args() -> argparse.Namespace:
         "Examples: Wan-AI/Wan2.2-T2V-A14B-Diffusers, "
         "hunyuanvideo-community/HunyuanVideo-1.5-480p_t2v",
     )
+    parser.add_argument("--vae-dtype", choices=("auto", "fp32", "bf16"), default="auto")
     parser.add_argument("--prompt", default="A serene lakeside sunrise with mist over the water.", help="Text prompt.")
     parser.add_argument("--negative-prompt", default="", help="Negative prompt (Wan2.2 only).")
     parser.add_argument("--seed", type=int, default=42, help="Random seed.")
@@ -202,6 +203,11 @@ def parse_args() -> argparse.Namespace:
 
 def main():
     args = parse_args()
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    from vae_precision import enable_worker_runtime
+    enable_worker_runtime(args.vae_dtype)
 
     preset = _detect_preset(args.model)
     for key, default_val in preset.items():

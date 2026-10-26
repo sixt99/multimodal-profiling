@@ -50,6 +50,7 @@ from vllm_omni.platforms import current_omni_platform
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Generate a video from an image (Wan2.2, LTX2, HunyuanVideo-1.5).")
+    parser.add_argument("--vae-dtype", choices=("auto", "fp32", "bf16"), default="auto")
     parser.add_argument(
         "--model",
         default="Wan-AI/Wan2.2-I2V-A14B-Diffusers",
@@ -206,6 +207,10 @@ def calculate_dimensions(
 
 def main():
     args = parse_args()
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    from vae_precision import enable_worker_runtime
+    enable_worker_runtime(args.vae_dtype)
     generator = torch.Generator(device=current_omni_platform.device_type).manual_seed(args.seed)
     model_name = str(args.model).lower() if args.model is not None else ""
     model_class_name = args.model_class_name

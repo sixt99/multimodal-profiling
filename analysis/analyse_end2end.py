@@ -114,6 +114,7 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
     """Return a stable representation with only run identity and Fconv removed."""
     normalized = copy.deepcopy(manifest)
     normalized.pop("timestamp_utc", None)
+    normalized.pop("vae_precision_observations", None)
 
     parameters = normalized.get("parameters")
     if isinstance(parameters, dict):
@@ -127,6 +128,7 @@ def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
         parameters.pop("keep_msprof_output", None)
         # Older run manifests predate the explicit sweep repetition index.
         parameters.setdefault("repetition", 1)
+        parameters.setdefault("vae_dtype", "auto")
         normalized["parameters"] = parameters
 
     hardware = normalized.get("hardware")

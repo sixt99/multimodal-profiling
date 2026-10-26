@@ -30,6 +30,32 @@ FCONV_ENABLE=1 bash benchmark/run_i2v_sweep.sh
 Traces go to `experiments_conv3d_ops_nn/` and `experiments_<commit>/`.
 Set `ASCEND_RT_VISIBLE_DEVICES` to choose the NPU (default: 0).
 
+Choose VAE precision independently of the transformer with
+`--vae-dtype auto|fp32|bf16` on `benchmark/run_i2v.py`, or for a sweep:
+
+```bash
+VAE_DTYPE=bf16 FCONV_ENABLE="0 1" bash benchmark/run_i2v_sweep.sh
+```
+
+`auto` preserves the pipeline's existing behavior. Explicit precision propagates
+to Python workers through a startup hook, including external vLLM-Omni runners:
+it intercepts registration of the pipeline's `vae` module and enforces parameter
+and floating input precision at encode/decode/forward boundaries, with surrounding
+autocast disabled. Other model components retain their original precision.
+No installed model source is edited. The bundled Diffusers example applies the
+same control explicitly before offload setup. Each VAE prints a
+`[VAE precision]` message with its effective parameter dtype on first execution.
+The benchmark also collects worker observations in `run.json` and fails an
+explicit-precision run if no VAE execution was observed.
+Inspect those messages and a short profiler trace before a full sweep: custom
+pipelines that do not register their VAE as an nn.Module named `vae`, or that
+bypass its public methods, need a backend-specific adapter.
+
+The selected mode is recorded in `run.json` and included in skip/pair matching;
+older manifests correspond to `auto`. BF16 changes numerical results; compare
+output quality with FP32 for each model. Full NPU inference validation requires
+the model's runtime/container.
+
 ## Analyse traces
 
 Replace `COMMIT` with the suffix of your experiment directory:

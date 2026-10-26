@@ -15,6 +15,7 @@ set -uo pipefail
 #   - ENABLE_TORCH_PROFILER=0 (0 or 1)
 #   - KEEP_MSPROF_OUTPUT=0 (0 or 1)
 #   - VAE_USE_TILING=1 (0 or 1)
+#   - VAE_DTYPE=auto (auto, fp32, or bf16)
 #   - ENABLE_CPU_OFFLOAD=1 (0 or 1)
 # Each configuration runs every FCONV_ENABLE mode consecutively on the same NPU.
 # A single value (0 or 1) still runs only that implementation.
@@ -34,6 +35,11 @@ ENABLE_MSPROF="${ENABLE_MSPROF:-1}"
 ENABLE_TORCH_PROFILER="${ENABLE_TORCH_PROFILER:-0}"
 KEEP_MSPROF_OUTPUT="${KEEP_MSPROF_OUTPUT:-0}"
 VAE_USE_TILING="${VAE_USE_TILING:-1}"
+VAE_DTYPE="${VAE_DTYPE:-auto}"
+case "${VAE_DTYPE}" in
+    auto|fp32|bf16) ;;
+    *) echo "VAE_DTYPE must be auto, fp32, or bf16" >&2; exit 2 ;;
+esac
 ENABLE_CPU_OFFLOAD="${ENABLE_CPU_OFFLOAD:-1}"
 
 # Every possible combination of each model's selected parameter lists is tested.
@@ -261,6 +267,7 @@ echo "  msprof: ${ENABLE_MSPROF}"
 echo "  Keep complete msprof output: ${KEEP_MSPROF_OUTPUT}"
 echo "  torch profiler: ${ENABLE_TORCH_PROFILER}"
 echo "  VAE tiling: ${VAE_USE_TILING}"
+echo "  VAE dtype: ${VAE_DTYPE}"
 echo "  CPU offload: ${ENABLE_CPU_OFFLOAD}"
 echo "  FCONV_ENABLE modes (innermost): ${FCONV_MODES[*]}"
 echo "  Fconv source: ${FCONV_SOURCE_PATH}"
@@ -313,6 +320,7 @@ for model in "${MODELS[@]}"; do
                                 [[ -n "${MODEL_FLOW_SHIFT}" ]] && command+=(--flow-shift "${MODEL_FLOW_SHIFT}")
                                 [[ -n "${MODEL_BOUNDARY_RATIO}" ]] && command+=(--boundary-ratio "${MODEL_BOUNDARY_RATIO}")
                                 [[ "${VAE_USE_TILING}" == 1 ]] && command+=(--vae-use-tiling)
+                                command+=(--vae-dtype "${VAE_DTYPE}")
                                 [[ "${ENABLE_CPU_OFFLOAD}" == 1 ]] && command+=(--enable-cpu-offload)
                                 [[ "${ENABLE_MSPROF}" == 1 ]] && command+=(--msprof)
                                 [[ "${KEEP_MSPROF_OUTPUT}" == 1 ]] && command+=(--keep-msprof-output)

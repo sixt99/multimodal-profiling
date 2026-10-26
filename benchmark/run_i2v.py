@@ -49,6 +49,7 @@ IDENTITY_PARAMETER_NAMES = (
     "fps",
     "seed",
     "vae_use_tiling",
+    "vae_dtype",
     "enable_cpu_offload",
     "repetition",
 )
@@ -92,6 +93,7 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     parser.add_argument("--fps", type=int, help="Output video frames per second.")
     parser.add_argument("--seed", type=int, help="Random seed.")
     parser.add_argument("--vae-use-tiling", action="store_true")
+    parser.add_argument("--vae-dtype", choices=("auto", "fp32", "bf16"), default="auto")
     parser.add_argument("--enable-cpu-offload", action="store_true")
     profiler = parser.add_mutually_exclusive_group()
     profiler.add_argument(
@@ -189,6 +191,7 @@ def experiment_identity(
     # Manifests created before repetition was recorded represent repetition 1.
     if identity_parameters["repetition"] is None:
         identity_parameters["repetition"] = 1
+    identity_parameters["vae_dtype"] = identity_parameters["vae_dtype"] or "auto"
     return {
         "parameters": identity_parameters,
         "msprof_enabled": bool(msprof_enabled),
@@ -426,6 +429,7 @@ def main() -> int:
         "fps": args.fps,
         "seed": args.seed,
         "vae_use_tiling": args.vae_use_tiling,
+        "vae_dtype": args.vae_dtype,
         "enable_cpu_offload": args.enable_cpu_offload,
         "keep_msprof_output": args.keep_msprof_output,
         "repetition": args.repetition,
@@ -456,10 +460,22 @@ def main() -> int:
     hardware = collect_hardware_metadata()
 
     environment: dict[str, str] = {}
+    if args.vae_dtype != "auto":
+        environment["BENCHMARK_VAE_DTYPE"] = args.vae_dtype
+        environment["BENCHMARK_VAE_REPORT_DIR"] = str(run_dir)
+        environment["PYTHONPATH"] = os.pathsep.join([
+            str(repo_dir / "precision_runtime"), str(repo_dir),
+            os.environ.get("PYTHONPATH", ""),
+        ])
     unset_environment = ["VLLM_TORCH_PROFILER_DIR"]
     if args.torch_profiler:
         unset_environment.clear()
         environment["VLLM_TORCH_PROFILER_DIR"] = str(run_dir)
+    if args.vae_dtype == "auto":
+        unset_environment.extend(
+            name for name in ("BENCHMARK_VAE_DTYPE", "BENCHMARK_VAE_REPORT_DIR")
+            if name in os.environ
+        )
 
     inference_command = [
         sys.executable,
@@ -562,6 +578,20 @@ def main() -> int:
     finally:
         if process.poll() is not None:
             terminate_process_group(process.pid)
+
+    if args.vae_dtype != "auto":
+        observations = [
+            json.loads(path.read_text())
+            for path in sorted(run_dir.glob("vae_precision_*.json"))
+        ]
+        manifest["vae_precision_observations"] = observations
+        if return_code == 0 and not observations:
+            return_code = 2
+            manifest["error"] = (
+                "VAE precision was requested but no VAE execution was observed. "
+                "This runner needs a VAE precision adapter; results are not accepted."
+            )
+            print(manifest["error"], file=sys.stderr)
 
     if args.msprof and not args.keep_msprof_output:
         deleted, preserved = clean_msprof_output(run_dir)
