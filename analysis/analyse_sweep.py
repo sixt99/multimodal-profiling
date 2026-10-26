@@ -104,7 +104,8 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
         measured = frame.loc[frame[throughput_name].gt(0)]
         throughput_axis.scatter(
             measured["arithmetic_intensity"], measured[throughput_name],
-            s=5, alpha=0.65, color=color, marker="o", label=label,
+            s=5, alpha=0.65, color=color, marker="o",
+            label=f"{label} ({len(measured):,} points)",
         )
         for peak_mode, peak_tflops in peak_limits:
             throughput_axis.axhline(
@@ -122,7 +123,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
         speedup_axis.scatter(
             paired["arithmetic_intensity"], speedup,
             s=5, alpha=0.65, color=color, marker="o",
-            label=f"Fconv / {label}", zorder=3,
+            label=f"Fconv / {label} ({len(paired):,} paired points)", zorder=3,
         )
         speedup_axis.axhline(
             1, color="red", linestyle="--", linewidth=1.5, label="Break-even (1×)"
@@ -138,17 +139,16 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
         speedup_axis.yaxis.set_major_formatter(FuncFormatter(format_logarithmic_tick))
         speedup_axis.set_xlabel("Arithmetic intensity (FLOPs / tensor element)")
 
-        speedup_legend_location = "upper left" if column == 0 else "upper right"
-        for axis, legend_location in (
-            (throughput_axis, "upper left"),
-            (speedup_axis, speedup_legend_location),
-        ):
+        for axis in (throughput_axis, speedup_axis):
             axis.grid(
                 True, which="major", linestyle="--", linewidth=0.8,
                 alpha=0.65, color="gray",
             )
             axis.minorticks_off()
-            axis.legend(loc=legend_location, fontsize=8)
+            # Matplotlib's overlap heuristic considers both scatter collections
+            # and the red reference line when selecting the least-obstructed
+            # inside corner/position.
+            axis.legend(loc="best", fontsize=8)
 
     throughput_names = [f"{technique}_tflops" for technique, _label, _color in TECHNIQUES]
     peak_max = max((peak_tflops for _peak_mode, peak_tflops in peak_limits), default=0.0)
