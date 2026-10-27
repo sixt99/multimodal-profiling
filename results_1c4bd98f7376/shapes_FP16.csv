@@ -1,1 +1,0 @@
-dtype,shape,has_bias,arithmetic_intensity,conv3d_ops_nn_tflops,fconv_tflops,speedup,conv3d_ops_nn_time_us,fconv_time_us
