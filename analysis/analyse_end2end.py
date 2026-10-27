@@ -710,6 +710,7 @@ def plot_comparisons(
     for row in rows:
         rows_by_model[str(row["model"])].append(row)
     models = sorted(rows_by_model, key=str.casefold)
+    dtype_label = " / ".join(sorted({str(row["vae_dtype"]) for row in rows}))
     for model in models:
         rows_by_model[model].sort(
             key=lambda row: (
@@ -740,6 +741,7 @@ def plot_comparisons(
             sharex="row",
             sharey="row",
         )
+        figure.suptitle(f"VAE dtype: {dtype_label}")
 
         for column, model in enumerate(models):
             ordered = rows_by_model[model]
@@ -814,6 +816,7 @@ def plot_comparisons(
             "width_ratios": model_widths,
         },
     )
+    figure.suptitle(f"VAE dtype: {dtype_label}")
 
     for column, model in enumerate(models):
         ordered = sorted(
