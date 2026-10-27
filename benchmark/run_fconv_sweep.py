@@ -11,6 +11,8 @@ import re
 import shlex
 import subprocess
 import sys
+from contextlib import contextmanager
+import fcntl
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -173,13 +175,98 @@ def parse_optional_metrics(output, fconv_time_us, backend):
     return metrics
 
 
-def save_rows(rows, directory, techniques=()):
+def load_existing_rows(directory, include_legacy=False):
+    """Load stable CSVs, or seed a missing dtype from older timestamped runs."""
+    rows, columns, imported = {}, {}, []
+    for dtype in ("FP32", "BF16", "FP16"):
+        stable = directory / f"shapes_{dtype}.csv"
+        paths = [stable] if stable.is_file() else []
+        if not paths and include_legacy:
+            paths = sorted(path for path in directory.glob(f"*/shapes_{dtype}.csv")
+                           if re.fullmatch(r"\d{8}_\d{6}_\d{6}Z", path.parent.name))
+            imported.extend(paths)
+        for path in paths:
+            with path.open(newline="", encoding="utf-8-sig") as handle:
+                reader = csv.DictReader(handle)
+                if "shape" not in (reader.fieldnames or ()):
+                    raise ValueError(f"{path}: missing shape column")
+                columns[dtype] = list(dict.fromkeys(columns.get(dtype, []) + reader.fieldnames))
+                seen = set()
+                for line, row in enumerate(reader, 2):
+                    try:
+                        row_dtype = DTYPES[str(row.get("dtype") or dtype).strip().upper()]
+                        if row_dtype != dtype:
+                            raise ValueError(f"expected {dtype}, got {row_dtype}")
+                        shapes = parse_shape(row["shape"])
+                        bias = parse_bias(row.get("has_bias"))
+                        key = (dtype, shapes, bias)
+                        if key in seen:
+                            raise ValueError("duplicate dtype/shape/bias key")
+                        seen.add(key)
+                        intensity = float(row.get("arithmetic_intensity") or
+                                          2 * math.prod(shapes[2]) * math.prod(shapes[1][1:]) /
+                                          sum(map(math.prod, shapes)))
+                        if not math.isfinite(intensity) or intensity <= 0:
+                            raise ValueError("invalid arithmetic intensity")
+                        row.update(dtype=dtype, shape=" ".join(",".join(map(str, s)) for s in shapes),
+                                   has_bias=bias, arithmetic_intensity=intensity)
+                        rows[key] = {**rows.get(key, {}), **row}
+                    except (ValueError, KeyError, TypeError, AttributeError) as error:
+                        raise ValueError(f"{path}:{line}: invalid saved result: {error}") from error
+    return rows, columns, imported
+
+
+@contextmanager
+def results_lock(directory, dry_run):
+    """Reject overlapping writers to the shared result files."""
+    if dry_run:
+        yield
+        return
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / ".sweep.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError(f"Another sweep is writing to {directory}; use a different --output-dir") from error
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def merge_result(previous, current, selected):
+    """Replace selected measurements without dropping other stored backends."""
+    merged = dict(previous or {})
+    fields = set(BASE_COLUMNS) | {"error_code", "return_code"}
+    for backend in selected:
+        fields.update((f"{backend}_tflops", f"{backend}_time_us"))
+        if backend == "fconv":
+            fields.update((*ERROR_COLUMNS, "speedup"))
+        elif backend in OPTIONAL_COLUMNS:
+            fields.update(OPTIONAL_COLUMNS[backend])
+    merged.update({field: current.get(field, "") for field in fields})
+    for backend, ratio in (("fconv", "speedup"),
+                           *((name, f"{name}_speedup") for name in OPTIONAL_COLUMNS)):
+        if ratio not in merged:
+            continue
+        try:
+            baseline = float(merged.get("conv3d_ops_nn_time_us", ""))
+            timing = float(merged.get(f"{backend}_time_us", ""))
+            merged[ratio] = baseline / timing if baseline > 0 and timing > 0 else ""
+        except (ValueError, TypeError):
+            merged[ratio] = ""
+    return merged
+
+
+def save_rows(rows, directory, techniques=(), preserved_columns=None):
     directory.mkdir(parents=True, exist_ok=True)
     for dtype in sorted({row["dtype"] for row in rows}):
         output = directory / f"shapes_{dtype}.csv"
         temporary = output.with_suffix(".csv.tmp")
         with temporary.open("w", newline="", encoding="utf-8") as handle:
-            columns = result_columns(techniques, dtype)
+            columns = list(dict.fromkeys([
+                *(preserved_columns or {}).get(dtype, ()), *result_columns(techniques, dtype),
+            ]))
             writer = csv.DictWriter(handle, fieldnames=columns, extrasaction="ignore")
             writer.writeheader()
             writer.writerows(sorted(
@@ -251,6 +338,8 @@ def main(argv=None):
                         help="Override CSV dtypes (otherwise use dtype column, filename, then FP32)")
     parser.add_argument("--fconv-source", type=Path, help="Fconv Git checkout; defaults to FCONV_SOURCE_PATH or the sibling ops-nn-fconv-9.1.0 checkout")
     parser.add_argument("--output-dir", type=Path, help="Override the results subdirectory")
+    parser.add_argument("--rerun-existing", action="store_true",
+                        help="Rerun existing dtype/shape/bias rows (default: skip them)")
     parser.add_argument("--timeout", type=float, default=600, help="Seconds per shape (default: 600)")
     parser.add_argument("--dry-run", action="store_true", help="Validate and print commands without running or writing files")
     parser.add_argument("--ops-nn", dest="conv3d_ops_nn", action="store_true", help="Benchmark the ops-nn Conv3D baseline")
@@ -266,25 +355,44 @@ def main(argv=None):
     exe = args.exe.expanduser().resolve()
     try:
         cases = read_cases([path.expanduser() for path in args.inputs], args.dtype)
-        if not exe.is_file() or not os.access(exe, os.X_OK):
-            raise ValueError(f"Executable not found or not executable: {exe}")
         source = Path(args.fconv_source or os.environ.get("FCONV_SOURCE_PATH") or
                       Path(__file__).resolve().parents[2] / "ops-nn-fconv-9.1.0").expanduser().resolve()
         os.environ["FCONV_SOURCE_PATH"] = str(source)
-        shape_check = load_shape_check(source) if "fconv" in selected else (lambda *_: None)
         label = artifact_paths.commit_label()
     except (OSError, ValueError) as error:
         parser.error(str(error))
+    output_dir = (args.output_dir.expanduser().resolve() if args.output_dir else
+                  artifact_paths.REPO_DIR / f"results_{label}" / "fconv_sweep")
+    try:
+        with results_lock(output_dir, args.dry_run):
+            return run_cases(args, cases, selected, exe, source, label, output_dir)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+
+def run_cases(args, cases, selected, exe, source, label, output_dir):
+    rows, preserved_columns, imported = load_existing_rows(output_dir, include_legacy=not args.output_dir)
+    pending = args.rerun_existing or any(case not in rows for case in cases)
+    if pending and (not exe.is_file() or not os.access(exe, os.X_OK)):
+        raise ValueError(f"Executable not found or not executable: {exe}")
+    shape_check = load_shape_check(source) if pending and "fconv" in selected else (lambda *_: None)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")
     raw_dir = artifact_paths.REPO_DIR / f"experiments_{label}" / "fconv_sweep" / timestamp
-    output_dir = (args.output_dir.expanduser().resolve() if args.output_dir else
-                  artifact_paths.REPO_DIR / f"results_{label}" / "fconv_sweep" / timestamp)
     log_path = raw_dir / "sweep.log"
     print(f"Commit label: {label}\nResults: {output_dir}\nLog: {log_path}")
-    if not args.dry_run:
+    if imported:
+        print(f"Reusing saved rows from {len(imported)} legacy CSV(s); latest run wins duplicate keys.")
+        if not args.dry_run:
+            save_rows(list(rows.values()), output_dir, (), preserved_columns)
+    if not args.dry_run and pending:
         raw_dir.mkdir(parents=True, exist_ok=False)
-    rows, runs = [], []
+    runs = []
     for index, (dtype, shapes, has_bias) in enumerate(cases, 1):
+        key = (dtype, shapes, has_bias)
+        if key in rows and not args.rerun_existing:
+            print(f"[{index}/{len(cases)}] Skipping existing row: {dtype} | "
+                  f"{' '.join(','.join(map(str, s)) for s in shapes)} | bias={has_bias}", flush=True)
+            continue
         shape_args = [",".join(map(str, shape)) for shape in shapes]
         reason = shape_check(*shapes[:2]) if "fconv" in selected else None
         skipped = []
@@ -378,15 +486,16 @@ def main(argv=None):
             if record["error"]:
                 log.write(f"ERROR: {record['error']}\n")
             log.write("\n")
-        rows.append(row)
+        rows[key] = merge_result(rows.get(key), row, selected)
         runs.append(record)
-        save_rows(rows, output_dir, selected)
+        save_rows(list(rows.values()), output_dir, selected, preserved_columns)
         (raw_dir / "run.json").write_text(json.dumps({
             "commit_label": label, "fconv_source": str(source) if source else None,
             "techniques": sorted(selected),
             **{technique: technique in selected for technique in TECHNIQUES},
             "inputs": [str(path.resolve()) for path in args.inputs],
             "results_dir": str(output_dir), "runs": runs,
+            "rerun_existing": args.rerun_existing,
         }, indent=2) + "\n", encoding="utf-8")
     return 1 if any(run["error"] for run in runs) else 0
 

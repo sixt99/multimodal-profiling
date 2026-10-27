@@ -108,14 +108,27 @@ and population variance of absolute errors against ops-nn, without a tolerance v
 CATLASS/Ascend C timings include device packing and unpacking; host tiling is excluded.
 CSV columns appear only for selected techniques; speedups are ops-nn time divided by
 the selected alternative's time and therefore appear only when ops-nn is selected.
-Results: `results_<commit>/fconv_sweep/`. Logs: `experiments_<commit>/fconv_sweep/`.
+Results use stable paths: `results_<commit>/fconv_sweep/shapes_<dtype>.csv`.
+Rows already present for the same dtype, shape and bias are skipped by default,
+including failed or unsupported rows. Pass `--rerun-existing` to rerun them;
+measurements for unselected backends and other rows are preserved. For example:
+
+```bash
+python3 benchmark/run_fconv_sweep.py results_COMMIT/shapes_BF16.csv --rerun-existing
+```
+
+If a stable CSV is missing, the default results directory is seeded from older
+timestamped sweep CSVs (latest run wins duplicate keys). Old CSVs are retained.
+An explicit `--output-dir` resumes only its direct CSVs. Concurrent writers to
+the same output directory are rejected; `--dry-run` writes nothing.
+Logs remain timestamped under `experiments_<commit>/fconv_sweep/<timestamp>/`.
 
 Plot a sweep with its own measurements, or use inference-trace measurements
 for ops-nn/Fconv while retaining the sweep's CATLASS/AscendC measurements:
 
 ```bash
-python3 analysis/analyse_sweep.py results_COMMIT/fconv_sweep/RUN/shapes_BF16.csv
-python3 analysis/analyse_sweep.py results_COMMIT/fconv_sweep/RUN/shapes_BF16.csv --get-data-from-inference-traces
+python3 analysis/analyse_sweep.py results_COMMIT/fconv_sweep/shapes_BF16.csv
+python3 analysis/analyse_sweep.py results_COMMIT/fconv_sweep/shapes_BF16.csv --get-data-from-inference-traces
 ```
 
 The flag loads only the matching dtype's CSV from `results_COMMIT/`: a BF16

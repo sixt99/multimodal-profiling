@@ -105,14 +105,145 @@ class FconvSweepTests(unittest.TestCase):
             self.make_csv(source, [{"dtype": "BF16", "shape": SHAPE}])
             repo = Path(sweep.__file__).resolve().parents[1]
             output = io.StringIO()
+            real_is_file = Path.is_file
             with patch.dict(os.environ, {"COMMIT_LABEL": "separate"}, clear=True), \
-                 patch.object(Path, "is_file", return_value=True), \
+                 patch.object(Path, "is_file", autospec=True, side_effect=lambda path:
+                              path == repo / "build/convolution/convolution_benchmark" or real_is_file(path)), \
                  patch.object(sweep.os, "access", return_value=True), \
                  patch.object(sweep, "load_shape_check", return_value=lambda *_: None) as checker, \
                  contextlib.redirect_stdout(output):
                 self.assertEqual(sweep.main([str(source), "--dry-run"]), 0)
                 checker.assert_called_once_with(repo.parent / "ops-nn-fconv-9.1.0")
             self.assertIn(str(repo / "build/convolution/convolution_benchmark"), output.getvalue())
+
+    def test_stable_results_resume_and_rerun_preserves_other_measurements(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root / "benchmark"
+            exe.write_text("#!/bin/sh\nexit 99\n")
+            exe.chmod(0o755)
+            source = root / "input.csv"
+            self.make_csv(source, [{"dtype": "BF16", "shape": SHAPE, "has_bias": True}])
+            result_dir = root / "results_resume/fconv_sweep"
+            result = result_dir / "shapes_BF16.csv"
+            output = self.fixture_output()
+            with patch.dict(os.environ, {"COMMIT_LABEL": "resume"}, clear=True), \
+                 patch.object(artifact_paths, "REPO_DIR", root), \
+                 patch.object(sweep.subprocess, "run", return_value=sweep.subprocess.CompletedProcess([], 0, output)) as run, \
+                 contextlib.redirect_stdout(io.StringIO()) as console:
+                args = [str(source), "--exe", str(exe), "--ops-nn", "--fconv"]
+                self.assertEqual(sweep.main(args), 0)
+                self.assertTrue(result.is_file())
+                self.assertEqual(run.call_count, 1)
+                original = result.read_bytes()
+                self.assertEqual(sweep.main(args), 0)
+                self.assertEqual(run.call_count, 1)
+                self.assertEqual(result.read_bytes(), original)
+                self.assertIn("Skipping existing row", console.getvalue())
+                # A different bias/dtype is a different case, not a cache hit.
+                self.make_csv(source, [dict(dtype="BF16", shape=SHAPE, has_bias=b) for b in (True, False)] +
+                              [dict(dtype="FP32", shape=SHAPE, has_bias=True)])
+                self.assertEqual(sweep.main(args), 0)
+                self.assertEqual(run.call_count, 3)
+                self.assertFalse((result_dir / "shapes_FP16.csv").exists())
+                with result.open() as handle:
+                    saved = list(csv.DictReader(handle))
+                self.assertEqual(len(saved), 2)
+                # Rerun only ops-nn: preserve Fconv/error columns and refresh ratios.
+                run.return_value = sweep.subprocess.CompletedProcess([], 0, output.replace("time: 0.015", "time: 0.030"))
+                self.make_csv(source, [dict(dtype="BF16", shape=SHAPE, has_bias=True)])
+                self.assertEqual(sweep.main([str(source), "--exe", str(exe), "--ops-nn", "--rerun-existing"]), 0)
+                self.assertEqual(run.call_count, 4)
+                with result.open() as handle:
+                    saved = list(csv.DictReader(handle))
+                self.assertEqual(len(saved), 2)
+                row = next(row for row in saved if row["has_bias"] == "True")
+                self.assertEqual(float(row["conv3d_ops_nn_time_us"]), 30)
+                self.assertEqual(float(row["fconv_time_us"]), 5)
+                self.assertEqual(float(row["speedup"]), 6)
+                self.assertEqual(float(row["mean_abs_error"]), 0)
+                # Completed cache hits do not require an installed executable.
+                self.assertEqual(sweep.main([str(source), "--exe", str(root / "missing")]), 0)
+                self.assertEqual(run.call_count, 4)
+
+    def test_legacy_results_seed_stable_csv_and_dry_run_does_not_migrate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "input.csv"
+            self.make_csv(source, [dict(dtype="BF16", shape=SHAPE)])
+            result_dir = root / "results_legacy/fconv_sweep"
+            old = result_dir / "20261026_121106_724866Z/shapes_BF16.csv"
+            old.parent.mkdir(parents=True)
+            self.make_csv(old, [dict(dtype="BF16", shape=SHAPE)])
+            original = old.read_bytes()
+            stable = result_dir / "shapes_BF16.csv"
+            with patch.dict(os.environ, {"COMMIT_LABEL": "legacy"}, clear=True), \
+                 patch.object(artifact_paths, "REPO_DIR", root), \
+                 patch.object(sweep.subprocess, "run") as run, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sweep.main([str(source), "--dry-run"]), 0)
+                self.assertFalse(stable.exists())
+                self.assertFalse((result_dir / ".sweep.lock").exists())
+                self.assertEqual(sweep.main([str(source)]), 0)
+                self.assertTrue(stable.is_file())
+                self.assertEqual(old.read_bytes(), original)
+                self.assertFalse((root / "experiments_legacy").exists())
+                run.assert_not_called()
+                with stable.open() as handle:
+                    self.assertEqual(len(list(csv.DictReader(handle))), 1)
+
+    def test_result_lock_rejects_overlapping_writers_and_releases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with sweep.results_lock(root, False):
+                with self.assertRaisesRegex(ValueError, "Another sweep"):
+                    with sweep.results_lock(root, False):
+                        self.fail("second writer acquired lock")
+            with sweep.results_lock(root, False):
+                pass
+
+    def test_resume_rejects_duplicate_saved_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "shapes_BF16.csv"
+            row = dict(dtype="BF16", shape=SHAPE, has_bias=True)
+            self.make_csv(path, [row, row])
+            original = path.read_bytes()
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                sweep.load_existing_rows(path.parent)
+            self.assertEqual(path.read_bytes(), original)
+
+    def test_legacy_latest_wins_and_stable_file_takes_precedence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for stamp, timing in (("20261026_121106_724866Z", 5), ("20261027_121106_724866Z", 9)):
+                path = root / stamp / "shapes_BF16.csv"
+                path.parent.mkdir()
+                with path.open("w", newline="") as handle:
+                    writer = csv.DictWriter(handle, fieldnames=["dtype", "shape", "has_bias", "fconv_time_us"])
+                    writer.writeheader()
+                    writer.writerow(dict(dtype="BF16", shape=SHAPE, has_bias=True, fconv_time_us=timing))
+            key = ("BF16", sweep.parse_shape(SHAPE), True)
+            rows, columns, imported = sweep.load_existing_rows(root, include_legacy=True)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[key]["fconv_time_us"], "9")
+            self.assertEqual(len(imported), 2)
+            sweep.save_rows(list(rows.values()), root, (), columns)
+            # Later legacy files cannot supersede the authoritative stable CSV.
+            latest = root / "20261028_121106_724866Z/shapes_BF16.csv"
+            latest.parent.mkdir()
+            self.make_csv(latest, [dict(dtype="BF16", shape=SHAPE, has_bias=False)])
+            saved, _, imported = sweep.load_existing_rows(root, include_legacy=True)
+            self.assertEqual(set(saved), {key})
+            self.assertEqual(saved[key]["fconv_time_us"], "9")
+            self.assertEqual(imported, [])
+
+    def test_explicit_output_directory_does_not_import_child_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "20261026_121106_724866Z/shapes_BF16.csv"
+            path.parent.mkdir()
+            self.make_csv(path, [dict(dtype="BF16", shape=SHAPE)])
+            self.assertEqual(sweep.load_existing_rows(root), ({}, {}, []))
 
     def test_single_technique_columns_have_no_baseline_comparisons(self):
         expected = {
