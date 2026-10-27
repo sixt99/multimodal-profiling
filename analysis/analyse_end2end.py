@@ -459,7 +459,9 @@ def top_convolution_shapes(before_traces, after_traces, eligible_shapes,
 
 
 def format_top_convolution_shapes(row) -> str:
-    lines = [f"  {row['model']} | {row['_experiment_label']}"]
+    lines = [
+        f"  {row['model']} | {row['_experiment_label']} | VAE dtype: {row['vae_dtype']}"
+    ]
     lines.append(
         "  Matched convolution time: "
         f"conv3d_ops_nn={row['conv_ms']:.3f} ms, Fconv={row['fconv_conv_ms']:.3f} ms, "
