@@ -341,7 +341,7 @@ for model in "${MODELS[@]}"; do
                                         (RUN_NUMBER - 1) * ${#FCONV_MODES[@]}
                                         + mode_index + 1
                                     ))
-                                    mode_label="${run_label} | FCONV_ENABLE-${FCONV_ENABLE}"
+                                    mode_label="${run_label} | FCONV_ENABLE-${FCONV_ENABLE} | VAE_DTYPE-${VAE_DTYPE}"
                                     echo "[${experiment_number}/${TOTAL_RUNS}] [NPU ${ASCEND_RT_VISIBLE_DEVICES}] ${mode_label}"
                                     "${command[@]}"
                                     return_code=$?
