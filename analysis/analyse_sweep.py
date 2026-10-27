@@ -55,7 +55,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--get-data-from-inference-traces", action="store_true",
-        help="Load ops-nn/Fconv from shapes_BF16.csv and shapes_FP32.csv in the "
+        help="Load ops-nn/Fconv from shapes_<dtype>.csv matching the sweep dtype in the "
              "results directory above fconv_sweep; retain CATLASS/AscendC from "
              "the supplied sweep CSV. Match by dtype, shape and bias. "
              "Default output names gain an _inference suffix.",
@@ -91,21 +91,23 @@ def require_columns(frame: pd.DataFrame) -> None:
 def load_inference_traces(
     sweep_path: Path, traces_dir: Path | None = None,
 ) -> tuple[pd.DataFrame, list[Path]]:
+    dtypes = pd.read_csv(sweep_path, usecols=["dtype"])["dtype"].dropna().astype(str).str.upper().unique()
+    if len(dtypes) != 1 or dtypes[0] not in CLI_DTYPE_TO_PROFILER_DTYPE:
+        raise ValueError("Inference-trace mode requires a sweep with exactly one dtype (BF16, FP32 or FP16)")
+    dtype = dtypes[0]
     if traces_dir is None:
         sweep_root = next((parent for parent in sweep_path.parents if parent.name == "fconv_sweep"), None)
         if sweep_root is None:
             raise ValueError("Cannot infer the results directory: supply --inference-traces-dir")
         traces_dir = sweep_root.parent
     traces_dir = traces_dir.expanduser().resolve()
-    paths = [
-        traces_dir / f"shapes_{dtype}.csv"
-        for dtype in ("BF16", "FP32")
-        if (traces_dir / f"shapes_{dtype}.csv").is_file()
-    ]
-    if not paths:
-        raise ValueError(f"No shapes_BF16.csv or shapes_FP32.csv found in {traces_dir}")
-    traces = pd.concat([pd.read_csv(path) for path in paths], ignore_index=True)
-    return traces.replace([np.inf, -np.inf], np.nan), paths
+    trace_path = traces_dir / f"shapes_{dtype}.csv"
+    if not trace_path.is_file():
+        raise ValueError(f"Matching {dtype} inference-trace CSV not found: {trace_path}")
+    traces = pd.read_csv(trace_path)
+    if "dtype" not in traces or not traces["dtype"].eq(dtype).all():
+        raise ValueError(f"Inference-trace CSV must contain only {dtype} rows: {trace_path}")
+    return traces.replace([np.inf, -np.inf], np.nan), [trace_path]
 
 
 def combine_trace_measurements(sweep: pd.DataFrame, traces: pd.DataFrame) -> tuple[pd.DataFrame, str]:

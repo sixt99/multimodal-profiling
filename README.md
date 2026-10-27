@@ -118,8 +118,10 @@ python3 analysis/analyse_sweep.py results_COMMIT/fconv_sweep/RUN/shapes_BF16.csv
 python3 analysis/analyse_sweep.py results_COMMIT/fconv_sweep/RUN/shapes_BF16.csv --get-data-from-inference-traces
 ```
 
-The flag loads available `shapes_BF16.csv` and `shapes_FP32.csv` from
-`results_COMMIT/`. Override that directory with `--inference-traces-dir PATH`
+The flag loads only the matching dtype's CSV from `results_COMMIT/`: a BF16
+sweep uses `shapes_BF16.csv`, and a FP32 sweep uses `shapes_FP32.csv`. It never
+adds another dtype's points. Inference mode requires a single-dtype sweep.
+Override the results directory with `--inference-traces-dir PATH`
 if the sweep is stored elsewhere. Comparisons match dtype, shape and bias;
 missing trace measurements remain missing. Inference mode uses `_inference`
 output filenames, leaving the ordinary sweep plot/report intact.
