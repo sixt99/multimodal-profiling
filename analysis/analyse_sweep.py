@@ -53,6 +53,18 @@ def parse_args() -> argparse.Namespace:
         "--report", type=Path,
         help="Text report path (default: convolution_sweep_report.txt beside the PNG).",
     )
+    parser.add_argument(
+        "--get-data-from-inference-traces", action="store_true",
+        help="Load ops-nn/Fconv from shapes_BF16.csv and shapes_FP32.csv in the "
+             "results directory above fconv_sweep; retain CATLASS/AscendC from "
+             "the supplied sweep CSV. Match by dtype, shape and bias. "
+             "Default output names gain an _inference suffix.",
+    )
+    parser.add_argument(
+        "--inference-traces-dir", type=Path,
+        help="Override the inferred results directory when using "
+             "--get-data-from-inference-traces.",
+    )
     return parser.parse_args()
 
 
@@ -76,7 +88,70 @@ def require_columns(frame: pd.DataFrame) -> None:
         raise ValueError("CSV is missing required columns: " + ", ".join(missing))
 
 
-def plot(frame: pd.DataFrame, output_path: Path) -> str:
+def load_inference_traces(
+    sweep_path: Path, traces_dir: Path | None = None,
+) -> tuple[pd.DataFrame, list[Path]]:
+    if traces_dir is None:
+        sweep_root = next((parent for parent in sweep_path.parents if parent.name == "fconv_sweep"), None)
+        if sweep_root is None:
+            raise ValueError("Cannot infer the results directory: supply --inference-traces-dir")
+        traces_dir = sweep_root.parent
+    traces_dir = traces_dir.expanduser().resolve()
+    paths = [
+        traces_dir / f"shapes_{dtype}.csv"
+        for dtype in ("BF16", "FP32")
+        if (traces_dir / f"shapes_{dtype}.csv").is_file()
+    ]
+    if not paths:
+        raise ValueError(f"No shapes_BF16.csv or shapes_FP32.csv found in {traces_dir}")
+    traces = pd.concat([pd.read_csv(path) for path in paths], ignore_index=True)
+    return traces.replace([np.inf, -np.inf], np.nan), paths
+
+
+def combine_trace_measurements(sweep: pd.DataFrame, traces: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """Keep every source's shapes without filling trace gaps with sweep timings."""
+    keys = ["dtype", "shape", "has_bias"]
+    measurements = [
+        f"{technique}_{metric}"
+        for technique in ("conv3d_ops_nn", "fconv")
+        for metric in ("tflops", "time_us")
+    ]
+    required = keys + ["arithmetic_intensity"] + measurements
+    for name, frame, columns in (("trace", traces, required), ("sweep", sweep, keys)):
+        missing = sorted(set(columns) - set(frame.columns))
+        if missing:
+            raise ValueError(f"{name} CSV is missing required columns: " + ", ".join(missing))
+        if frame[keys].isna().any().any() or frame.duplicated(keys).any():
+            raise ValueError(f"{name} CSV must have non-null, unique dtype/shape/bias keys")
+    benchmark_columns = [
+        column for column in sweep.columns
+        if column.startswith(("conv3d_catlass_", "conv3d_ascendc_"))
+    ]
+    benchmarks = sweep[keys + ["arithmetic_intensity"] + benchmark_columns].rename(
+        columns={"arithmetic_intensity": "sweep_arithmetic_intensity"}
+    )
+    combined = traces[required].merge(
+        benchmarks, on=keys, how="outer", validate="one_to_one", indicator=True,
+    )
+    combined["arithmetic_intensity"] = combined["arithmetic_intensity"].combine_first(
+        combined["sweep_arithmetic_intensity"]
+    )
+    matched = int(combined["_merge"].eq("both").sum())
+    note = (
+        f"Sources: ops-nn/Fconv = inference traces ({len(traces):,} shape/bias rows); "
+        f"CATLASS/AscendC = isolated sweep ({len(sweep):,} rows).\n"
+        f"Matched dtype/shape/bias keys: {matched:,}; trace-only: {len(traces) - matched:,}; "
+        f"sweep-only: {len(sweep) - matched:,}.\n"
+        "Trace rows aggregate occurrences; they are not individual inference calls.\n"
+        "CATLASS/AscendC speedups compare sweep timings with trace Fconv timings "
+        "for matching keys, not measurements from the same run.\n"
+        "Unmatched/missing trace timings remain missing; sweep ops-nn/Fconv timings "
+        "and Fconv error statistics are not substituted."
+    )
+    return combined.drop(columns=["sweep_arithmetic_intensity", "_merge"]), note
+
+
+def plot(frame: pd.DataFrame, output_path: Path, source_note: str = "") -> str:
     frame = frame.loc[frame["arithmetic_intensity"].gt(0)].copy()
     frame = frame.sort_values("arithmetic_intensity", kind="stable")
     if frame.empty:
@@ -168,8 +243,14 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
         axis.xaxis.set_minor_formatter(NullFormatter())
 
     dtypes = ", ".join(dtype_names)
-    figure.suptitle(f"Conv3D sweep — {dtypes}", y=0.995)
-    figure.tight_layout(pad=0.6, w_pad=0.5, h_pad=0.4, rect=(0, 0, 1, 0.97))
+    title = f"Conv3D sweep — {dtypes}"
+    if source_note:
+        title += "\nops-nn / Fconv: inference traces   |   CATLASS / AscendC: isolated sweep"
+    figure.suptitle(title, y=0.995)
+    figure.tight_layout(
+        pad=0.6, w_pad=0.5, h_pad=0.4,
+        rect=(0, 0, 1, 0.94 if source_note else 0.97),
+    )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=160, bbox_inches="tight")
     plt.close(figure)
@@ -217,7 +298,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
     summary = pd.DataFrame(statistics)
     summary.index.name = "Statistic"
     summary_text = "\n".join(line.rstrip() for line in summary.to_string().splitlines())
-    return "\n".join((
+    report = "\n".join((
         summary_text,
         "",
         "Timings include correctness failures.",
@@ -227,6 +308,7 @@ def plot(frame: pd.DataFrame, output_path: Path) -> str:
         "",
         f"Plot: {output_path}",
     ))
+    return f"{source_note}\n\n{report}" if source_note else report
 
 
 def main() -> None:
@@ -236,15 +318,28 @@ def main() -> None:
         raise SystemExit(f"Input CSV does not exist: {input_path}")
     output_path = (
         args.output.expanduser().resolve()
-        if args.output else input_path.with_name("convolution_sweep_analysis.png")
+        if args.output else input_path.with_name(
+            "convolution_sweep_analysis_inference.png" if args.get_data_from_inference_traces
+            else "convolution_sweep_analysis.png"
+        )
     )
     report_path = (
         args.report.expanduser().resolve()
-        if args.report else output_path.with_name("convolution_sweep_report.txt")
+        if args.report else output_path.with_name(
+            "convolution_sweep_report_inference.txt" if args.get_data_from_inference_traces
+            else "convolution_sweep_report.txt"
+        )
     )
     frame = pd.read_csv(input_path).replace([np.inf, -np.inf], np.nan)
     require_columns(frame)
-    report = plot(frame, output_path)
+    source_note = ""
+    if args.inference_traces_dir and not args.get_data_from_inference_traces:
+        raise SystemExit("--inference-traces-dir requires --get-data-from-inference-traces")
+    if args.get_data_from_inference_traces:
+        traces, trace_paths = load_inference_traces(input_path, args.inference_traces_dir)
+        frame, source_note = combine_trace_measurements(frame, traces)
+        source_note += f"\nSweep CSV: {input_path}\nTrace CSVs: " + ", ".join(map(str, trace_paths))
+    report = plot(frame, output_path, source_note)
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(report + "\n", encoding="utf-8")
     print(report)

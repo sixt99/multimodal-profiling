@@ -110,6 +110,20 @@ CSV columns appear only for selected techniques; speedups are ops-nn time divide
 the selected alternative's time and therefore appear only when ops-nn is selected.
 Results: `results_<commit>/fconv_sweep/`. Logs: `experiments_<commit>/fconv_sweep/`.
 
+Plot a sweep with its own measurements, or use inference-trace measurements
+for ops-nn/Fconv while retaining the sweep's CATLASS/AscendC measurements:
+
+```bash
+python3 analysis/analyse_sweep.py results_COMMIT/fconv_sweep/RUN/shapes_BF16.csv
+python3 analysis/analyse_sweep.py results_COMMIT/fconv_sweep/RUN/shapes_BF16.csv --get-data-from-inference-traces
+```
+
+The flag loads available `shapes_BF16.csv` and `shapes_FP32.csv` from
+`results_COMMIT/`. Override that directory with `--inference-traces-dir PATH`
+if the sweep is stored elsewhere. Comparisons match dtype, shape and bias;
+missing trace measurements remain missing. Inference mode uses `_inference`
+output filenames, leaving the ordinary sweep plot/report intact.
+
 ### CATLASS
 
 Requires Atlas A2/A3. Download the unmodified source, build our plugin, then
