@@ -1,7 +1,7 @@
 VAE dtype: FP32
 -------
 Matched pair 1: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_173532_017207Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_174310_882196Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 12 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 12 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=24470.304 ms, Fconv=18588.881 ms, speedup=1.316x
   Total operation time: conv3d_ops_nn=192077.479 ms, Fconv=185243.174 ms, speedup=1.037x
   Non-convolution remainder: conv3d_ops_nn=166178.527 ms, Fconv=165224.097 ms, difference=954.430 ms (0.574%), Fconv/conv3d_ops_nn=0.994x
@@ -22,7 +22,7 @@ Matched pair 1: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3
        fconv : calls=8, TFLOP/s=112.449, mean=124.782177 ms, total=998.257420 ms, 0.539% of total operation time
 -------
 Matched pair 2: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_171823_116962Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_172231_758909Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 12 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 12 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8717.130 ms, Fconv=5484.422 ms, speedup=1.589x
   Total operation time: conv3d_ops_nn=32496.333 ms, Fconv=28885.340 ms, speedup=1.125x
   Non-convolution remainder: conv3d_ops_nn=23024.178 ms, Fconv=22645.334 ms, difference=378.843 ms (1.645%), Fconv/conv3d_ops_nn=0.984x
@@ -43,7 +43,7 @@ Matched pair 2: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3
        fconv : calls=8, TFLOP/s=104.962, mean=37.564055 ms, total=300.512440 ms, 1.040% of total operation time
 -------
 Matched pair 3: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_172559_416523Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_173031_164756Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 12 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 12 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=11699.845 ms, Fconv=7944.116 ms, speedup=1.473x
   Total operation time: conv3d_ops_nn=51754.830 ms, Fconv=47341.876 ms, speedup=1.093x
   Non-convolution remainder: conv3d_ops_nn=39179.958 ms, Fconv=38522.618 ms, difference=657.340 ms (1.678%), Fconv/conv3d_ops_nn=0.983x
@@ -64,7 +64,7 @@ Matched pair 3: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3
        fconv : calls=8, TFLOP/s=110.996, mean=51.193347 ms, total=409.546780 ms, 0.865% of total operation time
 -------
 Matched pair 4: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_172619_450419Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_173207_216571Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 12 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 12 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17966.848 ms, Fconv=12771.081 ms, speedup=1.407x
   Total operation time: conv3d_ops_nn=104326.825 ms, Fconv=98686.963 ms, speedup=1.057x
   Non-convolution remainder: conv3d_ops_nn=85217.884 ms, Fconv=84775.166 ms, difference=442.718 ms (0.520%), Fconv/conv3d_ops_nn=0.995x
@@ -85,7 +85,7 @@ Matched pair 4: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3
        fconv : calls=8, TFLOP/s=110.368, mean=85.107272 ms, total=680.858180 ms, 0.690% of total operation time
 -------
 Matched pair 5: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_172657_754628Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_173237_546318Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 4 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 4 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=24458.831 ms, Fconv=18600.829 ms, speedup=1.315x
   Total operation time: conv3d_ops_nn=91058.164 ms, Fconv=84383.033 ms, speedup=1.079x
   Non-convolution remainder: conv3d_ops_nn=65180.289 ms, Fconv=64364.178 ms, difference=816.111 ms (1.252%), Fconv/conv3d_ops_nn=0.987x
@@ -106,7 +106,7 @@ Matched pair 5: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3
        fconv : calls=8, TFLOP/s=112.124, mean=125.143775 ms, total=1001.150200 ms, 1.186% of total operation time
 -------
 Matched pair 6: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_171823_131204Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_172209_934135Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 4 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 4 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8712.519 ms, Fconv=5481.645 ms, speedup=1.589x
   Total operation time: conv3d_ops_nn=20930.295 ms, Fconv=17108.179 ms, speedup=1.223x
   Non-convolution remainder: conv3d_ops_nn=11467.818 ms, Fconv=10874.967 ms, difference=592.851 ms (5.170%), Fconv/conv3d_ops_nn=0.948x
@@ -127,7 +127,7 @@ Matched pair 6: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3
        fconv : calls=8, TFLOP/s=106.607, mean=36.984240 ms, total=295.873920 ms, 1.729% of total operation time
 -------
 Matched pair 7: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_171823_125497Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_172225_848084Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 4 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 4 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=11700.319 ms, Fconv=7940.023 ms, speedup=1.474x
   Total operation time: conv3d_ops_nn=30744.384 ms, Fconv=26580.923 ms, speedup=1.157x
   Non-convolution remainder: conv3d_ops_nn=18174.378 ms, Fconv=17771.869 ms, difference=402.509 ms (2.215%), Fconv/conv3d_ops_nn=0.978x
@@ -148,7 +148,7 @@ Matched pair 7: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3
        fconv : calls=8, TFLOP/s=110.280, mean=51.525775 ms, total=412.206200 ms, 1.551% of total operation time
 -------
 Matched pair 8: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_172602_534544Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_173101_237257Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 4 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 4 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17974.584 ms, Fconv=12786.204 ms, speedup=1.406x
   Total operation time: conv3d_ops_nn=54993.684 ms, Fconv=49474.362 ms, speedup=1.112x
   Non-convolution remainder: conv3d_ops_nn=35886.551 ms, Fconv=35554.705 ms, difference=331.846 ms (0.925%), Fconv/conv3d_ops_nn=0.991x
@@ -169,7 +169,7 @@ Matched pair 8: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3
        fconv : calls=8, TFLOP/s=109.388, mean=85.869305 ms, total=686.954440 ms, 1.389% of total operation time
 -------
 Matched pair 9: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_173456_846838Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_174135_606711Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 8 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 8 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=24461.709 ms, Fconv=18590.422 ms, speedup=1.316x
   Total operation time: conv3d_ops_nn=139077.080 ms, Fconv=133005.095 ms, speedup=1.046x
   Non-convolution remainder: conv3d_ops_nn=113189.869 ms, Fconv=112984.904 ms, difference=204.965 ms (0.181%), Fconv/conv3d_ops_nn=0.998x
@@ -190,7 +190,7 @@ Matched pair 9: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3
        fconv : calls=8, TFLOP/s=112.563, mean=124.656035 ms, total=997.248280 ms, 0.750% of total operation time
 -------
 Matched pair 10: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_171823_131213Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_172213_875665Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 8 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 8 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8712.837 ms, Fconv=5475.281 ms, speedup=1.591x
   Total operation time: conv3d_ops_nn=26486.863 ms, Fconv=23068.879 ms, speedup=1.148x
   Non-convolution remainder: conv3d_ops_nn=17020.969 ms, Fconv=16840.057 ms, difference=180.913 ms (1.063%), Fconv/conv3d_ops_nn=0.989x
@@ -211,7 +211,7 @@ Matched pair 10: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=106.592, mean=36.989375 ms, total=295.915000 ms, 1.283% of total operation time
 -------
 Matched pair 11: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_171823_131210Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_172242_049163Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 8 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 8 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=11700.383 ms, Fconv=7936.609 ms, speedup=1.474x
   Total operation time: conv3d_ops_nn=41180.312 ms, Fconv=36776.756 ms, speedup=1.120x
   Non-convolution remainder: conv3d_ops_nn=28608.071 ms, Fconv=27967.726 ms, difference=640.345 ms (2.238%), Fconv/conv3d_ops_nn=0.978x
@@ -232,7 +232,7 @@ Matched pair 11: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=110.102, mean=51.608930 ms, total=412.871440 ms, 1.123% of total operation time
 -------
 Matched pair 12: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_172634_447606Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_173202_116319Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 8 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 480x832 | 8 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17978.347 ms, Fconv=12728.167 ms, speedup=1.412x
   Total operation time: conv3d_ops_nn=78975.645 ms, Fconv=73646.943 ms, speedup=1.072x
   Non-convolution remainder: conv3d_ops_nn=59860.442 ms, Fconv=59780.313 ms, difference=80.129 ms (0.134%), Fconv/conv3d_ops_nn=0.999x
@@ -253,7 +253,7 @@ Matched pair 12: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=110.284, mean=85.172218 ms, total=681.377740 ms, 0.925% of total operation time
 -------
 Matched pair 13: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_182336_984019Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_183054_830929Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 12 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 12 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=21992.873 ms, Fconv=16944.406 ms, speedup=1.298x
   Total operation time: conv3d_ops_nn=177345.856 ms, Fconv=172865.684 ms, speedup=1.026x
   Non-convolution remainder: conv3d_ops_nn=153499.079 ms, Fconv=154067.120 ms, difference=568.042 ms (0.369%), Fconv/conv3d_ops_nn=1.004x
@@ -274,7 +274,7 @@ Matched pair 13: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=6, TFLOP/s=112.477, mean=124.751850 ms, total=748.511100 ms, 0.433% of total operation time
 -------
 Matched pair 14: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_181057_656818Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_181508_270657Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 12 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 12 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7771.337 ms, Fconv=4981.657 ms, speedup=1.560x
   Total operation time: conv3d_ops_nn=30031.538 ms, Fconv=27232.442 ms, speedup=1.103x
   Non-convolution remainder: conv3d_ops_nn=21380.272 ms, Fconv=21369.857 ms, difference=10.415 ms (0.049%), Fconv/conv3d_ops_nn=1.000x
@@ -295,7 +295,7 @@ Matched pair 14: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=130, TFLOP/s=38.400, mean=0.377492 ms, total=49.073960 ms, 0.180% of total operation time
 -------
 Matched pair 15: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_180347_394598Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_180829_076762Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 12 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 12 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10486.682 ms, Fconv=7211.626 ms, speedup=1.454x
   Total operation time: conv3d_ops_nn=48765.236 ms, Fconv=44843.810 ms, speedup=1.087x
   Non-convolution remainder: conv3d_ops_nn=37248.979 ms, Fconv=36602.306 ms, difference=646.674 ms (1.736%), Fconv/conv3d_ops_nn=0.983x
@@ -316,7 +316,7 @@ Matched pair 15: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=6, TFLOP/s=111.110, mean=51.140603 ms, total=306.843620 ms, 0.684% of total operation time
 -------
 Matched pair 16: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_181414_181987Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_181951_874096Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 12 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 12 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16145.891 ms, Fconv=11601.065 ms, speedup=1.392x
   Total operation time: conv3d_ops_nn=98519.146 ms, Fconv=93866.954 ms, speedup=1.050x
   Non-convolution remainder: conv3d_ops_nn=80929.360 ms, Fconv=80821.067 ms, difference=108.294 ms (0.134%), Fconv/conv3d_ops_nn=0.999x
@@ -337,7 +337,7 @@ Matched pair 16: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=6, TFLOP/s=109.811, mean=85.538380 ms, total=513.230280 ms, 0.547% of total operation time
 -------
 Matched pair 17: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_181804_885100Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_182324_637479Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 4 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 4 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=21984.375 ms, Fconv=16952.027 ms, speedup=1.297x
   Total operation time: conv3d_ops_nn=84649.663 ms, Fconv=79135.643 ms, speedup=1.070x
   Non-convolution remainder: conv3d_ops_nn=60820.667 ms, Fconv=60338.675 ms, difference=481.991 ms (0.792%), Fconv/conv3d_ops_nn=0.992x
@@ -358,7 +358,7 @@ Matched pair 17: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=6, TFLOP/s=111.939, mean=125.350653 ms, total=752.103920 ms, 0.950% of total operation time
 -------
 Matched pair 18: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_175639_243526Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_180017_850283Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 4 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 4 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7769.267 ms, Fconv=4986.437 ms, speedup=1.558x
   Total operation time: conv3d_ops_nn=18758.145 ms, Fconv=15643.411 ms, speedup=1.199x
   Non-convolution remainder: conv3d_ops_nn=10112.371 ms, Fconv=9779.292 ms, difference=333.078 ms (3.294%), Fconv/conv3d_ops_nn=0.967x
@@ -379,7 +379,7 @@ Matched pair 18: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=130, TFLOP/s=37.979, mean=0.381669 ms, total=49.617000 ms, 0.317% of total operation time
 -------
 Matched pair 19: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_180629_988900Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_181015_559343Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 4 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 4 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10490.982 ms, Fconv=7245.258 ms, speedup=1.448x
   Total operation time: conv3d_ops_nn=28112.017 ms, Fconv=24450.665 ms, speedup=1.150x
   Non-convolution remainder: conv3d_ops_nn=16594.882 ms, Fconv=16178.377 ms, difference=416.505 ms (2.510%), Fconv/conv3d_ops_nn=0.975x
@@ -400,7 +400,7 @@ Matched pair 19: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=6, TFLOP/s=110.001, mean=51.656383 ms, total=309.938300 ms, 1.268% of total operation time
 -------
 Matched pair 20: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_181446_536363Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_181916_255958Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 4 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 4 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16133.387 ms, Fconv=11634.647 ms, speedup=1.387x
   Total operation time: conv3d_ops_nn=50354.142 ms, Fconv=45367.142 ms, speedup=1.110x
   Non-convolution remainder: conv3d_ops_nn=32782.441 ms, Fconv=32293.681 ms, difference=488.760 ms (1.491%), Fconv/conv3d_ops_nn=0.985x
@@ -421,7 +421,7 @@ Matched pair 20: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=6, TFLOP/s=108.175, mean=86.832127 ms, total=520.992760 ms, 1.148% of total operation time
 -------
 Matched pair 21: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_181251_810523Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_181905_642375Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 8 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 8 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=21986.254 ms, Fconv=16952.286 ms, speedup=1.297x
   Total operation time: conv3d_ops_nn=130601.713 ms, Fconv=125766.387 ms, speedup=1.038x
   Non-convolution remainder: conv3d_ops_nn=106767.186 ms, Fconv=106965.508 ms, difference=198.322 ms (0.185%), Fconv/conv3d_ops_nn=1.002x
@@ -442,7 +442,7 @@ Matched pair 21: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=6, TFLOP/s=112.187, mean=125.073373 ms, total=750.440240 ms, 0.597% of total operation time
 -------
 Matched pair 22: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_180717_264364Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_181103_846445Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 8 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 8 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7768.461 ms, Fconv=4987.111 ms, speedup=1.558x
   Total operation time: conv3d_ops_nn=24745.234 ms, Fconv=21297.862 ms, speedup=1.162x
   Non-convolution remainder: conv3d_ops_nn=16098.439 ms, Fconv=15431.507 ms, difference=666.932 ms (4.143%), Fconv/conv3d_ops_nn=0.959x
@@ -463,7 +463,7 @@ Matched pair 22: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=130, TFLOP/s=37.771, mean=0.383777 ms, total=49.891040 ms, 0.234% of total operation time
 -------
 Matched pair 23: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_180935_563797Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_181348_206795Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 8 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 8 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10487.666 ms, Fconv=7219.556 ms, speedup=1.453x
   Total operation time: conv3d_ops_nn=38394.863 ms, Fconv=34769.517 ms, speedup=1.104x
   Non-convolution remainder: conv3d_ops_nn=26878.897 ms, Fconv=26521.636 ms, difference=357.262 ms (1.329%), Fconv/conv3d_ops_nn=0.987x
@@ -484,7 +484,7 @@ Matched pair 23: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=6, TFLOP/s=110.390, mean=51.474207 ms, total=308.845240 ms, 0.888% of total operation time
 -------
 Matched pair 24: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_181904_960770Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_182405_650929Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 8 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 512x768 | 8 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16131.586 ms, Fconv=11586.327 ms, speedup=1.392x
   Total operation time: conv3d_ops_nn=74962.785 ms, Fconv=70169.706 ms, speedup=1.068x
   Non-convolution remainder: conv3d_ops_nn=57390.753 ms, Fconv=57142.185 ms, difference=248.567 ms (0.433%), Fconv/conv3d_ops_nn=0.996x
@@ -505,7 +505,7 @@ Matched pair 24: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=6, TFLOP/s=109.434, mean=85.833077 ms, total=514.998460 ms, 0.734% of total operation time
 -------
 Matched pair 25: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_184305_334982Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_185123_163436Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 12 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 12 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=24059.772 ms, Fconv=18687.052 ms, speedup=1.288x
   Total operation time: conv3d_ops_nn=219132.882 ms, Fconv=213774.709 ms, speedup=1.025x
   Non-convolution remainder: conv3d_ops_nn=193018.969 ms, Fconv=193028.208 ms, difference=9.239 ms (0.005%), Fconv/conv3d_ops_nn=1.000x
@@ -526,7 +526,7 @@ Matched pair 25: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=105.284, mean=49.977928 ms, total=899.602700 ms, 0.421% of total operation time
 -------
 Matched pair 26: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_182836_397481Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_183253_099159Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 12 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 12 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8366.356 ms, Fconv=5483.912 ms, speedup=1.526x
   Total operation time: conv3d_ops_nn=34884.371 ms, Fconv=31639.007 ms, speedup=1.103x
   Non-convolution remainder: conv3d_ops_nn=25596.907 ms, Fconv=25233.470 ms, difference=363.436 ms (1.420%), Fconv/conv3d_ops_nn=0.986x
@@ -547,7 +547,7 @@ Matched pair 26: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=102.435, mean=14.009420 ms, total=252.169560 ms, 0.797% of total operation time
 -------
 Matched pair 27: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_183608_435858Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_184047_143694Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 12 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 12 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=11357.846 ms, Fconv=7926.014 ms, speedup=1.433x
   Total operation time: conv3d_ops_nn=57784.559 ms, Fconv=53987.293 ms, speedup=1.070x
   Non-convolution remainder: conv3d_ops_nn=45291.263 ms, Fconv=44922.650 ms, difference=368.613 ms (0.814%), Fconv/conv3d_ops_nn=0.992x
@@ -568,7 +568,7 @@ Matched pair 27: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=103.767, mean=20.534900 ms, total=369.628200 ms, 0.685% of total operation time
 -------
 Matched pair 28: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_183311_930261Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_183916_774708Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 12 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 12 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17579.826 ms, Fconv=12722.408 ms, speedup=1.382x
   Total operation time: conv3d_ops_nn=116696.798 ms, Fconv=110700.787 ms, speedup=1.054x
   Non-convolution remainder: conv3d_ops_nn=97521.989 ms, Fconv=96379.484 ms, difference=1142.504 ms (1.172%), Fconv/conv3d_ops_nn=0.988x
@@ -589,7 +589,7 @@ Matched pair 28: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=104.151, mean=33.820146 ms, total=608.762620 ms, 0.550% of total operation time
 -------
 Matched pair 29: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_184645_180086Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_185228_970923Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 4 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 4 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=24035.024 ms, Fconv=18655.926 ms, speedup=1.288x
   Total operation time: conv3d_ops_nn=98486.493 ms, Fconv=92972.885 ms, speedup=1.059x
   Non-convolution remainder: conv3d_ops_nn=72448.572 ms, Fconv=72316.352 ms, difference=132.220 ms (0.183%), Fconv/conv3d_ops_nn=0.998x
@@ -610,7 +610,7 @@ Matched pair 29: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=105.044, mean=50.092259 ms, total=901.660660 ms, 0.970% of total operation time
 -------
 Matched pair 30: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_182901_362180Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_183237_925528Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 4 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 4 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8369.910 ms, Fconv=5482.650 ms, speedup=1.527x
   Total operation time: conv3d_ops_nn=20982.752 ms, Fconv=17743.856 ms, speedup=1.183x
   Non-convolution remainder: conv3d_ops_nn=11695.206 ms, Fconv=11343.873 ms, difference=351.334 ms (3.004%), Fconv/conv3d_ops_nn=0.970x
@@ -631,7 +631,7 @@ Matched pair 30: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=101.710, mean=14.109330 ms, total=253.967940 ms, 1.431% of total operation time
 -------
 Matched pair 31: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_182533_588824Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_182929_260511Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 4 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 4 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=11353.901 ms, Fconv=7916.544 ms, speedup=1.434x
   Total operation time: conv3d_ops_nn=31698.433 ms, Fconv=27898.939 ms, speedup=1.136x
   Non-convolution remainder: conv3d_ops_nn=19246.182 ms, Fconv=18884.168 ms, difference=362.014 ms (1.881%), Fconv/conv3d_ops_nn=0.981x
@@ -652,7 +652,7 @@ Matched pair 31: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=103.834, mean=20.521547 ms, total=369.387840 ms, 1.324% of total operation time
 -------
 Matched pair 32: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_183315_965131Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_183824_650478Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 4 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 4 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17596.594 ms, Fconv=12782.198 ms, speedup=1.377x
   Total operation time: conv3d_ops_nn=58092.195 ms, Fconv=52771.138 ms, speedup=1.101x
   Non-convolution remainder: conv3d_ops_nn=38938.417 ms, Fconv=38432.696 ms, difference=505.721 ms (1.299%), Fconv/conv3d_ops_nn=0.987x
@@ -673,7 +673,7 @@ Matched pair 32: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=102.939, mean=34.218299 ms, total=615.929380 ms, 1.167% of total operation time
 -------
 Matched pair 33: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_184519_843309Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_185227_810544Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 8 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 8 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=24050.337 ms, Fconv=18633.676 ms, speedup=1.291x
   Total operation time: conv3d_ops_nn=160749.228 ms, Fconv=154925.327 ms, speedup=1.038x
   Non-convolution remainder: conv3d_ops_nn=134670.361 ms, Fconv=134265.511 ms, difference=404.850 ms (0.301%), Fconv/conv3d_ops_nn=0.997x
@@ -694,7 +694,7 @@ Matched pair 33: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=105.216, mean=50.010249 ms, total=900.184480 ms, 0.581% of total operation time
 -------
 Matched pair 34: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_182528_624478Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_182918_287598Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 8 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 8 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8368.710 ms, Fconv=5493.933 ms, speedup=1.523x
   Total operation time: conv3d_ops_nn=27824.127 ms, Fconv=24767.830 ms, speedup=1.123x
   Non-convolution remainder: conv3d_ops_nn=18537.089 ms, Fconv=18354.689 ms, difference=182.401 ms (0.984%), Fconv/conv3d_ops_nn=0.990x
@@ -715,7 +715,7 @@ Matched pair 34: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=102.386, mean=14.016136 ms, total=252.290440 ms, 1.019% of total operation time
 -------
 Matched pair 35: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_183806_689400Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_184221_442832Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 8 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 8 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=11353.370 ms, Fconv=7924.344 ms, speedup=1.433x
   Total operation time: conv3d_ops_nn=44070.377 ms, Fconv=40412.862 ms, speedup=1.091x
   Non-convolution remainder: conv3d_ops_nn=31597.123 ms, Fconv=31369.874 ms, difference=227.250 ms (0.719%), Fconv/conv3d_ops_nn=0.993x
@@ -736,7 +736,7 @@ Matched pair 35: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=103.819, mean=20.524594 ms, total=369.442700 ms, 0.914% of total operation time
 -------
 Matched pair 36: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_183654_697511Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_184220_483362Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 8 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 576x768 | 8 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17580.532 ms, Fconv=12751.923 ms, speedup=1.379x
   Total operation time: conv3d_ops_nn=87353.585 ms, Fconv=82430.563 ms, speedup=1.060x
   Non-convolution remainder: conv3d_ops_nn=68195.872 ms, Fconv=68099.593 ms, difference=96.279 ms (0.141%), Fconv/conv3d_ops_nn=0.999x
@@ -757,7 +757,7 @@ Matched pair 36: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=103.624, mean=33.992094 ms, total=611.857700 ms, 0.742% of total operation time
 -------
 Matched pair 37: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_193653_121430Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_194444_024208Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 12 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 12 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=25423.364 ms, Fconv=19438.820 ms, speedup=1.308x
   Total operation time: conv3d_ops_nn=200420.257 ms, Fconv=193883.691 ms, speedup=1.034x
   Non-convolution remainder: conv3d_ops_nn=173319.867 ms, Fconv=172767.219 ms, difference=552.648 ms (0.319%), Fconv/conv3d_ops_nn=0.997x
@@ -778,7 +778,7 @@ Matched pair 37: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=112.044, mean=125.233636 ms, total=1127.102720 ms, 0.581% of total operation time
 -------
 Matched pair 38: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_191939_233264Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_192350_870259Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 12 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 12 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8996.850 ms, Fconv=5709.922 ms, speedup=1.576x
   Total operation time: conv3d_ops_nn=34112.280 ms, Fconv=30917.522 ms, speedup=1.103x
   Non-convolution remainder: conv3d_ops_nn=24216.185 ms, Fconv=24307.580 ms, difference=91.395 ms (0.376%), Fconv/conv3d_ops_nn=1.004x
@@ -799,7 +799,7 @@ Matched pair 38: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=104.952, mean=37.567507 ms, total=338.107560 ms, 1.094% of total operation time
 -------
 Matched pair 39: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_192427_909478Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_192905_670183Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 12 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 12 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=12138.645 ms, Fconv=8291.669 ms, speedup=1.464x
   Total operation time: conv3d_ops_nn=54556.893 ms, Fconv=50498.281 ms, speedup=1.080x
   Non-convolution remainder: conv3d_ops_nn=41377.765 ms, Fconv=41165.143 ms, difference=212.622 ms (0.514%), Fconv/conv3d_ops_nn=0.995x
@@ -820,7 +820,7 @@ Matched pair 39: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=110.956, mean=51.211609 ms, total=460.904480 ms, 0.913% of total operation time
 -------
 Matched pair 40: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_192618_886316Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_193210_640784Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 12 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 12 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=18652.517 ms, Fconv=13355.316 ms, speedup=1.397x
   Total operation time: conv3d_ops_nn=109370.833 ms, Fconv=104128.067 ms, speedup=1.050x
   Non-convolution remainder: conv3d_ops_nn=89368.321 ms, Fconv=89422.972 ms, difference=54.651 ms (0.061%), Fconv/conv3d_ops_nn=1.001x
@@ -841,7 +841,7 @@ Matched pair 40: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=109.581, mean=85.718147 ms, total=771.463320 ms, 0.741% of total operation time
 -------
 Matched pair 41: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_192746_242729Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_193340_057352Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 4 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 4 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=25407.900 ms, Fconv=19462.127 ms, speedup=1.306x
   Total operation time: conv3d_ops_nn=94883.636 ms, Fconv=89346.581 ms, speedup=1.062x
   Non-convolution remainder: conv3d_ops_nn=67808.300 ms, Fconv=68216.681 ms, difference=408.381 ms (0.599%), Fconv/conv3d_ops_nn=1.006x
@@ -862,7 +862,7 @@ Matched pair 41: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=112.504, mean=124.721024 ms, total=1122.489220 ms, 1.256% of total operation time
 -------
 Matched pair 42: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_191659_656286Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_192037_329530Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 4 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 4 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8997.613 ms, Fconv=5704.351 ms, speedup=1.577x
   Total operation time: conv3d_ops_nn=21966.236 ms, Fconv=18438.521 ms, speedup=1.191x
   Non-convolution remainder: conv3d_ops_nn=12072.591 ms, Fconv=11837.036 ms, difference=235.555 ms (1.951%), Fconv/conv3d_ops_nn=0.980x
@@ -883,7 +883,7 @@ Matched pair 42: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=106.669, mean=36.962816 ms, total=332.665340 ms, 1.804% of total operation time
 -------
 Matched pair 43: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_191805_575853Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_192202_218551Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 4 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 4 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=12134.087 ms, Fconv=8303.756 ms, speedup=1.461x
   Total operation time: conv3d_ops_nn=32743.723 ms, Fconv=28262.728 ms, speedup=1.159x
   Non-convolution remainder: conv3d_ops_nn=19574.788 ms, Fconv=18923.575 ms, difference=651.213 ms (3.327%), Fconv/conv3d_ops_nn=0.967x
@@ -904,7 +904,7 @@ Matched pair 43: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=110.375, mean=51.481007 ms, total=463.329060 ms, 1.639% of total operation time
 -------
 Matched pair 44: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_192706_701292Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_193201_375683Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 4 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 4 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=18665.132 ms, Fconv=13362.360 ms, speedup=1.397x
   Total operation time: conv3d_ops_nn=58172.506 ms, Fconv=52555.102 ms, speedup=1.107x
   Non-convolution remainder: conv3d_ops_nn=38165.445 ms, Fconv=37850.927 ms, difference=314.518 ms (0.824%), Fconv/conv3d_ops_nn=0.992x
@@ -925,7 +925,7 @@ Matched pair 44: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=107.879, mean=87.070429 ms, total=783.633860 ms, 1.491% of total operation time
 -------
 Matched pair 45: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_193336_423482Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_194018_244597Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 8 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 8 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=25416.739 ms, Fconv=19455.705 ms, speedup=1.306x
   Total operation time: conv3d_ops_nn=145364.897 ms, Fconv=139326.657 ms, speedup=1.043x
   Non-convolution remainder: conv3d_ops_nn=118275.151 ms, Fconv=118198.297 ms, difference=76.854 ms (0.065%), Fconv/conv3d_ops_nn=0.999x
@@ -946,7 +946,7 @@ Matched pair 45: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=111.972, mean=125.314320 ms, total=1127.828880 ms, 0.809% of total operation time
 -------
 Matched pair 46: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_191916_482022Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_192319_087443Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 8 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 8 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=9001.521 ms, Fconv=5701.851 ms, speedup=1.579x
   Total operation time: conv3d_ops_nn=28041.973 ms, Fconv=24357.458 ms, speedup=1.151x
   Non-convolution remainder: conv3d_ops_nn=18141.824 ms, Fconv=17757.246 ms, difference=384.578 ms (2.120%), Fconv/conv3d_ops_nn=0.979x
@@ -967,7 +967,7 @@ Matched pair 46: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=106.483, mean=37.027280 ms, total=333.245520 ms, 1.368% of total operation time
 -------
 Matched pair 47: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_191901_853415Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_192322_560680Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 8 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 8 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=12139.275 ms, Fconv=8288.786 ms, speedup=1.465x
   Total operation time: conv3d_ops_nn=43343.474 ms, Fconv=39271.351 ms, speedup=1.104x
   Non-convolution remainder: conv3d_ops_nn=30166.352 ms, Fconv=29944.294 ms, difference=222.058 ms (0.736%), Fconv/conv3d_ops_nn=0.993x
@@ -988,7 +988,7 @@ Matched pair 47: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=110.821, mean=51.273944 ms, total=461.465500 ms, 1.175% of total operation time
 -------
 Matched pair 48: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_192803_515435Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_193321_350880Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 8 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 8 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=18670.967 ms, Fconv=13325.162 ms, speedup=1.401x
   Total operation time: conv3d_ops_nn=83571.257 ms, Fconv=77637.258 ms, speedup=1.076x
   Non-convolution remainder: conv3d_ops_nn=63554.041 ms, Fconv=62965.162 ms, difference=588.878 ms (0.927%), Fconv/conv3d_ops_nn=0.991x
@@ -1009,7 +1009,7 @@ Matched pair 48: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=9, TFLOP/s=110.720, mean=84.836427 ms, total=763.527840 ms, 0.983% of total operation time
 -------
 Matched pair 49: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_190231_124121Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_191034_905873Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 12 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 12 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=23623.681 ms, Fconv=18537.878 ms, speedup=1.274x
   Total operation time: conv3d_ops_nn=217658.747 ms, Fconv=213573.211 ms, speedup=1.019x
   Non-convolution remainder: conv3d_ops_nn=191564.938 ms, Fconv=192570.730 ms, difference=1005.792 ms (0.522%), Fconv/conv3d_ops_nn=1.005x
@@ -1030,7 +1030,7 @@ Matched pair 49: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=101.929, mean=51.623021 ms, total=929.214380 ms, 0.435% of total operation time
 -------
 Matched pair 50: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_185803_767116Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_190222_490649Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 12 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 12 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8181.231 ms, Fconv=5437.167 ms, speedup=1.505x
   Total operation time: conv3d_ops_nn=34838.907 ms, Fconv=31683.605 ms, speedup=1.100x
   Non-convolution remainder: conv3d_ops_nn=25549.367 ms, Fconv=25138.006 ms, difference=411.361 ms (1.610%), Fconv/conv3d_ops_nn=0.984x
@@ -1051,7 +1051,7 @@ Matched pair 50: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=99.308, mean=14.450521 ms, total=260.109380 ms, 0.821% of total operation time
 -------
 Matched pair 51: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_185450_395061Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_185934_173218Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 12 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 12 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=11139.265 ms, Fconv=7869.687 ms, speedup=1.415x
   Total operation time: conv3d_ops_nn=58000.904 ms, Fconv=54413.367 ms, speedup=1.066x
   Non-convolution remainder: conv3d_ops_nn=45505.072 ms, Fconv=45192.131 ms, difference=312.941 ms (0.688%), Fconv/conv3d_ops_nn=0.993x
@@ -1072,7 +1072,7 @@ Matched pair 51: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=100.625, mean=21.176101 ms, total=381.169820 ms, 0.701% of total operation time
 -------
 Matched pair 52: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_190723_895856Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_191319_721886Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 12 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 12 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17262.626 ms, Fconv=12690.701 ms, speedup=1.360x
   Total operation time: conv3d_ops_nn=117735.418 ms, Fconv=113092.361 ms, speedup=1.041x
   Non-convolution remainder: conv3d_ops_nn=98556.118 ms, Fconv=98482.984 ms, difference=73.134 ms (0.074%), Fconv/conv3d_ops_nn=0.999x
@@ -1093,7 +1093,7 @@ Matched pair 52: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=100.842, mean=34.929908 ms, total=628.738340 ms, 0.556% of total operation time
 -------
 Matched pair 53: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_190753_469118Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_191349_384530Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 4 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 4 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=23644.004 ms, Fconv=18573.567 ms, speedup=1.273x
   Total operation time: conv3d_ops_nn=99394.354 ms, Fconv=94475.268 ms, speedup=1.052x
   Non-convolution remainder: conv3d_ops_nn=73336.679 ms, Fconv=73485.421 ms, difference=148.742 ms (0.202%), Fconv/conv3d_ops_nn=1.002x
@@ -1114,7 +1114,7 @@ Matched pair 53: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=101.782, mean=51.697423 ms, total=930.553620 ms, 0.985% of total operation time
 -------
 Matched pair 54: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_184734_198851Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_185109_813881Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 4 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 4 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8181.531 ms, Fconv=5436.432 ms, speedup=1.505x
   Total operation time: conv3d_ops_nn=21071.832 ms, Fconv=18117.649 ms, speedup=1.163x
   Non-convolution remainder: conv3d_ops_nn=11785.679 ms, Fconv=11576.292 ms, difference=209.387 ms (1.777%), Fconv/conv3d_ops_nn=0.982x
@@ -1135,7 +1135,7 @@ Matched pair 54: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=99.255, mean=14.458280 ms, total=260.249040 ms, 1.436% of total operation time
 -------
 Matched pair 55: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_185925_676510Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_190334_311041Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 4 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 4 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=11140.098 ms, Fconv=7861.233 ms, speedup=1.417x
   Total operation time: conv3d_ops_nn=31792.306 ms, Fconv=28356.610 ms, speedup=1.121x
   Non-convolution remainder: conv3d_ops_nn=19338.549 ms, Fconv=19180.890 ms, difference=157.659 ms (0.815%), Fconv/conv3d_ops_nn=0.992x
@@ -1156,7 +1156,7 @@ Matched pair 55: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=100.704, mean=21.159528 ms, total=380.871500 ms, 1.343% of total operation time
 -------
 Matched pair 56: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_185256_823758Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_185753_504896Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 4 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 4 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17265.089 ms, Fconv=12629.660 ms, speedup=1.367x
   Total operation time: conv3d_ops_nn=58421.623 ms, Fconv=52858.471 ms, speedup=1.105x
   Non-convolution remainder: conv3d_ops_nn=39277.639 ms, Fconv=38353.005 ms, difference=924.634 ms (2.354%), Fconv/conv3d_ops_nn=0.976x
@@ -1177,7 +1177,7 @@ Matched pair 56: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=100.980, mean=34.882386 ms, total=627.882940 ms, 1.188% of total operation time
 -------
 Matched pair 57: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_190420_958104Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_191115_782104Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 8 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 8 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=23620.319 ms, Fconv=18540.140 ms, speedup=1.274x
   Total operation time: conv3d_ops_nn=160294.864 ms, Fconv=154951.595 ms, speedup=1.034x
   Non-convolution remainder: conv3d_ops_nn=134235.623 ms, Fconv=133970.968 ms, difference=264.655 ms (0.197%), Fconv/conv3d_ops_nn=0.998x
@@ -1198,7 +1198,7 @@ Matched pair 57: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=101.739, mean=51.719481 ms, total=930.950660 ms, 0.601% of total operation time
 -------
 Matched pair 58: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_184506_490541Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_184905_128885Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 8 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 8 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8179.905 ms, Fconv=5437.009 ms, speedup=1.504x
   Total operation time: conv3d_ops_nn=27730.144 ms, Fconv=24688.142 ms, speedup=1.123x
   Non-convolution remainder: conv3d_ops_nn=18444.966 ms, Fconv=18144.192 ms, difference=300.774 ms (1.631%), Fconv/conv3d_ops_nn=0.984x
@@ -1219,7 +1219,7 @@ Matched pair 58: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=99.371, mean=14.441439 ms, total=259.945900 ms, 1.053% of total operation time
 -------
 Matched pair 59: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_185921_203740Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_190339_875436Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 8 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 8 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=11143.440 ms, Fconv=7894.153 ms, speedup=1.412x
   Total operation time: conv3d_ops_nn=44765.343 ms, Fconv=41114.248 ms, speedup=1.089x
   Non-convolution remainder: conv3d_ops_nn=32288.381 ms, Fconv=31886.552 ms, difference=401.829 ms (1.244%), Fconv/conv3d_ops_nn=0.988x
@@ -1240,7 +1240,7 @@ Matched pair 59: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=100.479, mean=21.206834 ms, total=381.723020 ms, 0.928% of total operation time
 -------
 Matched pair 60: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_190624_114687Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_191149_895325Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 8 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 8 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17266.075 ms, Fconv=12687.966 ms, speedup=1.361x
   Total operation time: conv3d_ops_nn=86463.425 ms, Fconv=81523.926 ms, speedup=1.061x
   Non-convolution remainder: conv3d_ops_nn=67301.599 ms, Fconv=66935.723 ms, difference=365.876 ms (0.544%), Fconv/conv3d_ops_nn=0.995x
@@ -1261,7 +1261,7 @@ Matched pair 60: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=18, TFLOP/s=100.778, mean=34.952227 ms, total=629.140080 ms, 0.772% of total operation time
 -------
 Matched pair 61: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_175427_694293Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_180202_676772Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 12 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 12 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=22848.599 ms, Fconv=17624.771 ms, speedup=1.296x
   Total operation time: conv3d_ops_nn=190380.151 ms, Fconv=185239.059 ms, speedup=1.028x
   Non-convolution remainder: conv3d_ops_nn=164478.579 ms, Fconv=164560.221 ms, difference=81.642 ms (0.050%), Fconv/conv3d_ops_nn=1.000x
@@ -1282,7 +1282,7 @@ Matched pair 61: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=112.681, mean=124.525367 ms, total=996.202940 ms, 0.538% of total operation time
 -------
 Matched pair 62: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_173808_359798Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_174218_978892Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 12 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 12 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8093.315 ms, Fconv=5187.979 ms, speedup=1.560x
   Total operation time: conv3d_ops_nn=31779.560 ms, Fconv=28873.297 ms, speedup=1.101x
   Non-convolution remainder: conv3d_ops_nn=22302.813 ms, Fconv=22300.856 ms, difference=1.958 ms (0.009%), Fconv/conv3d_ops_nn=1.000x
@@ -1303,7 +1303,7 @@ Matched pair 62: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=106.484, mean=37.026947 ms, total=296.215580 ms, 1.026% of total operation time
 -------
 Matched pair 63: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_174414_965755Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_174851_714529Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 12 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 12 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10929.610 ms, Fconv=7528.736 ms, speedup=1.452x
   Total operation time: conv3d_ops_nn=51853.397 ms, Fconv=47875.191 ms, speedup=1.083x
   Non-convolution remainder: conv3d_ops_nn=39266.740 ms, Fconv=38689.901 ms, difference=576.839 ms (1.469%), Fconv/conv3d_ops_nn=0.985x
@@ -1324,7 +1324,7 @@ Matched pair 63: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=109.933, mean=51.688457 ms, total=413.507660 ms, 0.864% of total operation time
 -------
 Matched pair 64: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_175554_603478Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_180142_447239Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 12 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 12 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16778.440 ms, Fconv=12114.103 ms, speedup=1.385x
   Total operation time: conv3d_ops_nn=101594.362 ms, Fconv=97004.100 ms, speedup=1.047x
   Non-convolution remainder: conv3d_ops_nn=82470.627 ms, Fconv=82543.775 ms, difference=73.148 ms (0.089%), Fconv/conv3d_ops_nn=1.001x
@@ -1345,7 +1345,7 @@ Matched pair 64: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=109.972, mean=85.413360 ms, total=683.306880 ms, 0.704% of total operation time
 -------
 Matched pair 65: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_175933_039594Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_180520_786246Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 4 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 4 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=22857.760 ms, Fconv=17618.983 ms, speedup=1.297x
   Total operation time: conv3d_ops_nn=90888.805 ms, Fconv=85167.581 ms, speedup=1.067x
   Non-convolution remainder: conv3d_ops_nn=64985.309 ms, Fconv=64503.682 ms, difference=481.627 ms (0.741%), Fconv/conv3d_ops_nn=0.993x
@@ -1366,7 +1366,7 @@ Matched pair 65: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=112.033, mean=125.246095 ms, total=1001.968760 ms, 1.176% of total operation time
 -------
 Matched pair 66: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_173703_891094Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_174039_426462Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 4 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 4 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8091.873 ms, Fconv=5192.644 ms, speedup=1.558x
   Total operation time: conv3d_ops_nn=20408.785 ms, Fconv=17342.049 ms, speedup=1.177x
   Non-convolution remainder: conv3d_ops_nn=10937.991 ms, Fconv=10769.160 ms, difference=168.831 ms (1.544%), Fconv/conv3d_ops_nn=0.985x
@@ -1387,7 +1387,7 @@ Matched pair 66: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=104.909, mean=37.582973 ms, total=300.663780 ms, 1.734% of total operation time
 -------
 Matched pair 67: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_174811_436967Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_175204_025556Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 4 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 4 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10930.037 ms, Fconv=7532.399 ms, speedup=1.451x
   Total operation time: conv3d_ops_nn=29934.946 ms, Fconv=26316.758 ms, speedup=1.137x
   Non-convolution remainder: conv3d_ops_nn=17354.065 ms, Fconv=17134.205 ms, difference=219.860 ms (1.267%), Fconv/conv3d_ops_nn=0.987x
@@ -1408,7 +1408,7 @@ Matched pair 67: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=109.949, mean=51.680770 ms, total=413.446160 ms, 1.571% of total operation time
 -------
 Matched pair 68: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_174522_245262Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_174957_997736Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 4 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 4 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16774.375 ms, Fconv=12099.084 ms, speedup=1.386x
   Total operation time: conv3d_ops_nn=53955.008 ms, Fconv=49393.473 ms, speedup=1.092x
   Non-convolution remainder: conv3d_ops_nn=34843.723 ms, Fconv=34958.003 ms, difference=114.279 ms (0.327%), Fconv/conv3d_ops_nn=1.003x
@@ -1429,7 +1429,7 @@ Matched pair 68: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=109.733, mean=85.599383 ms, total=684.795060 ms, 1.386% of total operation time
 -------
 Matched pair 69: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_175327_375606Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_180004_189935Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 8 steps | 121 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 8 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=22868.832 ms, Fconv=17646.589 ms, speedup=1.296x
   Total operation time: conv3d_ops_nn=139864.118 ms, Fconv=134274.454 ms, speedup=1.042x
   Non-convolution remainder: conv3d_ops_nn=113944.404 ms, Fconv=113576.454 ms, difference=367.950 ms (0.323%), Fconv/conv3d_ops_nn=0.997x
@@ -1450,7 +1450,7 @@ Matched pair 69: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=112.476, mean=124.752235 ms, total=998.017880 ms, 0.743% of total operation time
 -------
 Matched pair 70: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_173749_004750Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_174137_573211Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 8 steps | 33 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 8 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8092.099 ms, Fconv=5187.652 ms, speedup=1.560x
   Total operation time: conv3d_ops_nn=26339.903 ms, Fconv=23031.546 ms, speedup=1.144x
   Non-convolution remainder: conv3d_ops_nn=16867.763 ms, Fconv=16461.798 ms, difference=405.965 ms (2.407%), Fconv/conv3d_ops_nn=0.976x
@@ -1471,7 +1471,7 @@ Matched pair 70: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=106.333, mean=37.079665 ms, total=296.637320 ms, 1.288% of total operation time
 -------
 Matched pair 71: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_175047_722393Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_175502_427965Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 8 steps | 49 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 8 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10930.366 ms, Fconv=7518.675 ms, speedup=1.454x
   Total operation time: conv3d_ops_nn=41173.636 ms, Fconv=37393.208 ms, speedup=1.101x
   Non-convolution remainder: conv3d_ops_nn=28590.947 ms, Fconv=28220.568 ms, difference=370.379 ms (1.295%), Fconv/conv3d_ops_nn=0.987x
@@ -1492,7 +1492,7 @@ Matched pair 71: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=110.007, mean=51.653360 ms, total=413.226880 ms, 1.105% of total operation time
 -------
 Matched pair 72: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_174619_631887Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_175136_409538Z
-  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 8 steps | 81 frames
+  HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 8 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16773.295 ms, Fconv=12044.571 ms, speedup=1.393x
   Total operation time: conv3d_ops_nn=77599.828 ms, Fconv=72944.838 ms, speedup=1.064x
   Non-convolution remainder: conv3d_ops_nn=58489.019 ms, Fconv=58561.620 ms, difference=72.601 ms (0.124%), Fconv/conv3d_ops_nn=1.001x
@@ -1513,7 +1513,7 @@ Matched pair 72: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=8, TFLOP/s=110.502, mean=85.003602 ms, total=680.028820 ms, 0.932% of total operation time
 -------
 Matched pair 73: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_193832_044707Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_194414_888712Z
-  SANA-Video_2B_480p_diffusers | 480x832 | 30 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 480x832 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=5041.977 ms, Fconv=3617.128 ms, speedup=1.394x
   Total operation time: conv3d_ops_nn=112492.868 ms, Fconv=110975.103 ms, speedup=1.014x
   Non-convolution remainder: conv3d_ops_nn=106059.734 ms, Fconv=105966.229 ms, difference=93.506 ms (0.088%), Fconv/conv3d_ops_nn=0.999x
@@ -1534,7 +1534,7 @@ Matched pair 73: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=392, TFLOP/s=29.179, mean=0.104788 ms, total=41.077080 ms, 0.037% of total operation time
 -------
 Matched pair 74: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_193927_971290Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_194835_163023Z
-  SANA-Video_2B_480p_diffusers | 480x832 | 30 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 480x832 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=9376.633 ms, Fconv=6694.463 ms, speedup=1.401x
   Total operation time: conv3d_ops_nn=260660.208 ms, Fconv=257245.883 ms, speedup=1.013x
   Non-convolution remainder: conv3d_ops_nn=249322.440 ms, Fconv=248586.192 ms, difference=736.248 ms (0.295%), Fconv/conv3d_ops_nn=0.997x
@@ -1555,7 +1555,7 @@ Matched pair 74: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=480, TFLOP/s=83.095, mean=0.588755 ms, total=282.602580 ms, 0.110% of total operation time
 -------
 Matched pair 75: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_193809_447393Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_194532_468986Z
-  SANA-Video_2B_480p_diffusers | 480x832 | 50 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 480x832 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=5039.661 ms, Fconv=3627.371 ms, speedup=1.389x
   Total operation time: conv3d_ops_nn=178316.704 ms, Fconv=176864.238 ms, speedup=1.008x
   Non-convolution remainder: conv3d_ops_nn=171877.431 ms, Fconv=171830.138 ms, difference=47.293 ms (0.028%), Fconv/conv3d_ops_nn=1.000x
@@ -1576,7 +1576,7 @@ Matched pair 75: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=392, TFLOP/s=28.795, mean=0.106186 ms, total=41.624780 ms, 0.024% of total operation time
 -------
 Matched pair 76: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_194657_171686Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_195854_535463Z
-  SANA-Video_2B_480p_diffusers | 480x832 | 50 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 480x832 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=9376.583 ms, Fconv=6680.822 ms, speedup=1.404x
   Total operation time: conv3d_ops_nn=418560.559 ms, Fconv=417668.445 ms, speedup=1.002x
   Non-convolution remainder: conv3d_ops_nn=407201.288 ms, Fconv=408998.833 ms, difference=1797.545 ms (0.439%), Fconv/conv3d_ops_nn=1.004x
@@ -1597,7 +1597,7 @@ Matched pair 76: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=480, TFLOP/s=83.276, mean=0.587470 ms, total=281.985740 ms, 0.068% of total operation time
 -------
 Matched pair 77: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_201040_763909Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_201604_685720Z
-  SANA-Video_2B_480p_diffusers | 512x768 | 30 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 512x768 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=4726.586 ms, Fconv=3518.508 ms, speedup=1.343x
   Total operation time: conv3d_ops_nn=106291.080 ms, Fconv=104974.558 ms, speedup=1.013x
   Non-convolution remainder: conv3d_ops_nn=100188.427 ms, Fconv=100080.727 ms, difference=107.700 ms (0.107%), Fconv/conv3d_ops_nn=0.999x
@@ -1618,7 +1618,7 @@ Matched pair 77: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=144, TFLOP/s=79.226, mean=0.926252 ms, total=133.380260 ms, 0.127% of total operation time
 -------
 Matched pair 78: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_200409_693173Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_201227_766780Z
-  SANA-Video_2B_480p_diffusers | 512x768 | 30 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 512x768 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8648.519 ms, Fconv=6450.785 ms, speedup=1.341x
   Total operation time: conv3d_ops_nn=244996.222 ms, Fconv=242559.441 ms, speedup=1.010x
   Non-convolution remainder: conv3d_ops_nn=234440.503 ms, Fconv=234196.299 ms, difference=244.204 ms (0.104%), Fconv/conv3d_ops_nn=0.999x
@@ -1639,7 +1639,7 @@ Matched pair 78: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=360, TFLOP/s=79.072, mean=0.928054 ms, total=334.099580 ms, 0.138% of total operation time
 -------
 Matched pair 79: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_200330_864984Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_201029_927404Z
-  SANA-Video_2B_480p_diffusers | 512x768 | 50 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 512x768 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=4723.274 ms, Fconv=3514.926 ms, speedup=1.344x
   Total operation time: conv3d_ops_nn=168401.672 ms, Fconv=167073.666 ms, speedup=1.008x
   Non-convolution remainder: conv3d_ops_nn=162297.840 ms, Fconv=162181.695 ms, difference=116.145 ms (0.072%), Fconv/conv3d_ops_nn=0.999x
@@ -1660,7 +1660,7 @@ Matched pair 79: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=144, TFLOP/s=79.044, mean=0.928383 ms, total=133.687120 ms, 0.080% of total operation time
 -------
 Matched pair 80: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_201002_547439Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_202117_673144Z
-  SANA-Video_2B_480p_diffusers | 512x768 | 50 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 512x768 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8653.190 ms, Fconv=6455.545 ms, speedup=1.340x
   Total operation time: conv3d_ops_nn=394599.981 ms, Fconv=392096.824 ms, speedup=1.006x
   Non-convolution remainder: conv3d_ops_nn=384022.788 ms, Fconv=383718.920 ms, difference=303.868 ms (0.079%), Fconv/conv3d_ops_nn=0.999x
@@ -1681,7 +1681,7 @@ Matched pair 80: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=360, TFLOP/s=79.506, mean=0.922993 ms, total=332.277620 ms, 0.085% of total operation time
 -------
 Matched pair 81: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_202057_647837Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_202628_455232Z
-  SANA-Video_2B_480p_diffusers | 576x768 | 30 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 576x768 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=4420.442 ms, Fconv=3359.967 ms, speedup=1.316x
   Total operation time: conv3d_ops_nn=108775.020 ms, Fconv=107695.458 ms, speedup=1.010x
   Non-convolution remainder: conv3d_ops_nn=102725.896 ms, Fconv=102699.919 ms, difference=25.976 ms (0.025%), Fconv/conv3d_ops_nn=1.000x
@@ -1702,7 +1702,7 @@ Matched pair 81: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=144, TFLOP/s=78.553, mean=1.141794 ms, total=164.418400 ms, 0.153% of total operation time
 -------
 Matched pair 82: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_201722_981753Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_202548_941875Z
-  SANA-Video_2B_480p_diffusers | 576x768 | 30 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 576x768 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7951.570 ms, Fconv=6083.108 ms, speedup=1.307x
   Total operation time: conv3d_ops_nn=251498.988 ms, Fconv=249389.728 ms, speedup=1.008x
   Non-convolution remainder: conv3d_ops_nn=241025.906 ms, Fconv=240791.822 ms, difference=234.083 ms (0.097%), Fconv/conv3d_ops_nn=0.999x
@@ -1723,7 +1723,7 @@ Matched pair 82: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=360, TFLOP/s=78.121, mean=1.148105 ms, total=413.317860 ms, 0.166% of total operation time
 -------
 Matched pair 83: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_202140_529507Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_202842_469201Z
-  SANA-Video_2B_480p_diffusers | 576x768 | 50 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 576x768 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=4427.168 ms, Fconv=3368.285 ms, speedup=1.314x
   Total operation time: conv3d_ops_nn=172596.431 ms, Fconv=171526.369 ms, speedup=1.006x
   Non-convolution remainder: conv3d_ops_nn=166525.012 ms, Fconv=166519.445 ms, difference=5.567 ms (0.003%), Fconv/conv3d_ops_nn=1.000x
@@ -1744,7 +1744,7 @@ Matched pair 83: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=144, TFLOP/s=78.286, mean=1.145690 ms, total=164.979340 ms, 0.096% of total operation time
 -------
 Matched pair 84: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_202035_775998Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_203204_969064Z
-  SANA-Video_2B_480p_diffusers | 576x768 | 50 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 576x768 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7942.260 ms, Fconv=6081.920 ms, speedup=1.306x
   Total operation time: conv3d_ops_nn=405166.964 ms, Fconv=403549.810 ms, speedup=1.004x
   Non-convolution remainder: conv3d_ops_nn=394682.238 ms, Fconv=394935.635 ms, difference=253.397 ms (0.064%), Fconv/conv3d_ops_nn=1.001x
@@ -1765,7 +1765,7 @@ Matched pair 84: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=360, TFLOP/s=78.285, mean=1.145700 ms, total=412.451980 ms, 0.102% of total operation time
 -------
 Matched pair 85: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_204325_141786Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_204902_088011Z
-  SANA-Video_2B_480p_diffusers | 640x640 | 30 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 640x640 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=4204.703 ms, Fconv=3272.386 ms, speedup=1.285x
   Total operation time: conv3d_ops_nn=105367.500 ms, Fconv=104349.948 ms, speedup=1.010x
   Non-convolution remainder: conv3d_ops_nn=98912.501 ms, Fconv=98833.465 ms, difference=79.036 ms (0.080%), Fconv/conv3d_ops_nn=0.999x
@@ -1786,7 +1786,7 @@ Matched pair 85: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=704, TFLOP/s=56.933, mean=0.143216 ms, total=100.823840 ms, 0.097% of total operation time
 -------
 Matched pair 86: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_204529_271429Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_205417_476088Z
-  SANA-Video_2B_480p_diffusers | 640x640 | 30 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 640x640 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7416.820 ms, Fconv=5856.698 ms, speedup=1.266x
   Total operation time: conv3d_ops_nn=242783.539 ms, Fconv=241153.232 ms, speedup=1.007x
   Non-convolution remainder: conv3d_ops_nn=231447.394 ms, Fconv=231362.864 ms, difference=84.530 ms (0.037%), Fconv/conv3d_ops_nn=1.000x
@@ -1807,7 +1807,7 @@ Matched pair 86: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=520, TFLOP/s=96.347, mean=0.677028 ms, total=352.054520 ms, 0.146% of total operation time
 -------
 Matched pair 87: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_204305_615394Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_205015_684621Z
-  SANA-Video_2B_480p_diffusers | 640x640 | 50 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 640x640 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=4200.406 ms, Fconv=3269.619 ms, speedup=1.285x
   Total operation time: conv3d_ops_nn=166358.182 ms, Fconv=165429.620 ms, speedup=1.006x
   Non-convolution remainder: conv3d_ops_nn=159908.896 ms, Fconv=159905.013 ms, difference=3.882 ms (0.002%), Fconv/conv3d_ops_nn=1.000x
@@ -1828,7 +1828,7 @@ Matched pair 87: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=704, TFLOP/s=56.654, mean=0.143922 ms, total=101.320760 ms, 0.061% of total operation time
 -------
 Matched pair 88: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_205154_651420Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_210323_883548Z
-  SANA-Video_2B_480p_diffusers | 640x640 | 50 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 640x640 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7429.391 ms, Fconv=5849.419 ms, speedup=1.270x
   Total operation time: conv3d_ops_nn=390061.683 ms, Fconv=388295.297 ms, speedup=1.005x
   Non-convolution remainder: conv3d_ops_nn=378668.920 ms, Fconv=378504.313 ms, difference=164.607 ms (0.043%), Fconv/conv3d_ops_nn=1.000x
@@ -1849,7 +1849,7 @@ Matched pair 88: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=520, TFLOP/s=96.570, mean=0.675466 ms, total=351.242160 ms, 0.090% of total operation time
 -------
 Matched pair 89: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_203223_825811Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_203749_756240Z
-  SANA-Video_2B_480p_diffusers | 768x576 | 30 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 768x576 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=4242.073 ms, Fconv=3255.525 ms, speedup=1.303x
   Total operation time: conv3d_ops_nn=101574.283 ms, Fconv=100558.092 ms, speedup=1.010x
   Non-convolution remainder: conv3d_ops_nn=95541.043 ms, Fconv=95504.561 ms, difference=36.482 ms (0.038%), Fconv/conv3d_ops_nn=1.000x
@@ -1870,7 +1870,7 @@ Matched pair 89: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=144, TFLOP/s=52.965, mean=1.693402 ms, total=243.849920 ms, 0.242% of total operation time
 -------
 Matched pair 90: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_203546_574512Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_204355_660053Z
-  SANA-Video_2B_480p_diffusers | 768x576 | 30 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 768x576 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7529.796 ms, Fconv=5810.385 ms, speedup=1.296x
   Total operation time: conv3d_ops_nn=233509.824 ms, Fconv=231814.442 ms, speedup=1.007x
   Non-convolution remainder: conv3d_ops_nn=223075.836 ms, Fconv=223115.598 ms, difference=39.762 ms (0.018%), Fconv/conv3d_ops_nn=1.000x
@@ -1891,7 +1891,7 @@ Matched pair 90: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=360, TFLOP/s=52.932, mean=1.694464 ms, total=610.007180 ms, 0.263% of total operation time
 -------
 Matched pair 91: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_203150_294250Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_203830_226637Z
-  SANA-Video_2B_480p_diffusers | 768x576 | 50 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 768x576 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=4248.425 ms, Fconv=3254.054 ms, speedup=1.306x
   Total operation time: conv3d_ops_nn=160658.619 ms, Fconv=159564.564 ms, speedup=1.007x
   Non-convolution remainder: conv3d_ops_nn=154600.713 ms, Fconv=154505.887 ms, difference=94.825 ms (0.061%), Fconv/conv3d_ops_nn=0.999x
@@ -1912,7 +1912,7 @@ Matched pair 91: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=144, TFLOP/s=52.985, mean=1.692756 ms, total=243.756840 ms, 0.153% of total operation time
 -------
 Matched pair 92: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_203407_878403Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_204517_141958Z
-  SANA-Video_2B_480p_diffusers | 768x576 | 50 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 768x576 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7539.829 ms, Fconv=5822.810 ms, speedup=1.295x
   Total operation time: conv3d_ops_nn=375196.142 ms, Fconv=373254.565 ms, speedup=1.005x
   Non-convolution remainder: conv3d_ops_nn=364734.981 ms, Fconv=364506.862 ms, difference=228.119 ms (0.063%), Fconv/conv3d_ops_nn=0.999x
@@ -1933,7 +1933,7 @@ Matched pair 92: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=360, TFLOP/s=52.894, mean=1.695685 ms, total=610.446520 ms, 0.164% of total operation time
 -------
 Matched pair 93: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_195219_006370Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_195757_943066Z
-  SANA-Video_2B_480p_diffusers | 832x480 | 30 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 832x480 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=4813.765 ms, Fconv=3620.948 ms, speedup=1.329x
   Total operation time: conv3d_ops_nn=111971.567 ms, Fconv=110552.895 ms, speedup=1.013x
   Non-convolution remainder: conv3d_ops_nn=105535.247 ms, Fconv=105305.930 ms, difference=229.317 ms (0.217%), Fconv/conv3d_ops_nn=0.998x
@@ -1954,7 +1954,7 @@ Matched pair 93: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=192, TFLOP/s=47.220, mean=1.036052 ms, total=198.921940 ms, 0.180% of total operation time
 -------
 Matched pair 94: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_195238_442301Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_200123_578847Z
-  SANA-Video_2B_480p_diffusers | 832x480 | 30 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 832x480 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8844.135 ms, Fconv=6719.609 ms, speedup=1.316x
   Total operation time: conv3d_ops_nn=258538.111 ms, Fconv=256282.536 ms, speedup=1.009x
   Non-convolution remainder: conv3d_ops_nn=247224.357 ms, Fconv=247090.880 ms, difference=133.477 ms (0.054%), Fconv/conv3d_ops_nn=0.999x
@@ -1975,7 +1975,7 @@ Matched pair 94: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=480, TFLOP/s=46.941, mean=1.042202 ms, total=500.257180 ms, 0.195% of total operation time
 -------
 Matched pair 95: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_194944_699794Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_195654_727073Z
-  SANA-Video_2B_480p_diffusers | 832x480 | 50 steps | 33 frames
+  SANA-Video_2B_480p_diffusers | 832x480 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=4806.237 ms, Fconv=3625.107 ms, speedup=1.326x
   Total operation time: conv3d_ops_nn=177339.050 ms, Fconv=175986.047 ms, speedup=1.008x
   Non-convolution remainder: conv3d_ops_nn=170903.165 ms, Fconv=170739.158 ms, difference=164.007 ms (0.096%), Fconv/conv3d_ops_nn=0.999x
@@ -1996,7 +1996,7 @@ Matched pair 95: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=192, TFLOP/s=46.628, mean=1.049201 ms, total=201.446600 ms, 0.114% of total operation time
 -------
 Matched pair 96: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_195718_209437Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_200913_371924Z
-  SANA-Video_2B_480p_diffusers | 832x480 | 50 steps | 81 frames
+  SANA-Video_2B_480p_diffusers | 832x480 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8830.853 ms, Fconv=6720.071 ms, speedup=1.314x
   Total operation time: conv3d_ops_nn=416047.436 ms, Fconv=413687.998 ms, speedup=1.006x
   Non-convolution remainder: conv3d_ops_nn=404735.906 ms, Fconv=404476.449 ms, difference=259.457 ms (0.064%), Fconv/conv3d_ops_nn=0.999x
@@ -2017,7 +2017,7 @@ Matched pair 96: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=480, TFLOP/s=47.039, mean=1.040046 ms, total=499.222280 ms, 0.121% of total operation time
 -------
 Matched pair 97: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_205603_386731Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_210056_451059Z
-  Wan2.1-VACE-1.3B-diffusers | 480x832 | 30 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 480x832 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7533.836 ms, Fconv=5086.931 ms, speedup=1.481x
   Total operation time: conv3d_ops_nn=64893.626 ms, Fconv=62264.592 ms, speedup=1.042x
   Non-convolution remainder: conv3d_ops_nn=56469.982 ms, Fconv=56308.377 ms, difference=161.605 ms (0.286%), Fconv/conv3d_ops_nn=0.997x
@@ -2038,7 +2038,7 @@ Matched pair 97: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=936, TFLOP/s=29.084, mean=0.105132 ms, total=98.403800 ms, 0.158% of total operation time
 -------
 Matched pair 98: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_205714_674897Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_210324_679250Z
-  Wan2.1-VACE-1.3B-diffusers | 480x832 | 30 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 480x832 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10870.084 ms, Fconv=7415.948 ms, speedup=1.466x
   Total operation time: conv3d_ops_nn=113582.972 ms, Fconv=109954.774 ms, speedup=1.033x
   Non-convolution remainder: conv3d_ops_nn=101402.415 ms, Fconv=101255.231 ms, difference=147.183 ms (0.145%), Fconv/conv3d_ops_nn=0.999x
@@ -2059,7 +2059,7 @@ Matched pair 98: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=1352, TFLOP/s=29.352, mean=0.104172 ms, total=140.840300 ms, 0.128% of total operation time
 -------
 Matched pair 99: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_211452_101003Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_212416_501131Z
-  Wan2.1-VACE-1.3B-diffusers | 480x832 | 30 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 480x832 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17550.017 ms, Fconv=12090.670 ms, speedup=1.452x
   Total operation time: conv3d_ops_nn=246853.757 ms, Fconv=241065.633 ms, speedup=1.024x
   Non-convolution remainder: conv3d_ops_nn=227183.101 ms, Fconv=226913.565 ms, difference=269.536 ms (0.119%), Fconv/conv3d_ops_nn=0.999x
@@ -2080,7 +2080,7 @@ Matched pair 99: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv
        fconv : calls=1120, TFLOP/s=81.698, mean=0.598823 ms, total=670.682000 ms, 0.278% of total operation time
 -------
 Matched pair 100: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_205435_959995Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_210044_109625Z
-  Wan2.1-VACE-1.3B-diffusers | 480x832 | 50 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 480x832 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7521.905 ms, Fconv=5072.506 ms, speedup=1.483x
   Total operation time: conv3d_ops_nn=98694.199 ms, Fconv=96175.597 ms, speedup=1.026x
   Non-convolution remainder: conv3d_ops_nn=90280.600 ms, Fconv=90212.244 ms, difference=68.356 ms (0.076%), Fconv/conv3d_ops_nn=0.999x
@@ -2101,7 +2101,7 @@ Matched pair 100: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=936, TFLOP/s=29.179, mean=0.104789 ms, total=98.082300 ms, 0.102% of total operation time
 -------
 Matched pair 101: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_210254_625462Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_211042_010335Z
-  Wan2.1-VACE-1.3B-diffusers | 480x832 | 50 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 480x832 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10874.720 ms, Fconv=7413.975 ms, speedup=1.467x
   Total operation time: conv3d_ops_nn=174472.051 ms, Fconv=170527.057 ms, speedup=1.023x
   Non-convolution remainder: conv3d_ops_nn=162277.967 ms, Fconv=161815.283 ms, difference=462.684 ms (0.285%), Fconv/conv3d_ops_nn=0.997x
@@ -2122,7 +2122,7 @@ Matched pair 101: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=672, TFLOP/s=81.914, mean=0.597242 ms, total=401.346580 ms, 0.235% of total operation time
 -------
 Matched pair 102: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_210541_325942Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_211819_076215Z
-  Wan2.1-VACE-1.3B-diffusers | 480x832 | 50 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 480x832 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17582.042 ms, Fconv=12121.641 ms, speedup=1.450x
   Total operation time: conv3d_ops_nn=401522.264 ms, Fconv=395823.562 ms, speedup=1.014x
   Non-convolution remainder: conv3d_ops_nn=381808.005 ms, Fconv=381607.297 ms, difference=200.708 ms (0.053%), Fconv/conv3d_ops_nn=0.999x
@@ -2143,7 +2143,7 @@ Matched pair 102: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=1120, TFLOP/s=81.577, mean=0.599710 ms, total=671.674840 ms, 0.170% of total operation time
 -------
 Matched pair 103: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_212051_962678Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_212532_985533Z
-  Wan2.1-VACE-1.3B-diffusers | 512x768 | 30 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 512x768 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=6680.698 ms, Fconv=4734.736 ms, speedup=1.411x
   Total operation time: conv3d_ops_nn=62134.084 ms, Fconv=60046.833 ms, speedup=1.035x
   Non-convolution remainder: conv3d_ops_nn=54616.385 ms, Fconv=54490.615 ms, difference=125.770 ms (0.230%), Fconv/conv3d_ops_nn=0.998x
@@ -2164,7 +2164,7 @@ Matched pair 103: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=336, TFLOP/s=79.107, mean=0.824574 ms, total=277.056880 ms, 0.461% of total operation time
 -------
 Matched pair 104: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_214829_447164Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_215420_541458Z
-  Wan2.1-VACE-1.3B-diffusers | 512x768 | 30 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 512x768 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=9634.795 ms, Fconv=6913.583 ms, speedup=1.394x
   Total operation time: conv3d_ops_nn=105507.520 ms, Fconv=102721.951 ms, speedup=1.027x
   Non-convolution remainder: conv3d_ops_nn=94667.284 ms, Fconv=94616.114 ms, difference=51.170 ms (0.054%), Fconv/conv3d_ops_nn=0.999x
@@ -2185,7 +2185,7 @@ Matched pair 104: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=504, TFLOP/s=79.040, mean=0.825278 ms, total=415.940140 ms, 0.405% of total operation time
 -------
 Matched pair 105: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_214055_259749Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_214958_530141Z
-  Wan2.1-VACE-1.3B-diffusers | 512x768 | 30 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 512x768 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=15567.742 ms, Fconv=11269.135 ms, speedup=1.381x
   Total operation time: conv3d_ops_nn=238190.014 ms, Fconv=233540.031 ms, speedup=1.020x
   Non-convolution remainder: conv3d_ops_nn=220657.840 ms, Fconv=220330.757 ms, difference=327.082 ms (0.148%), Fconv/conv3d_ops_nn=0.999x
@@ -2206,7 +2206,7 @@ Matched pair 105: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=840, TFLOP/s=79.223, mean=0.823368 ms, total=691.629520 ms, 0.296% of total operation time
 -------
 Matched pair 106: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_213033_434898Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_213618_439560Z
-  Wan2.1-VACE-1.3B-diffusers | 512x768 | 50 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 512x768 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=6683.073 ms, Fconv=4729.016 ms, speedup=1.413x
   Total operation time: conv3d_ops_nn=94849.545 ms, Fconv=92839.651 ms, speedup=1.022x
   Non-convolution remainder: conv3d_ops_nn=87316.705 ms, Fconv=87283.472 ms, difference=33.232 ms (0.038%), Fconv/conv3d_ops_nn=1.000x
@@ -2227,7 +2227,7 @@ Matched pair 106: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=336, TFLOP/s=79.183, mean=0.823787 ms, total=276.792320 ms, 0.298% of total operation time
 -------
 Matched pair 107: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_214911_340186Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_215633_704329Z
-  Wan2.1-VACE-1.3B-diffusers | 512x768 | 50 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 512x768 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=9641.812 ms, Fconv=6918.790 ms, speedup=1.394x
   Total operation time: conv3d_ops_nn=166214.925 ms, Fconv=163302.469 ms, speedup=1.018x
   Non-convolution remainder: conv3d_ops_nn=155344.195 ms, Fconv=155179.552 ms, difference=164.643 ms (0.106%), Fconv/conv3d_ops_nn=0.999x
@@ -2248,7 +2248,7 @@ Matched pair 107: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=504, TFLOP/s=79.163, mean=0.823996 ms, total=415.294160 ms, 0.254% of total operation time
 -------
 Matched pair 108: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_213002_894877Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_214145_385848Z
-  Wan2.1-VACE-1.3B-diffusers | 512x768 | 50 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 512x768 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=15568.712 ms, Fconv=11281.287 ms, speedup=1.380x
   Total operation time: conv3d_ops_nn=378691.035 ms, Fconv=374041.007 ms, speedup=1.012x
   Non-convolution remainder: conv3d_ops_nn=361125.709 ms, Fconv=360772.578 ms, difference=353.131 ms (0.098%), Fconv/conv3d_ops_nn=0.999x
@@ -2269,7 +2269,7 @@ Matched pair 108: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=840, TFLOP/s=79.150, mean=0.824134 ms, total=692.272560 ms, 0.185% of total operation time
 -------
 Matched pair 109: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_214153_455018Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_214643_405425Z
-  Wan2.1-VACE-1.3B-diffusers | 576x768 | 30 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 576x768 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7226.712 ms, Fconv=5176.339 ms, speedup=1.396x
   Total operation time: conv3d_ops_nn=73031.528 ms, Fconv=70681.016 ms, speedup=1.033x
   Non-convolution remainder: conv3d_ops_nn=64933.247 ms, Fconv=64644.907 ms, difference=288.341 ms (0.444%), Fconv/conv3d_ops_nn=0.996x
@@ -2290,7 +2290,7 @@ Matched pair 109: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=336, TFLOP/s=78.556, mean=1.245546 ms, total=418.503560 ms, 0.592% of total operation time
 -------
 Matched pair 110: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_220342_860178Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_221004_909878Z
-  Wan2.1-VACE-1.3B-diffusers | 576x768 | 30 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 576x768 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10461.944 ms, Fconv=7578.590 ms, speedup=1.380x
   Total operation time: conv3d_ops_nn=128665.337 ms, Fconv=125597.272 ms, speedup=1.024x
   Non-convolution remainder: conv3d_ops_nn=116930.918 ms, Fconv=116766.998 ms, difference=163.921 ms (0.140%), Fconv/conv3d_ops_nn=0.999x
@@ -2311,7 +2311,7 @@ Matched pair 110: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=504, TFLOP/s=78.553, mean=1.245587 ms, total=627.775820 ms, 0.500% of total operation time
 -------
 Matched pair 111: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_215255_855971Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_220232_279612Z
-  Wan2.1-VACE-1.3B-diffusers | 576x768 | 30 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 576x768 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16888.227 ms, Fconv=12342.504 ms, speedup=1.368x
   Total operation time: conv3d_ops_nn=289653.164 ms, Fconv=284835.049 ms, speedup=1.017x
   Non-convolution remainder: conv3d_ops_nn=270676.955 ms, Fconv=270431.139 ms, difference=245.816 ms (0.091%), Fconv/conv3d_ops_nn=0.999x
@@ -2332,7 +2332,7 @@ Matched pair 111: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=840, TFLOP/s=78.786, mean=1.241903 ms, total=1043.198660 ms, 0.366% of total operation time
 -------
 Matched pair 112: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_215953_537570Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_220558_572756Z
-  Wan2.1-VACE-1.3B-diffusers | 576x768 | 50 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 576x768 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7229.305 ms, Fconv=5179.335 ms, speedup=1.396x
   Total operation time: conv3d_ops_nn=112234.796 ms, Fconv=110201.261 ms, speedup=1.018x
   Non-convolution remainder: conv3d_ops_nn=104125.094 ms, Fconv=104157.832 ms, difference=32.738 ms (0.031%), Fconv/conv3d_ops_nn=1.000x
@@ -2353,7 +2353,7 @@ Matched pair 112: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=336, TFLOP/s=78.595, mean=1.244926 ms, total=418.295280 ms, 0.380% of total operation time
 -------
 Matched pair 113: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_215813_697730Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_220606_829027Z
-  Wan2.1-VACE-1.3B-diffusers | 576x768 | 50 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 576x768 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10459.683 ms, Fconv=7575.940 ms, speedup=1.381x
   Total operation time: conv3d_ops_nn=201342.732 ms, Fconv=198221.826 ms, speedup=1.016x
   Non-convolution remainder: conv3d_ops_nn=189585.587 ms, Fconv=189369.180 ms, difference=216.407 ms (0.114%), Fconv/conv3d_ops_nn=0.999x
@@ -2374,7 +2374,7 @@ Matched pair 113: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=504, TFLOP/s=78.542, mean=1.245761 ms, total=627.863680 ms, 0.317% of total operation time
 -------
 Matched pair 114: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_215122_297078Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_220422_685732Z
-  Wan2.1-VACE-1.3B-diffusers | 576x768 | 50 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 576x768 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16872.021 ms, Fconv=12342.241 ms, speedup=1.367x
   Total operation time: conv3d_ops_nn=460071.794 ms, Fconv=455138.320 ms, speedup=1.011x
   Non-convolution remainder: conv3d_ops_nn=441103.606 ms, Fconv=440732.445 ms, difference=371.160 ms (0.084%), Fconv/conv3d_ops_nn=0.999x
@@ -2395,7 +2395,7 @@ Matched pair 114: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=840, TFLOP/s=78.881, mean=1.240403 ms, total=1041.938680 ms, 0.229% of total operation time
 -------
 Matched pair 115: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_222759_254899Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_223304_301397Z
-  Wan2.1-VACE-1.3B-diffusers | 640x640 | 30 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 640x640 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7841.799 ms, Fconv=5315.714 ms, speedup=1.475x
   Total operation time: conv3d_ops_nn=68163.102 ms, Fconv=65434.040 ms, speedup=1.042x
   Non-convolution remainder: conv3d_ops_nn=59301.768 ms, Fconv=59109.777 ms, difference=191.991 ms (0.324%), Fconv/conv3d_ops_nn=0.997x
@@ -2416,7 +2416,7 @@ Matched pair 115: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=702, TFLOP/s=29.474, mean=0.069161 ms, total=48.551180 ms, 0.074% of total operation time
 -------
 Matched pair 116: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_222734_970565Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_223358_098160Z
-  Wan2.1-VACE-1.3B-diffusers | 640x640 | 30 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 640x640 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=11328.128 ms, Fconv=7778.291 ms, speedup=1.456x
   Total operation time: conv3d_ops_nn=117188.788 ms, Fconv=113127.087 ms, speedup=1.036x
   Non-convolution remainder: conv3d_ops_nn=104359.810 ms, Fconv=103870.837 ms, difference=488.973 ms (0.469%), Fconv/conv3d_ops_nn=0.995x
@@ -2437,7 +2437,7 @@ Matched pair 116: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=1014, TFLOP/s=29.735, mean=0.068552 ms, total=69.512160 ms, 0.061% of total operation time
 -------
 Matched pair 117: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_224714_400190Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_225654_955496Z
-  Wan2.1-VACE-1.3B-diffusers | 640x640 | 30 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 640x640 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=18259.736 ms, Fconv=12650.219 ms, speedup=1.443x
   Total operation time: conv3d_ops_nn=257052.283 ms, Fconv=251085.383 ms, speedup=1.024x
   Non-convolution remainder: conv3d_ops_nn=236388.461 ms, Fconv=236064.622 ms, difference=323.839 ms (0.137%), Fconv/conv3d_ops_nn=0.999x
@@ -2458,7 +2458,7 @@ Matched pair 117: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=1638, TFLOP/s=29.714, mean=0.068602 ms, total=112.369700 ms, 0.045% of total operation time
 -------
 Matched pair 118: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_222556_005851Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_223209_151984Z
-  Wan2.1-VACE-1.3B-diffusers | 640x640 | 50 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 640x640 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7830.128 ms, Fconv=5309.791 ms, speedup=1.475x
   Total operation time: conv3d_ops_nn=103772.542 ms, Fconv=100981.444 ms, speedup=1.028x
   Non-convolution remainder: conv3d_ops_nn=94908.279 ms, Fconv=94660.521 ms, difference=247.758 ms (0.261%), Fconv/conv3d_ops_nn=0.997x
@@ -2479,7 +2479,7 @@ Matched pair 118: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=702, TFLOP/s=29.729, mean=0.068567 ms, total=48.134260 ms, 0.048% of total operation time
 -------
 Matched pair 119: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_223547_491329Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_224344_849426Z
-  Wan2.1-VACE-1.3B-diffusers | 640x640 | 50 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 640x640 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=11300.847 ms, Fconv=7770.780 ms, speedup=1.454x
   Total operation time: conv3d_ops_nn=181475.911 ms, Fconv=175596.301 ms, speedup=1.033x
   Non-convolution remainder: conv3d_ops_nn=168680.113 ms, Fconv=166348.770 ms, difference=2331.343 ms (1.382%), Fconv/conv3d_ops_nn=0.986x
@@ -2500,7 +2500,7 @@ Matched pair 119: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=1014, TFLOP/s=29.996, mean=0.067957 ms, total=68.908580 ms, 0.039% of total operation time
 -------
 Matched pair 120: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_223751_318088Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_225039_064306Z
-  Wan2.1-VACE-1.3B-diffusers | 640x640 | 50 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 640x640 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=18279.237 ms, Fconv=12684.807 ms, speedup=1.441x
   Total operation time: conv3d_ops_nn=412344.875 ms, Fconv=406534.725 ms, speedup=1.014x
   Non-convolution remainder: conv3d_ops_nn=391622.168 ms, Fconv=391424.374 ms, difference=197.794 ms (0.051%), Fconv/conv3d_ops_nn=0.999x
@@ -2521,7 +2521,7 @@ Matched pair 120: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=1638, TFLOP/s=29.502, mean=0.069096 ms, total=113.178780 ms, 0.028% of total operation time
 -------
 Matched pair 121: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_221158_687977Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_221646_711641Z
-  Wan2.1-VACE-1.3B-diffusers | 768x576 | 30 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 768x576 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7110.628 ms, Fconv=5206.427 ms, speedup=1.366x
   Total operation time: conv3d_ops_nn=72746.617 ms, Fconv=70726.899 ms, speedup=1.029x
   Non-convolution remainder: conv3d_ops_nn=64670.127 ms, Fconv=64563.163 ms, difference=106.964 ms (0.165%), Fconv/conv3d_ops_nn=0.998x
@@ -2542,7 +2542,7 @@ Matched pair 121: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=336, TFLOP/s=78.513, mean=1.246228 ms, total=418.732540 ms, 0.592% of total operation time
 -------
 Matched pair 122: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_221355_951204Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_222006_000521Z
-  Wan2.1-VACE-1.3B-diffusers | 768x576 | 30 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 768x576 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10287.566 ms, Fconv=7614.085 ms, speedup=1.351x
   Total operation time: conv3d_ops_nn=128159.401 ms, Fconv=125388.244 ms, speedup=1.022x
   Non-convolution remainder: conv3d_ops_nn=116449.657 ms, Fconv=116361.353 ms, difference=88.305 ms (0.076%), Fconv/conv3d_ops_nn=0.999x
@@ -2563,7 +2563,7 @@ Matched pair 122: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=504, TFLOP/s=78.461, mean=1.247047 ms, total=628.511460 ms, 0.501% of total operation time
 -------
 Matched pair 123: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_221655_047651Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_222634_268724Z
-  Wan2.1-VACE-1.3B-diffusers | 768x576 | 30 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 768x576 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16658.831 ms, Fconv=12419.203 ms, speedup=1.341x
   Total operation time: conv3d_ops_nn=287679.691 ms, Fconv=286721.109 ms, speedup=1.003x
   Non-convolution remainder: conv3d_ops_nn=268719.540 ms, Fconv=272026.301 ms, difference=3306.761 ms (1.216%), Fconv/conv3d_ops_nn=1.012x
@@ -2584,7 +2584,7 @@ Matched pair 123: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=840, TFLOP/s=78.919, mean=1.239813 ms, total=1041.442840 ms, 0.363% of total operation time
 -------
 Matched pair 124: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_221557_949348Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_222203_066965Z
-  Wan2.1-VACE-1.3B-diffusers | 768x576 | 50 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 768x576 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7114.777 ms, Fconv=5210.664 ms, speedup=1.365x
   Total operation time: conv3d_ops_nn=112751.033 ms, Fconv=110721.014 ms, speedup=1.018x
   Non-convolution remainder: conv3d_ops_nn=104654.174 ms, Fconv=104545.888 ms, difference=108.286 ms (0.103%), Fconv/conv3d_ops_nn=0.999x
@@ -2605,7 +2605,7 @@ Matched pair 124: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=336, TFLOP/s=78.406, mean=1.247932 ms, total=419.305040 ms, 0.379% of total operation time
 -------
 Matched pair 125: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_221146_598167Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_221950_827089Z
-  Wan2.1-VACE-1.3B-diffusers | 768x576 | 50 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 768x576 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10299.410 ms, Fconv=7614.304 ms, speedup=1.353x
   Total operation time: conv3d_ops_nn=201823.754 ms, Fconv=199031.856 ms, speedup=1.014x
   Non-convolution remainder: conv3d_ops_nn=190081.927 ms, Fconv=189991.965 ms, difference=89.962 ms (0.047%), Fconv/conv3d_ops_nn=1.000x
@@ -2626,7 +2626,7 @@ Matched pair 125: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=504, TFLOP/s=78.435, mean=1.247457 ms, total=628.718360 ms, 0.316% of total operation time
 -------
 Matched pair 126: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_222131_600782Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_223435_053975Z
-  Wan2.1-VACE-1.3B-diffusers | 768x576 | 50 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 768x576 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16636.797 ms, Fconv=12414.037 ms, speedup=1.340x
   Total operation time: conv3d_ops_nn=456407.219 ms, Fconv=451656.309 ms, speedup=1.011x
   Non-convolution remainder: conv3d_ops_nn=437450.757 ms, Fconv=436950.579 ms, difference=500.178 ms (0.114%), Fconv/conv3d_ops_nn=0.999x
@@ -2647,7 +2647,7 @@ Matched pair 126: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=840, TFLOP/s=78.770, mean=1.242162 ms, total=1043.416360 ms, 0.231% of total operation time
 -------
 Matched pair 127: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_210629_289233Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_211129_270243Z
-  Wan2.1-VACE-1.3B-diffusers | 832x480 | 30 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 832x480 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=6992.721 ms, Fconv=5073.118 ms, speedup=1.378x
   Total operation time: conv3d_ops_nn=64714.819 ms, Fconv=62736.759 ms, speedup=1.032x
   Non-convolution remainder: conv3d_ops_nn=56319.224 ms, Fconv=56284.964 ms, difference=34.260 ms (0.061%), Fconv/conv3d_ops_nn=0.999x
@@ -2668,7 +2668,7 @@ Matched pair 127: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=448, TFLOP/s=69.515, mean=0.703763 ms, total=315.285800 ms, 0.503% of total operation time
 -------
 Matched pair 128: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_211813_202866Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_212430_358854Z
-  Wan2.1-VACE-1.3B-diffusers | 832x480 | 30 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 832x480 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10092.540 ms, Fconv=7429.094 ms, speedup=1.359x
   Total operation time: conv3d_ops_nn=113695.017 ms, Fconv=110196.605 ms, speedup=1.032x
   Non-convolution remainder: conv3d_ops_nn=101564.029 ms, Fconv=100745.331 ms, difference=818.697 ms (0.806%), Fconv/conv3d_ops_nn=0.992x
@@ -2689,7 +2689,7 @@ Matched pair 128: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=672, TFLOP/s=69.573, mean=0.703185 ms, total=472.540100 ms, 0.429% of total operation time
 -------
 Matched pair 129: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_213025_623704Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_213959_011815Z
-  Wan2.1-VACE-1.3B-diffusers | 832x480 | 30 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 832x480 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16312.066 ms, Fconv=12108.789 ms, speedup=1.347x
   Total operation time: conv3d_ops_nn=253126.183 ms, Fconv=248590.820 ms, speedup=1.018x
   Non-convolution remainder: conv3d_ops_nn=233505.830 ms, Fconv=233223.982 ms, difference=281.848 ms (0.121%), Fconv/conv3d_ops_nn=0.999x
@@ -2710,7 +2710,7 @@ Matched pair 129: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=1120, TFLOP/s=69.474, mean=0.704181 ms, total=788.683240 ms, 0.317% of total operation time
 -------
 Matched pair 130: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_210917_795398Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_211513_916904Z
-  Wan2.1-VACE-1.3B-diffusers | 832x480 | 50 steps | 33 frames
+  Wan2.1-VACE-1.3B-diffusers | 832x480 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=6992.982 ms, Fconv=5069.598 ms, speedup=1.379x
   Total operation time: conv3d_ops_nn=99297.041 ms, Fconv=97258.170 ms, speedup=1.021x
   Non-convolution remainder: conv3d_ops_nn=90891.128 ms, Fconv=90792.610 ms, difference=98.519 ms (0.108%), Fconv/conv3d_ops_nn=0.999x
@@ -2731,7 +2731,7 @@ Matched pair 130: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=448, TFLOP/s=69.668, mean=0.702221 ms, total=314.595000 ms, 0.323% of total operation time
 -------
 Matched pair 131: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_213310_838955Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_214058_235430Z
-  Wan2.1-VACE-1.3B-diffusers | 832x480 | 50 steps | 49 frames
+  Wan2.1-VACE-1.3B-diffusers | 832x480 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10091.349 ms, Fconv=7413.058 ms, speedup=1.361x
   Total operation time: conv3d_ops_nn=173606.713 ms, Fconv=170939.448 ms, speedup=1.016x
   Non-convolution remainder: conv3d_ops_nn=161480.138 ms, Fconv=161510.743 ms, difference=30.605 ms (0.019%), Fconv/conv3d_ops_nn=1.000x
@@ -2752,7 +2752,7 @@ Matched pair 131: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=672, TFLOP/s=69.654, mean=0.702360 ms, total=471.985800 ms, 0.276% of total operation time
 -------
 Matched pair 132: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_211620_252553Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_212856_848082Z
-  Wan2.1-VACE-1.3B-diffusers | 832x480 | 50 steps | 81 frames
+  Wan2.1-VACE-1.3B-diffusers | 832x480 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16307.260 ms, Fconv=12099.970 ms, speedup=1.348x
   Total operation time: conv3d_ops_nn=399419.948 ms, Fconv=395424.577 ms, speedup=1.010x
   Non-convolution remainder: conv3d_ops_nn=379807.895 ms, Fconv=380013.163 ms, difference=205.268 ms (0.054%), Fconv/conv3d_ops_nn=1.001x
@@ -2773,7 +2773,7 @@ Matched pair 132: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=1120, TFLOP/s=69.441, mean=0.704514 ms, total=789.056040 ms, 0.200% of total operation time
 -------
 Matched pair 133: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_231144_245365Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_231812_371924Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 30 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 30 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=29590.481 ms, Fconv=13474.375 ms, speedup=2.196x
   Total operation time: conv3d_ops_nn=128083.674 ms, Fconv=113634.821 ms, speedup=1.127x
   Non-convolution remainder: conv3d_ops_nn=92782.864 ms, Fconv=94465.796 ms, difference=1682.932 ms (1.782%), Fconv/conv3d_ops_nn=1.018x
@@ -2794,7 +2794,7 @@ Matched pair 133: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=1240, TFLOP/s=15.669, mean=0.346923 ms, total=430.184080 ms, 0.379% of total operation time
 -------
 Matched pair 134: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_223804_322563Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_224151_012254Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 30 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8726.263 ms, Fconv=3829.935 ms, speedup=2.278x
   Total operation time: conv3d_ops_nn=29837.102 ms, Fconv=24833.842 ms, speedup=1.201x
   Non-convolution remainder: conv3d_ops_nn=19395.144 ms, Fconv=19281.131 ms, difference=114.013 ms (0.588%), Fconv/conv3d_ops_nn=0.994x
@@ -2815,7 +2815,7 @@ Matched pair 134: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=320, TFLOP/s=110.126, mean=2.106035 ms, total=673.931060 ms, 2.714% of total operation time
 -------
 Matched pair 135: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_230615_604296Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_231026_337708Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 30 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=12517.706 ms, Fconv=5597.918 ms, speedup=2.236x
   Total operation time: conv3d_ops_nn=44664.351 ms, Fconv=37608.924 ms, speedup=1.188x
   Non-convolution remainder: conv3d_ops_nn=29709.800 ms, Fconv=29565.840 ms, difference=143.960 ms (0.485%), Fconv/conv3d_ops_nn=0.995x
@@ -2836,7 +2836,7 @@ Matched pair 135: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=520, TFLOP/s=15.353, mean=0.354047 ms, total=184.104660 ms, 0.490% of total operation time
 -------
 Matched pair 136: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_224724_691405Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_225229_584388Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 30 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=20112.123 ms, Fconv=9097.251 ms, speedup=2.211x
   Total operation time: conv3d_ops_nn=78879.799 ms, Fconv=67433.257 ms, speedup=1.170x
   Non-convolution remainder: conv3d_ops_nn=54872.123 ms, Fconv=54444.196 ms, difference=427.927 ms (0.780%), Fconv/conv3d_ops_nn=0.992x
@@ -2857,7 +2857,7 @@ Matched pair 136: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=840, TFLOP/s=15.625, mean=0.347887 ms, total=292.224940 ms, 0.433% of total operation time
 -------
 Matched pair 137: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_225438_485124Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_230132_513751Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 40 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 40 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=29607.898 ms, Fconv=13469.341 ms, speedup=2.198x
   Total operation time: conv3d_ops_nn=151921.928 ms, Fconv=140232.590 ms, speedup=1.083x
   Non-convolution remainder: conv3d_ops_nn=116602.154 ms, Fconv=121068.729 ms, difference=4466.575 ms (3.689%), Fconv/conv3d_ops_nn=1.038x
@@ -2878,7 +2878,7 @@ Matched pair 137: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=1240, TFLOP/s=15.713, mean=0.345943 ms, total=428.968760 ms, 0.306% of total operation time
 -------
 Matched pair 138: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_223955_137676Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_224342_976554Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 40 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 40 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8721.868 ms, Fconv=3836.279 ms, speedup=2.274x
   Total operation time: conv3d_ops_nn=34973.028 ms, Fconv=29810.956 ms, speedup=1.173x
   Non-convolution remainder: conv3d_ops_nn=24531.635 ms, Fconv=24252.570 ms, difference=279.065 ms (1.138%), Fconv/conv3d_ops_nn=0.989x
@@ -2899,7 +2899,7 @@ Matched pair 138: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=320, TFLOP/s=109.907, mean=2.110221 ms, total=675.270620 ms, 2.265% of total operation time
 -------
 Matched pair 139: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_230302_530348Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_230733_346234Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 40 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 40 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=12521.031 ms, Fconv=5590.108 ms, speedup=2.240x
   Total operation time: conv3d_ops_nn=52421.297 ms, Fconv=45557.760 ms, speedup=1.151x
   Non-convolution remainder: conv3d_ops_nn=37455.047 ms, Fconv=37518.909 ms, difference=63.862 ms (0.170%), Fconv/conv3d_ops_nn=1.002x
@@ -2920,7 +2920,7 @@ Matched pair 139: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=520, TFLOP/s=15.803, mean=0.343969 ms, total=178.864120 ms, 0.393% of total operation time
 -------
 Matched pair 140: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_225938_722842Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_230516_679334Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 40 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 40 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=20113.291 ms, Fconv=9082.631 ms, speedup=2.214x
   Total operation time: conv3d_ops_nn=94280.433 ms, Fconv=82671.863 ms, speedup=1.140x
   Non-convolution remainder: conv3d_ops_nn=70267.984 ms, Fconv=69687.594 ms, difference=580.390 ms (0.826%), Fconv/conv3d_ops_nn=0.992x
@@ -2941,7 +2941,7 @@ Matched pair 140: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=840, TFLOP/s=15.698, mean=0.346274 ms, total=290.869940 ms, 0.352% of total operation time
 -------
 Matched pair 141: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_225710_381674Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_230453_544762Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 50 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 50 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=29597.028 ms, Fconv=13474.987 ms, speedup=2.196x
   Total operation time: conv3d_ops_nn=181768.267 ms, Fconv=168752.243 ms, speedup=1.077x
   Non-convolution remainder: conv3d_ops_nn=146458.693 ms, Fconv=149574.063 ms, difference=3115.370 ms (2.083%), Fconv/conv3d_ops_nn=1.021x
@@ -2962,7 +2962,7 @@ Matched pair 141: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=1240, TFLOP/s=15.490, mean=0.350926 ms, total=435.148780 ms, 0.258% of total operation time
 -------
 Matched pair 142: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_225122_097308Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_225532_872416Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 50 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8720.382 ms, Fconv=3833.597 ms, speedup=2.275x
   Total operation time: conv3d_ops_nn=39993.282 ms, Fconv=34940.212 ms, speedup=1.145x
   Non-convolution remainder: conv3d_ops_nn=29557.029 ms, Fconv=29390.358 ms, difference=166.671 ms (0.564%), Fconv/conv3d_ops_nn=0.994x
@@ -2983,7 +2983,7 @@ Matched pair 142: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=320, TFLOP/s=109.886, mean=2.110618 ms, total=675.397820 ms, 1.933% of total operation time
 -------
 Matched pair 143: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_224523_687422Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_225002_610156Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 50 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=12523.877 ms, Fconv=5593.182 ms, speedup=2.239x
   Total operation time: conv3d_ops_nn=60871.262 ms, Fconv=53093.425 ms, speedup=1.146x
   Non-convolution remainder: conv3d_ops_nn=45897.668 ms, Fconv=45051.446 ms, difference=846.221 ms (1.844%), Fconv/conv3d_ops_nn=0.982x
@@ -3004,7 +3004,7 @@ Matched pair 143: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=520, TFLOP/s=15.652, mean=0.347287 ms, total=180.589220 ms, 0.340% of total operation time
 -------
 Matched pair 144: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_231413_131668Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_232013_206265Z
-  Wan2.2-TI2V-5B-Diffusers | 480x832 | 50 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 480x832 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=20117.422 ms, Fconv=9100.860 ms, speedup=2.210x
   Total operation time: conv3d_ops_nn=109451.618 ms, Fconv=98145.907 ms, speedup=1.115x
   Non-convolution remainder: conv3d_ops_nn=85439.594 ms, Fconv=85158.928 ms, difference=280.666 ms (0.328%), Fconv/conv3d_ops_nn=0.997x
@@ -3025,7 +3025,7 @@ Matched pair 144: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=840, TFLOP/s=15.669, mean=0.346923 ms, total=291.415300 ms, 0.297% of total operation time
 -------
 Matched pair 145: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_000629_460233Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_001216_440450Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 30 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 30 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=24162.517 ms, Fconv=12044.317 ms, speedup=2.006x
   Total operation time: conv3d_ops_nn=110634.504 ms, Fconv=98096.389 ms, speedup=1.128x
   Non-convolution remainder: conv3d_ops_nn=80819.772 ms, Fconv=80394.730 ms, difference=425.042 ms (0.526%), Fconv/conv3d_ops_nn=0.995x
@@ -3046,7 +3046,7 @@ Matched pair 145: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=950, TFLOP/s=20.649, mean=0.350999 ms, total=333.448620 ms, 0.340% of total operation time
 -------
 Matched pair 146: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_234317_995458Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_234649_669930Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 30 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7178.224 ms, Fconv=3435.497 ms, speedup=2.089x
   Total operation time: conv3d_ops_nn=27635.936 ms, Fconv=23674.444 ms, speedup=1.167x
   Non-convolution remainder: conv3d_ops_nn=18770.225 ms, Fconv=18548.230 ms, difference=221.995 ms (1.183%), Fconv/conv3d_ops_nn=0.988x
@@ -3067,7 +3067,7 @@ Matched pair 146: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=240, TFLOP/s=109.752, mean=2.113207 ms, total=507.169620 ms, 2.142% of total operation time
 -------
 Matched pair 147: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_234022_045758Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_234412_813389Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 30 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10257.437 ms, Fconv=5003.227 ms, speedup=2.050x
   Total operation time: conv3d_ops_nn=40334.251 ms, Fconv=35057.181 ms, speedup=1.151x
   Non-convolution remainder: conv3d_ops_nn=27663.441 ms, Fconv=27643.628 ms, difference=19.813 ms (0.072%), Fconv/conv3d_ops_nn=0.999x
@@ -3088,7 +3088,7 @@ Matched pair 147: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=360, TFLOP/s=109.850, mean=2.111315 ms, total=760.073500 ms, 2.168% of total operation time
 -------
 Matched pair 148: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_233509_772075Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_233953_562070Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 30 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16453.588 ms, Fconv=8122.927 ms, speedup=2.026x
   Total operation time: conv3d_ops_nn=69513.048 ms, Fconv=60935.512 ms, speedup=1.141x
   Non-convolution remainder: conv3d_ops_nn=49192.099 ms, Fconv=48946.465 ms, difference=245.634 ms (0.499%), Fconv/conv3d_ops_nn=0.995x
@@ -3109,7 +3109,7 @@ Matched pair 148: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=650, TFLOP/s=20.550, mean=0.352694 ms, total=229.250780 ms, 0.376% of total operation time
 -------
 Matched pair 149: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_235857_286034Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_000516_389362Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 40 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 40 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=24178.002 ms, Fconv=12034.139 ms, speedup=2.009x
   Total operation time: conv3d_ops_nn=134606.723 ms, Fconv=121602.959 ms, speedup=1.107x
   Non-convolution remainder: conv3d_ops_nn=104753.881 ms, Fconv=103911.714 ms, difference=842.167 ms (0.804%), Fconv/conv3d_ops_nn=0.992x
@@ -3130,7 +3130,7 @@ Matched pair 149: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=950, TFLOP/s=20.764, mean=0.349061 ms, total=331.608000 ms, 0.273% of total operation time
 -------
 Matched pair 150: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_232742_240034Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_233135_076952Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 40 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 40 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7170.245 ms, Fconv=3436.531 ms, speedup=2.086x
   Total operation time: conv3d_ops_nn=32328.462 ms, Fconv=28652.932 ms, speedup=1.128x
   Non-convolution remainder: conv3d_ops_nn=23472.164 ms, Fconv=23524.217 ms, difference=52.053 ms (0.221%), Fconv/conv3d_ops_nn=1.002x
@@ -3151,7 +3151,7 @@ Matched pair 150: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=240, TFLOP/s=110.190, mean=2.104808 ms, total=505.153840 ms, 1.763% of total operation time
 -------
 Matched pair 151: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_235811_856829Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_000223_643796Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 40 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 40 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10260.209 ms, Fconv=5005.692 ms, speedup=2.050x
   Total operation time: conv3d_ops_nn=47969.766 ms, Fconv=42437.961 ms, speedup=1.130x
   Non-convolution remainder: conv3d_ops_nn=35296.652 ms, Fconv=35016.111 ms, difference=280.542 ms (0.795%), Fconv/conv3d_ops_nn=0.992x
@@ -3172,7 +3172,7 @@ Matched pair 151: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=360, TFLOP/s=109.831, mean=2.111691 ms, total=760.208860 ms, 1.791% of total operation time
 -------
 Matched pair 152: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_234056_006464Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_234554_961602Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 40 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 40 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16437.042 ms, Fconv=8118.541 ms, speedup=2.025x
   Total operation time: conv3d_ops_nn=82802.232 ms, Fconv=74340.315 ms, speedup=1.114x
   Non-convolution remainder: conv3d_ops_nn=62504.545 ms, Fconv=62361.979 ms, difference=142.566 ms (0.228%), Fconv/conv3d_ops_nn=0.998x
@@ -3193,7 +3193,7 @@ Matched pair 152: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=650, TFLOP/s=20.824, mean=0.348042 ms, total=226.227440 ms, 0.304% of total operation time
 -------
 Matched pair 153: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_234418_410607Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_235111_436962Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 50 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 50 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=24166.338 ms, Fconv=12038.162 ms, speedup=2.007x
   Total operation time: conv3d_ops_nn=157002.958 ms, Fconv=144499.672 ms, speedup=1.087x
   Non-convolution remainder: conv3d_ops_nn=127179.545 ms, Fconv=126782.206 ms, difference=397.339 ms (0.312%), Fconv/conv3d_ops_nn=0.997x
@@ -3214,7 +3214,7 @@ Matched pair 153: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=950, TFLOP/s=21.005, mean=0.345041 ms, total=327.789240 ms, 0.227% of total operation time
 -------
 Matched pair 154: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_233259_528174Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_233704_274129Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 50 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7174.147 ms, Fconv=3437.677 ms, speedup=2.087x
   Total operation time: conv3d_ops_nn=37190.838 ms, Fconv=33505.061 ms, speedup=1.110x
   Non-convolution remainder: conv3d_ops_nn=28328.965 ms, Fconv=28378.987 ms, difference=50.023 ms (0.176%), Fconv/conv3d_ops_nn=1.002x
@@ -3235,7 +3235,7 @@ Matched pair 154: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=240, TFLOP/s=109.799, mean=2.112300 ms, total=506.952060 ms, 1.513% of total operation time
 -------
 Matched pair 155: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_235010_406423Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_235438_258124Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 50 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10268.072 ms, Fconv=5000.660 ms, speedup=2.053x
   Total operation time: conv3d_ops_nn=55024.464 ms, Fconv=49516.192 ms, speedup=1.111x
   Non-convolution remainder: conv3d_ops_nn=42339.099 ms, Fconv=42101.937 ms, difference=237.162 ms (0.560%), Fconv/conv3d_ops_nn=0.994x
@@ -3256,7 +3256,7 @@ Matched pair 155: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=360, TFLOP/s=109.830, mean=2.111707 ms, total=760.214340 ms, 1.535% of total operation time
 -------
 Matched pair 156: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_234755_600583Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_235323_575188Z
-  Wan2.2-TI2V-5B-Diffusers | 512x768 | 50 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 512x768 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16438.627 ms, Fconv=8123.575 ms, speedup=2.024x
   Total operation time: conv3d_ops_nn=96270.493 ms, Fconv=87584.760 ms, speedup=1.099x
   Non-convolution remainder: conv3d_ops_nn=75980.971 ms, Fconv=75592.531 ms, difference=388.441 ms (0.511%), Fconv/conv3d_ops_nn=0.995x
@@ -3277,7 +3277,7 @@ Matched pair 156: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=650, TFLOP/s=20.735, mean=0.349545 ms, total=227.204120 ms, 0.259% of total operation time
 -------
 Matched pair 157: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_000609_276498Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_001224_241797Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 30 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 30 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=25288.350 ms, Fconv=13181.335 ms, speedup=1.918x
   Total operation time: conv3d_ops_nn=135295.610 ms, Fconv=125871.868 ms, speedup=1.075x
   Non-convolution remainder: conv3d_ops_nn=104208.495 ms, Fconv=106887.655 ms, difference=2679.160 ms (2.507%), Fconv/conv3d_ops_nn=1.026x
@@ -3298,7 +3298,7 @@ Matched pair 157: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=930, TFLOP/s=28.507, mean=0.381366 ms, total=354.670040 ms, 0.282% of total operation time
 -------
 Matched pair 158: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_235041_834495Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_235410_495284Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 30 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7487.955 ms, Fconv=3748.071 ms, speedup=1.998x
   Total operation time: conv3d_ops_nn=30670.608 ms, Fconv=26937.156 ms, speedup=1.139x
   Non-convolution remainder: conv3d_ops_nn=21454.616 ms, Fconv=21464.313 ms, difference=9.698 ms (0.045%), Fconv/conv3d_ops_nn=1.000x
@@ -3319,7 +3319,7 @@ Matched pair 158: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=240, TFLOP/s=109.890, mean=2.110542 ms, total=506.530120 ms, 1.880% of total operation time
 -------
 Matched pair 159: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_001108_357371Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_001501_111813Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 30 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10730.016 ms, Fconv=5460.140 ms, speedup=1.965x
   Total operation time: conv3d_ops_nn=45580.304 ms, Fconv=40371.737 ms, speedup=1.129x
   Non-convolution remainder: conv3d_ops_nn=32382.338 ms, Fconv=32453.087 ms, difference=70.750 ms (0.218%), Fconv/conv3d_ops_nn=1.002x
@@ -3340,7 +3340,7 @@ Matched pair 159: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=360, TFLOP/s=110.027, mean=2.107915 ms, total=758.849540 ms, 1.880% of total operation time
 -------
 Matched pair 160: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_000556_059506Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_001057_887639Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 30 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17196.640 ms, Fconv=8894.114 ms, speedup=1.933x
   Total operation time: conv3d_ops_nn=81379.714 ms, Fconv=72466.991 ms, speedup=1.123x
   Non-convolution remainder: conv3d_ops_nn=60246.614 ms, Fconv=59634.691 ms, difference=611.923 ms (1.016%), Fconv/conv3d_ops_nn=0.990x
@@ -3361,7 +3361,7 @@ Matched pair 160: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=630, TFLOP/s=28.221, mean=0.385238 ms, total=242.699880 ms, 0.335% of total operation time
 -------
 Matched pair 161: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_000645_823232Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_001335_856424Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 40 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 40 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=25276.141 ms, Fconv=13179.751 ms, speedup=1.918x
   Total operation time: conv3d_ops_nn=166845.539 ms, Fconv=153463.345 ms, speedup=1.087x
   Non-convolution remainder: conv3d_ops_nn=135776.107 ms, Fconv=134499.046 ms, difference=1277.062 ms (0.941%), Fconv/conv3d_ops_nn=0.991x
@@ -3382,7 +3382,7 @@ Matched pair 161: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=930, TFLOP/s=28.026, mean=0.387914 ms, total=360.759640 ms, 0.235% of total operation time
 -------
 Matched pair 162: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_235834_486458Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_000221_335240Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 40 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 40 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7485.999 ms, Fconv=3751.194 ms, speedup=1.996x
   Total operation time: conv3d_ops_nn=36554.508 ms, Fconv=32584.898 ms, speedup=1.122x
   Non-convolution remainder: conv3d_ops_nn=27341.046 ms, Fconv=27108.100 ms, difference=232.946 ms (0.852%), Fconv/conv3d_ops_nn=0.991x
@@ -3403,7 +3403,7 @@ Matched pair 162: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=240, TFLOP/s=109.883, mean=2.110683 ms, total=506.563800 ms, 1.555% of total operation time
 -------
 Matched pair 163: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_235745_695685Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_000201_494264Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 40 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 40 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10715.372 ms, Fconv=5462.119 ms, speedup=1.962x
   Total operation time: conv3d_ops_nn=54713.707 ms, Fconv=49366.657 ms, speedup=1.108x
   Non-convolution remainder: conv3d_ops_nn=41535.104 ms, Fconv=41442.404 ms, difference=92.699 ms (0.223%), Fconv/conv3d_ops_nn=0.998x
@@ -3424,7 +3424,7 @@ Matched pair 163: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=360, TFLOP/s=110.035, mean=2.107774 ms, total=758.798620 ms, 1.537% of total operation time
 -------
 Matched pair 164: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_002530_999305Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_003045_966876Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 40 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 40 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17194.594 ms, Fconv=8884.374 ms, speedup=1.935x
   Total operation time: conv3d_ops_nn=97739.667 ms, Fconv=89393.397 ms, speedup=1.093x
   Non-convolution remainder: conv3d_ops_nn=76603.415 ms, Fconv=76576.673 ms, difference=26.742 ms (0.035%), Fconv/conv3d_ops_nn=1.000x
@@ -3445,7 +3445,7 @@ Matched pair 164: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=630, TFLOP/s=28.587, mean=0.380306 ms, total=239.592940 ms, 0.268% of total operation time
 -------
 Matched pair 165: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_001526_750351Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_002255_715555Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 50 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 50 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=25278.681 ms, Fconv=13188.625 ms, speedup=1.917x
   Total operation time: conv3d_ops_nn=196197.278 ms, Fconv=184252.241 ms, speedup=1.065x
   Non-convolution remainder: conv3d_ops_nn=165123.062 ms, Fconv=165264.703 ms, difference=141.641 ms (0.086%), Fconv/conv3d_ops_nn=1.001x
@@ -3466,7 +3466,7 @@ Matched pair 165: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=930, TFLOP/s=28.028, mean=0.387890 ms, total=360.737980 ms, 0.196% of total operation time
 -------
 Matched pair 166: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_001727_327765Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_002137_124565Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 50 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7487.496 ms, Fconv=3750.225 ms, speedup=1.997x
   Total operation time: conv3d_ops_nn=42163.277 ms, Fconv=38593.697 ms, speedup=1.092x
   Non-convolution remainder: conv3d_ops_nn=32949.150 ms, Fconv=33116.602 ms, difference=167.453 ms (0.506%), Fconv/conv3d_ops_nn=1.005x
@@ -3487,7 +3487,7 @@ Matched pair 166: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=240, TFLOP/s=109.809, mean=2.112102 ms, total=506.904400 ms, 1.313% of total operation time
 -------
 Matched pair 167: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_235743_168212Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_000216_961668Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 50 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10729.213 ms, Fconv=5460.572 ms, speedup=1.965x
   Total operation time: conv3d_ops_nn=63375.700 ms, Fconv=58209.810 ms, speedup=1.089x
   Non-convolution remainder: conv3d_ops_nn=50184.480 ms, Fconv=50282.762 ms, difference=98.282 ms (0.195%), Fconv/conv3d_ops_nn=1.002x
@@ -3508,7 +3508,7 @@ Matched pair 167: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=360, TFLOP/s=109.933, mean=2.109730 ms, total=759.502780 ms, 1.305% of total operation time
 -------
 Matched pair 168: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_001845_924375Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_002428_923946Z
-  Wan2.2-TI2V-5B-Diffusers | 576x768 | 50 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 576x768 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17199.090 ms, Fconv=8896.532 ms, speedup=1.933x
   Total operation time: conv3d_ops_nn=114482.070 ms, Fconv=105822.686 ms, speedup=1.082x
   Non-convolution remainder: conv3d_ops_nn=93336.573 ms, Fconv=92976.426 ms, difference=360.147 ms (0.386%), Fconv/conv3d_ops_nn=0.996x
@@ -3529,7 +3529,7 @@ Matched pair 168: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=630, TFLOP/s=28.216, mean=0.385302 ms, total=242.740240 ms, 0.229% of total operation time
 -------
 Matched pair 169: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_011025_610446Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_011651_681267Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 30 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 30 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=30191.765 ms, Fconv=14052.235 ms, speedup=2.149x
   Total operation time: conv3d_ops_nn=134789.290 ms, Fconv=115646.493 ms, speedup=1.166x
   Non-convolution remainder: conv3d_ops_nn=97581.107 ms, Fconv=94563.864 ms, difference=3017.243 ms (3.092%), Fconv/conv3d_ops_nn=0.969x
@@ -3550,7 +3550,7 @@ Matched pair 169: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=930, TFLOP/s=10.716, mean=0.338165 ms, total=314.493880 ms, 0.272% of total operation time
 -------
 Matched pair 170: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_003632_740070Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_004017_492376Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 30 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8912.890 ms, Fconv=4002.600 ms, speedup=2.227x
   Total operation time: conv3d_ops_nn=31492.409 ms, Fconv=26551.703 ms, speedup=1.186x
   Non-convolution remainder: conv3d_ops_nn=20516.111 ms, Fconv=20486.249 ms, difference=29.862 ms (0.146%), Fconv/conv3d_ops_nn=0.999x
@@ -3571,7 +3571,7 @@ Matched pair 170: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=270, TFLOP/s=10.307, mean=0.351594 ms, total=94.930260 ms, 0.358% of total operation time
 -------
 Matched pair 171: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_010505_035713Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_010915_957697Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 30 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=12791.121 ms, Fconv=5824.159 ms, speedup=2.196x
   Total operation time: conv3d_ops_nn=46943.663 ms, Fconv=39738.136 ms, speedup=1.181x
   Non-convolution remainder: conv3d_ops_nn=31192.076 ms, Fconv=30947.340 ms, difference=244.736 ms (0.785%), Fconv/conv3d_ops_nn=0.992x
@@ -3592,7 +3592,7 @@ Matched pair 171: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=390, TFLOP/s=10.533, mean=0.344045 ms, total=134.177460 ms, 0.338% of total operation time
 -------
 Matched pair 172: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_004645_976690Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_005155_904266Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 30 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=20523.614 ms, Fconv=9475.408 ms, speedup=2.166x
   Total operation time: conv3d_ops_nn=80995.291 ms, Fconv=69989.140 ms, speedup=1.157x
   Non-convolution remainder: conv3d_ops_nn=55699.975 ms, Fconv=55753.155 ms, difference=53.180 ms (0.095%), Fconv/conv3d_ops_nn=1.001x
@@ -3613,7 +3613,7 @@ Matched pair 172: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=630, TFLOP/s=10.686, mean=0.339137 ms, total=213.656280 ms, 0.305% of total operation time
 -------
 Matched pair 173: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_005314_189533Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_010023_365414Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 40 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 40 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=30190.259 ms, Fconv=14058.246 ms, speedup=2.148x
   Total operation time: conv3d_ops_nn=158304.688 ms, Fconv=142796.428 ms, speedup=1.109x
   Non-convolution remainder: conv3d_ops_nn=121092.010 ms, Fconv=121718.327 ms, difference=626.317 ms (0.515%), Fconv/conv3d_ops_nn=1.005x
@@ -3634,7 +3634,7 @@ Matched pair 173: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=930, TFLOP/s=10.264, mean=0.353078 ms, total=328.363000 ms, 0.230% of total operation time
 -------
 Matched pair 174: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_003903_404649Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_004301_215541Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 40 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 40 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8918.093 ms, Fconv=3992.124 ms, speedup=2.234x
   Total operation time: conv3d_ops_nn=36905.969 ms, Fconv=32063.007 ms, speedup=1.151x
   Non-convolution remainder: conv3d_ops_nn=25924.572 ms, Fconv=26008.636 ms, difference=84.064 ms (0.323%), Fconv/conv3d_ops_nn=1.003x
@@ -3655,7 +3655,7 @@ Matched pair 174: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=270, TFLOP/s=10.623, mean=0.341123 ms, total=92.103140 ms, 0.287% of total operation time
 -------
 Matched pair 175: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_010143_830934Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_010610_670206Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 40 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 40 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=12794.343 ms, Fconv=5819.102 ms, speedup=2.199x
   Total operation time: conv3d_ops_nn=55098.959 ms, Fconv=47977.418 ms, speedup=1.148x
   Non-convolution remainder: conv3d_ops_nn=39334.854 ms, Fconv=39199.871 ms, difference=134.983 ms (0.343%), Fconv/conv3d_ops_nn=0.997x
@@ -3676,7 +3676,7 @@ Matched pair 175: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=390, TFLOP/s=10.725, mean=0.337901 ms, total=131.781400 ms, 0.275% of total operation time
 -------
 Matched pair 176: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_005842_814731Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_010420_857684Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 40 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 40 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=20525.812 ms, Fconv=9490.943 ms, speedup=2.163x
   Total operation time: conv3d_ops_nn=96343.580 ms, Fconv=85261.974 ms, speedup=1.130x
   Non-convolution remainder: conv3d_ops_nn=71046.723 ms, Fconv=71010.223 ms, difference=36.500 ms (0.051%), Fconv/conv3d_ops_nn=0.999x
@@ -3697,7 +3697,7 @@ Matched pair 176: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=630, TFLOP/s=10.453, mean=0.346681 ms, total=218.408780 ms, 0.256% of total operation time
 -------
 Matched pair 177: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_005634_849896Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_010422_115541Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 50 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 50 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=30208.275 ms, Fconv=14047.698 ms, speedup=2.150x
   Total operation time: conv3d_ops_nn=187595.769 ms, Fconv=172225.726 ms, speedup=1.089x
   Non-convolution remainder: conv3d_ops_nn=150363.518 ms, Fconv=151147.945 ms, difference=784.428 ms (0.519%), Fconv/conv3d_ops_nn=1.005x
@@ -3718,7 +3718,7 @@ Matched pair 177: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=930, TFLOP/s=10.563, mean=0.343088 ms, total=319.072240 ms, 0.185% of total operation time
 -------
 Matched pair 178: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_005029_056285Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_005441_031839Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 50 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=8912.436 ms, Fconv=4000.464 ms, speedup=2.228x
   Total operation time: conv3d_ops_nn=42081.189 ms, Fconv=37245.743 ms, speedup=1.130x
   Non-convolution remainder: conv3d_ops_nn=31103.904 ms, Fconv=31180.857 ms, difference=76.953 ms (0.247%), Fconv/conv3d_ops_nn=1.002x
@@ -3739,7 +3739,7 @@ Matched pair 178: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=270, TFLOP/s=10.278, mean=0.352594 ms, total=95.200460 ms, 0.256% of total operation time
 -------
 Matched pair 179: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_004347_250411Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_004843_268389Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 50 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=12782.116 ms, Fconv=5820.277 ms, speedup=2.196x
   Total operation time: conv3d_ops_nn=63208.283 ms, Fconv=56049.951 ms, speedup=1.128x
   Non-convolution remainder: conv3d_ops_nn=47466.839 ms, Fconv=47265.295 ms, difference=201.544 ms (0.425%), Fconv/conv3d_ops_nn=0.996x
@@ -3760,7 +3760,7 @@ Matched pair 179: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=390, TFLOP/s=10.705, mean=0.338525 ms, total=132.024880 ms, 0.236% of total operation time
 -------
 Matched pair 180: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_011310_794654Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_011908_966286Z
-  Wan2.2-TI2V-5B-Diffusers | 640x640 | 50 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 640x640 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=20526.411 ms, Fconv=9479.648 ms, speedup=2.165x
   Total operation time: conv3d_ops_nn=111757.001 ms, Fconv=100565.180 ms, speedup=1.111x
   Non-convolution remainder: conv3d_ops_nn=86461.089 ms, Fconv=86315.198 ms, difference=145.891 ms (0.169%), Fconv/conv3d_ops_nn=0.998x
@@ -3781,7 +3781,7 @@ Matched pair 180: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=630, TFLOP/s=10.588, mean=0.342259 ms, total=215.623160 ms, 0.214% of total operation time
 -------
 Matched pair 181: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_003826_186570Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_004434_180265Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 30 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 30 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=23943.120 ms, Fconv=13031.055 ms, speedup=1.837x
   Total operation time: conv3d_ops_nn=136376.044 ms, Fconv=125478.268 ms, speedup=1.087x
   Non-convolution remainder: conv3d_ops_nn=105295.553 ms, Fconv=105316.948 ms, difference=21.395 ms (0.020%), Fconv/conv3d_ops_nn=1.000x
@@ -3802,7 +3802,7 @@ Matched pair 181: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=620, TFLOP/s=28.185, mean=0.385719 ms, total=239.145880 ms, 0.191% of total operation time
 -------
 Matched pair 182: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_003552_924512Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_003921_647325Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 30 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7087.431 ms, Fconv=3705.481 ms, speedup=1.913x
   Total operation time: conv3d_ops_nn=30888.681 ms, Fconv=27420.677 ms, speedup=1.126x
   Non-convolution remainder: conv3d_ops_nn=21682.567 ms, Fconv=21589.804 ms, difference=92.764 ms (0.428%), Fconv/conv3d_ops_nn=0.996x
@@ -3823,7 +3823,7 @@ Matched pair 182: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=180, TFLOP/s=27.914, mean=0.389467 ms, total=70.104120 ms, 0.256% of total operation time
 -------
 Matched pair 183: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_002010_873565Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_002403_581185Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 30 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10158.997 ms, Fconv=5396.210 ms, speedup=1.883x
   Total operation time: conv3d_ops_nn=46051.887 ms, Fconv=41050.582 ms, speedup=1.122x
   Non-convolution remainder: conv3d_ops_nn=32848.623 ms, Fconv=32614.447 ms, difference=234.176 ms (0.713%), Fconv/conv3d_ops_nn=0.993x
@@ -3844,7 +3844,7 @@ Matched pair 183: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=260, TFLOP/s=28.287, mean=0.384330 ms, total=99.925860 ms, 0.243% of total operation time
 -------
 Matched pair 184: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_003729_683512Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_004225_661218Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 30 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16277.023 ms, Fconv=8785.534 ms, speedup=1.853x
   Total operation time: conv3d_ops_nn=80833.863 ms, Fconv=73481.194 ms, speedup=1.100x
   Non-convolution remainder: conv3d_ops_nn=59694.441 ms, Fconv=59829.312 ms, difference=134.871 ms (0.225%), Fconv/conv3d_ops_nn=1.002x
@@ -3865,7 +3865,7 @@ Matched pair 184: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=420, TFLOP/s=28.510, mean=0.381321 ms, total=160.154820 ms, 0.218% of total operation time
 -------
 Matched pair 185: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_005146_110804Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_005830_035822Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 40 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 40 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=23958.649 ms, Fconv=13041.490 ms, speedup=1.837x
   Total operation time: conv3d_ops_nn=168298.699 ms, Fconv=153940.266 ms, speedup=1.093x
   Non-convolution remainder: conv3d_ops_nn=137205.224 ms, Fconv=133754.284 ms, difference=3450.940 ms (2.515%), Fconv/conv3d_ops_nn=0.975x
@@ -3886,7 +3886,7 @@ Matched pair 185: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=620, TFLOP/s=28.256, mean=0.384753 ms, total=238.546720 ms, 0.155% of total operation time
 -------
 Matched pair 186: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_003003_952842Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_003348_803597Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 40 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 40 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7086.699 ms, Fconv=3697.633 ms, speedup=1.917x
   Total operation time: conv3d_ops_nn=36681.463 ms, Fconv=33220.357 ms, speedup=1.104x
   Non-convolution remainder: conv3d_ops_nn=27470.968 ms, Fconv=27402.197 ms, difference=68.771 ms (0.250%), Fconv/conv3d_ops_nn=0.997x
@@ -3907,7 +3907,7 @@ Matched pair 186: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=180, TFLOP/s=28.304, mean=0.384109 ms, total=69.139620 ms, 0.208% of total operation time
 -------
 Matched pair 187: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_002959_682533Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_003414_450602Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 40 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 40 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10153.158 ms, Fconv=5392.617 ms, speedup=1.883x
   Total operation time: conv3d_ops_nn=54592.944 ms, Fconv=50186.505 ms, speedup=1.088x
   Non-convolution remainder: conv3d_ops_nn=41400.121 ms, Fconv=41755.467 ms, difference=355.346 ms (0.851%), Fconv/conv3d_ops_nn=1.009x
@@ -3928,7 +3928,7 @@ Matched pair 187: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=260, TFLOP/s=28.518, mean=0.381219 ms, total=99.116920 ms, 0.197% of total operation time
 -------
 Matched pair 188: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_002611_876043Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_003126_800929Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 40 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 40 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16271.188 ms, Fconv=8780.520 ms, speedup=1.853x
   Total operation time: conv3d_ops_nn=97890.423 ms, Fconv=89971.896 ms, speedup=1.088x
   Non-convolution remainder: conv3d_ops_nn=76759.643 ms, Fconv=76321.602 ms, difference=438.041 ms (0.571%), Fconv/conv3d_ops_nn=0.994x
@@ -3949,7 +3949,7 @@ Matched pair 188: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=420, TFLOP/s=28.591, mean=0.380244 ms, total=159.702480 ms, 0.178% of total operation time
 -------
 Matched pair 189: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_004700_487426Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_005436_753039Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 50 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 50 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=23945.961 ms, Fconv=13035.043 ms, speedup=1.837x
   Total operation time: conv3d_ops_nn=196483.778 ms, Fconv=187037.819 ms, speedup=1.051x
   Non-convolution remainder: conv3d_ops_nn=165392.700 ms, Fconv=166862.747 ms, difference=1470.046 ms (0.881%), Fconv/conv3d_ops_nn=1.009x
@@ -3970,7 +3970,7 @@ Matched pair 189: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=620, TFLOP/s=28.240, mean=0.384979 ms, total=238.686780 ms, 0.128% of total operation time
 -------
 Matched pair 190: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_001808_236028Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_002213_064849Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 50 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7086.965 ms, Fconv=3705.845 ms, speedup=1.912x
   Total operation time: conv3d_ops_nn=42557.541 ms, Fconv=38978.584 ms, speedup=1.092x
   Non-convolution remainder: conv3d_ops_nn=33351.944 ms, Fconv=33147.565 ms, difference=204.379 ms (0.613%), Fconv/conv3d_ops_nn=0.994x
@@ -3991,7 +3991,7 @@ Matched pair 190: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=180, TFLOP/s=28.059, mean=0.387450 ms, total=69.741080 ms, 0.179% of total operation time
 -------
 Matched pair 191: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_004244_354417Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_004718_254187Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 50 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10151.526 ms, Fconv=5397.674 ms, speedup=1.881x
   Total operation time: conv3d_ops_nn=63833.637 ms, Fconv=58738.704 ms, speedup=1.087x
   Non-convolution remainder: conv3d_ops_nn=50647.636 ms, Fconv=50303.429 ms, difference=344.207 ms (0.680%), Fconv/conv3d_ops_nn=0.993x
@@ -4012,7 +4012,7 @@ Matched pair 191: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=260, TFLOP/s=28.311, mean=0.384009 ms, total=99.842420 ms, 0.170% of total operation time
 -------
 Matched pair 192: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261026_002748_347426Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261026_003334_417226Z
-  Wan2.2-TI2V-5B-Diffusers | 768x576 | 50 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 768x576 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=16280.280 ms, Fconv=8784.425 ms, speedup=1.853x
   Total operation time: conv3d_ops_nn=114765.313 ms, Fconv=106842.306 ms, speedup=1.074x
   Non-convolution remainder: conv3d_ops_nn=93629.171 ms, Fconv=93189.462 ms, difference=439.709 ms (0.470%), Fconv/conv3d_ops_nn=0.995x
@@ -4033,7 +4033,7 @@ Matched pair 192: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=420, TFLOP/s=28.185, mean=0.385730 ms, total=162.006440 ms, 0.152% of total operation time
 -------
 Matched pair 193: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_232037_389132Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_232700_452017Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 30 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 30 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=25420.339 ms, Fconv=12329.148 ms, speedup=2.062x
   Total operation time: conv3d_ops_nn=130313.256 ms, Fconv=115788.921 ms, speedup=1.125x
   Non-convolution remainder: conv3d_ops_nn=94964.878 ms, Fconv=93533.932 ms, difference=1430.946 ms (1.507%), Fconv/conv3d_ops_nn=0.985x
@@ -4054,7 +4054,7 @@ Matched pair 193: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=620, TFLOP/s=10.529, mean=0.344185 ms, total=213.394500 ms, 0.184% of total operation time
 -------
 Matched pair 194: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_231023_579854Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_231408_295485Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 30 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 30 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7496.347 ms, Fconv=3509.578 ms, speedup=2.136x
   Total operation time: conv3d_ops_nn=29955.551 ms, Fconv=25872.092 ms, speedup=1.158x
   Non-convolution remainder: conv3d_ops_nn=19502.876 ms, Fconv=19405.986 ms, difference=96.890 ms (0.497%), Fconv/conv3d_ops_nn=0.995x
@@ -4075,7 +4075,7 @@ Matched pair 194: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=180, TFLOP/s=10.501, mean=0.345112 ms, total=62.120100 ms, 0.240% of total operation time
 -------
 Matched pair 195: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_230759_563937Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_231204_313452Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 30 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 30 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10751.658 ms, Fconv=5107.296 ms, speedup=2.105x
   Total operation time: conv3d_ops_nn=45127.867 ms, Fconv=39048.646 ms, speedup=1.156x
   Non-convolution remainder: conv3d_ops_nn=30152.901 ms, Fconv=29720.314 ms, difference=432.588 ms (1.435%), Fconv/conv3d_ops_nn=0.986x
@@ -4096,7 +4096,7 @@ Matched pair 195: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=260, TFLOP/s=10.465, mean=0.346269 ms, total=90.029960 ms, 0.231% of total operation time
 -------
 Matched pair 196: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_233336_734492Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_233836_619890Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 30 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 30 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17263.401 ms, Fconv=8315.193 ms, speedup=2.076x
   Total operation time: conv3d_ops_nn=79048.025 ms, Fconv=70479.694 ms, speedup=1.122x
   Non-convolution remainder: conv3d_ops_nn=55041.606 ms, Fconv=55409.192 ms, difference=367.586 ms (0.663%), Fconv/conv3d_ops_nn=1.007x
@@ -4117,7 +4117,7 @@ Matched pair 196: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=420, TFLOP/s=10.633, mean=0.340818 ms, total=143.143400 ms, 0.203% of total operation time
 -------
 Matched pair 197: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_232650_896064Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_233350_014275Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 40 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 40 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=25400.757 ms, Fconv=12336.115 ms, speedup=2.059x
   Total operation time: conv3d_ops_nn=154721.833 ms, Fconv=141796.614 ms, speedup=1.091x
   Non-convolution remainder: conv3d_ops_nn=119397.762 ms, Fconv=119535.258 ms, difference=137.496 ms (0.115%), Fconv/conv3d_ops_nn=1.001x
@@ -4138,7 +4138,7 @@ Matched pair 197: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=620, TFLOP/s=10.569, mean=0.342874 ms, total=212.581800 ms, 0.150% of total operation time
 -------
 Matched pair 198: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_232552_169673Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_232942_889216Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 40 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 40 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7505.010 ms, Fconv=3509.455 ms, speedup=2.139x
   Total operation time: conv3d_ops_nn=35023.945 ms, Fconv=30950.275 ms, speedup=1.132x
   Non-convolution remainder: conv3d_ops_nn=24559.035 ms, Fconv=24482.065 ms, difference=76.971 ms (0.313%), Fconv/conv3d_ops_nn=0.997x
@@ -4159,7 +4159,7 @@ Matched pair 198: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=180, TFLOP/s=10.741, mean=0.337382 ms, total=60.728720 ms, 0.196% of total operation time
 -------
 Matched pair 199: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_231154_651940Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_231626_502200Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 40 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 40 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10757.564 ms, Fconv=5106.512 ms, speedup=2.107x
   Total operation time: conv3d_ops_nn=53112.872 ms, Fconv=46897.953 ms, speedup=1.133x
   Non-convolution remainder: conv3d_ops_nn=38131.772 ms, Fconv=37559.342 ms, difference=572.430 ms (1.501%), Fconv/conv3d_ops_nn=0.985x
@@ -4180,7 +4180,7 @@ Matched pair 199: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=260, TFLOP/s=10.618, mean=0.341294 ms, total=88.736560 ms, 0.189% of total operation time
 -------
 Matched pair 200: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_233221_112918Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_233756_069367Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 40 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 40 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17271.482 ms, Fconv=8308.685 ms, speedup=2.079x
   Total operation time: conv3d_ops_nn=94148.198 ms, Fconv=85033.104 ms, speedup=1.107x
   Non-convolution remainder: conv3d_ops_nn=70119.441 ms, Fconv=69967.595 ms, difference=151.846 ms (0.217%), Fconv/conv3d_ops_nn=0.998x
@@ -4201,7 +4201,7 @@ Matched pair 200: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=420, TFLOP/s=10.612, mean=0.341489 ms, total=143.425580 ms, 0.169% of total operation time
 -------
 Matched pair 201: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_234319_482191Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_235056_673324Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 50 steps | 121 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 50 steps | 121 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=25415.298 ms, Fconv=12328.283 ms, speedup=2.062x
   Total operation time: conv3d_ops_nn=186310.264 ms, Fconv=171064.892 ms, speedup=1.089x
   Non-convolution remainder: conv3d_ops_nn=150991.678 ms, Fconv=148807.855 ms, difference=2183.823 ms (1.446%), Fconv/conv3d_ops_nn=0.986x
@@ -4222,7 +4222,7 @@ Matched pair 201: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=620, TFLOP/s=10.663, mean=0.339865 ms, total=210.716440 ms, 0.123% of total operation time
 -------
 Matched pair 202: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_232402_320231Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_232814_204034Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 50 steps | 33 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 50 steps | 33 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=7501.184 ms, Fconv=3502.882 ms, speedup=2.141x
   Total operation time: conv3d_ops_nn=40032.908 ms, Fconv=36011.402 ms, speedup=1.112x
   Non-convolution remainder: conv3d_ops_nn=29573.735 ms, Fconv=29555.296 ms, difference=18.439 ms (0.062%), Fconv/conv3d_ops_nn=0.999x
@@ -4243,7 +4243,7 @@ Matched pair 202: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=180, TFLOP/s=10.729, mean=0.337756 ms, total=60.796080 ms, 0.169% of total operation time
 -------
 Matched pair 203: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_231737_016369Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_232217_995541Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 50 steps | 49 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 50 steps | 49 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=10751.767 ms, Fconv=5107.686 ms, speedup=2.105x
   Total operation time: conv3d_ops_nn=60738.490 ms, Fconv=55019.130 ms, speedup=1.104x
   Non-convolution remainder: conv3d_ops_nn=45771.306 ms, Fconv=45680.645 ms, difference=90.661 ms (0.198%), Fconv/conv3d_ops_nn=0.998x
@@ -4264,7 +4264,7 @@ Matched pair 203: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_con
        fconv : calls=260, TFLOP/s=10.673, mean=0.339552 ms, total=88.283520 ms, 0.160% of total operation time
 -------
 Matched pair 204: conv3d_ops_nn: /workspace/multimodal-profiling/experiments_conv3d_ops_nn/20261025_231606_109077Z Fconv: /workspace/multimodal-profiling/experiments_1c4bd98f7376/20261025_232206_138490Z
-  Wan2.2-TI2V-5B-Diffusers | 832x480 | 50 steps | 81 frames
+  Wan2.2-TI2V-5B-Diffusers | 832x480 | 50 steps | 81 frames | VAE dtype: FP32
   Matched convolution time: conv3d_ops_nn=17263.498 ms, Fconv=8311.897 ms, speedup=2.077x
   Total operation time: conv3d_ops_nn=108677.898 ms, Fconv=100102.923 ms, speedup=1.086x
   Non-convolution remainder: conv3d_ops_nn=84662.182 ms, Fconv=85028.616 ms, difference=366.434 ms (0.431%), Fconv/conv3d_ops_nn=1.004x
