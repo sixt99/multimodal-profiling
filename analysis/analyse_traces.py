@@ -714,7 +714,7 @@ def write_shapes_snapshot(
     dtypes: tuple[str, ...],
     base_path: Path,
 ) -> None:
-    """Atomically refresh the shape CSVs with results available so far."""
+    """Atomically refresh CSVs only for dtypes with shapes available so far."""
     for dtype in dtypes:
         if combined_df.empty:
             shapes = pd.DataFrame(columns=SHAPE_COLUMNS)
@@ -731,6 +731,9 @@ def write_shapes_snapshot(
                 if not dtype_df.empty
                 else pd.DataFrame(columns=SHAPE_COLUMNS)
             )
+
+        if shapes.empty:
+            continue
 
         output_path = dtype_output_path(base_path, dtype)
         output_path.parent.mkdir(parents=True, exist_ok=True)
