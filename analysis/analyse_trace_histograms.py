@@ -48,6 +48,7 @@ def parse_args() -> argparse.Namespace:
             "a dotted path or an unqualified field name. Repeat for AND queries."
         ),
     )
+    traces.add_sweep_fallback_arguments(parser)
     args = parser.parse_args()
     if args.bins <= 0:
         parser.error("--bins must be a positive integer")
@@ -77,6 +78,17 @@ def aggregate_shape_throughput(combined_df):
     return grouped
 
 
+def group_fallback_throughput(shapes):
+    grouped = []
+    for kernel, backend in zip(traces.SUPPORTED_KERNELS, ("conv3d_ops_nn", "fconv")):
+        throughput = f"{backend}_tflops"
+        measurements = shapes.loc[shapes[throughput].notna(), ["shape", "has_bias", throughput]]
+        grouped.append(measurements.rename(columns={
+            "shape": traces.GROUP_COL, "has_bias": traces.BIAS_COL, throughput: "tflops",
+        }).assign(**{traces.KERNEL_COL: kernel}))
+    return traces.pd.concat(grouped, ignore_index=True)
+
+
 def paired_speedups(grouped):
     throughput_by_kernel = grouped.pivot(
         index=[traces.GROUP_COL, traces.BIAS_COL],
@@ -99,7 +111,9 @@ def max_normalized_weights(values, bins):
     return traces.np.full(values.size, 1.0 / max_count)
 
 
-def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
+def plot_histograms(
+    grouped, output_path: Path, bins: int, dtype: str, sweep_count: int = 0,
+) -> None:
     dtype_label = traces.dtype_display_name(dtype)
     figure, (throughput_axis, speedup_axis) = traces.plt.subplots(
         2,
@@ -130,6 +144,7 @@ def plot_histograms(grouped, output_path: Path, bins: int, dtype: str) -> None:
 
     throughput_axis.set_title(
         f"{dtype_label} combined per-shape throughput distribution"
+        + (f" ({sweep_count} sweep measurements)" if sweep_count else "")
     )
     throughput_axis.set_xlabel("Combined throughput (TFLOP/s)")
     throughput_axis.set_ylabel("Normalized occurrence (maximum = 1)")
@@ -198,12 +213,14 @@ def main() -> int:
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
         return 2
-    output_base_path = (
-        args.output.expanduser().resolve()
-        if args.output
-        else results_dir(experiments_dir)
-        / "trace_histograms.png"
-    )
+    output_dir = results_dir(experiments_dir)
+    try:
+        sweeps = traces.load_sweep_fallbacks(
+            output_dir, dtypes, args.sweep_fallback, args.no_sweep_fallback,
+        )
+    except (OSError, ValueError, KeyError) as error:
+        print(error, file=sys.stderr)
+        return 2
 
     paths = discover_files(
         roots,
@@ -232,15 +249,31 @@ def main() -> int:
     print(f"Loaded {len(summaries)} qualifying trace file(s)")
     for dtype in dtypes:
         dtype_df = combined_df[combined_df[traces.DTYPE_COL] == dtype]
-        if dtype_df.empty:
-            print(
-                f"Skipping {traces.dtype_display_name(dtype)}: no qualifying "
-                f"{' or '.join(traces.SUPPORTED_KERNELS)} rows"
-            )
+        sweep_count = 0
+        filename = "trace_histograms.png"
+        if dtype in sweeps:
+            try:
+                shapes = traces.with_sweep_fallback(
+                    traces.trace_shape_performance(dtype_df, dtype), sweeps[dtype], dtype,
+                )
+            except (OSError, ValueError, KeyError) as error:
+                print(error, file=sys.stderr)
+                return 2
+            grouped = group_fallback_throughput(shapes)
+            sweep_count = int(shapes[["conv3d_ops_nn_source", "fconv_source"]].eq("sweep").sum().sum())
+            filename = "trace_histograms_with_sweep.png"
+        elif not dtype_df.empty:
+            grouped = aggregate_shape_throughput(dtype_df)
+        else:
+            grouped = traces.pd.DataFrame()
+
+        if grouped.empty:
+            print(f"Skipping {traces.dtype_display_name(dtype)}: no qualifying convolution measurements")
             continue
-        grouped = aggregate_shape_throughput(dtype_df)
-        output_path = traces.dtype_output_path(output_base_path, dtype)
-        plot_histograms(grouped, output_path, args.bins, dtype)
+
+        output_base = args.output.expanduser().resolve() if args.output else output_dir / filename
+        output_path = traces.dtype_output_path(output_base, dtype)
+        plot_histograms(grouped, output_path, args.bins, dtype, sweep_count)
 
     traces.plt.close("all")
     return 0

@@ -114,6 +114,18 @@ CSV_COLUMNS = {
 }
 
 
+def add_sweep_fallback_arguments(parser: argparse.ArgumentParser) -> None:
+    fallback = parser.add_mutually_exclusive_group()
+    fallback.add_argument(
+        "--sweep-fallback", type=Path, metavar="CSV",
+        help="Override the matching fconv_sweep/shapes_<DTYPE>.csv used for missing trace timings.",
+    )
+    fallback.add_argument(
+        "--no-sweep-fallback", action="store_true",
+        help="Use only trace measurements.",
+    )
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Compare conv3d_ops_nn and Fconv convolution throughput.")
     parser.add_argument(
@@ -147,15 +159,7 @@ def parse_args() -> argparse.Namespace:
             "a dotted path or an unqualified field name. Repeat for AND queries."
         ),
     )
-    fallback = parser.add_mutually_exclusive_group()
-    fallback.add_argument(
-        "--sweep-fallback", type=Path, metavar="CSV",
-        help="Override the matching fconv_sweep/shapes_<DTYPE>.csv used for missing trace timings.",
-    )
-    fallback.add_argument(
-        "--no-sweep-fallback", action="store_true",
-        help="Use only trace measurements.",
-    )
+    add_sweep_fallback_arguments(parser)
     parser.add_argument(
         "--trace-shapes-csv", type=Path, metavar="CSV",
         help="Use an existing trace shape CSV instead of raw traces.",
@@ -903,6 +907,22 @@ def plot_shape_performance(
     print(f"Saved plot: {output_path}")
 
 
+def load_sweep_fallbacks(
+    directory: Path, dtypes: tuple[str, ...], override: Path | None, disabled: bool,
+) -> dict[str, pd.DataFrame]:
+    if disabled:
+        return {}
+    if override is not None:
+        sweep = pd.read_csv(override.expanduser())
+        return {dtype: sweep for dtype in dtypes if sweep["dtype"].eq(dtype_display_name(dtype)).any()}
+    sweeps = {}
+    for dtype in dtypes:
+        path = dtype_output_path(directory / "fconv_sweep" / "shapes.csv", dtype)
+        if path.is_file():
+            sweeps[dtype] = pd.read_csv(path)
+    return sweeps
+
+
 def with_sweep_fallback(traces: pd.DataFrame, sweep: pd.DataFrame, dtype: str) -> pd.DataFrame:
     keys = ["dtype", "shape", "has_bias"]
     intensity = "arithmetic_intensity"
@@ -978,16 +998,8 @@ def main() -> int:
     )
     fallback_plot = args.output or fallback_dir / "trace_analysis_with_sweep.png"
     fallback_shapes = args.shapes_csv if isinstance(args.shapes_csv, Path) else None
-    sweeps = {}
     try:
-        if args.sweep_fallback:
-            sweep = pd.read_csv(args.sweep_fallback)
-            sweeps = {dtype: sweep for dtype in dtypes if sweep["dtype"].eq(dtype_display_name(dtype)).any()}
-        elif not args.no_sweep_fallback:
-            for dtype in dtypes:
-                path = dtype_output_path(fallback_dir / "fconv_sweep" / "shapes.csv", dtype)
-                if path.is_file():
-                    sweeps[dtype] = pd.read_csv(path)
+        sweeps = load_sweep_fallbacks(fallback_dir, dtypes, args.sweep_fallback, args.no_sweep_fallback)
         if args.trace_shapes_csv:
             traces = pd.read_csv(args.trace_shapes_csv)
             for dtype in dtypes:
