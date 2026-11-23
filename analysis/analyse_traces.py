@@ -131,7 +131,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--shapes-csv", nargs="?", type=Path, const=True, default=True, metavar="PATH",
-        help="Shape CSV path (default: results_<label>/shapes_<DTYPE>.csv).",
+        help="Shape CSV path. In fallback mode, an explicit path exports the merged measurements.",
     )
     parser.add_argument(
         "--limit", type=int, metavar="N",
@@ -147,7 +147,25 @@ def parse_args() -> argparse.Namespace:
             "a dotted path or an unqualified field name. Repeat for AND queries."
         ),
     )
+    fallback = parser.add_mutually_exclusive_group()
+    fallback.add_argument(
+        "--sweep-fallback", type=Path, metavar="CSV",
+        help="Override the matching fconv_sweep/shapes_<DTYPE>.csv used for missing trace timings.",
+    )
+    fallback.add_argument(
+        "--no-sweep-fallback", action="store_true",
+        help="Use only trace measurements.",
+    )
+    parser.add_argument(
+        "--trace-shapes-csv", type=Path, metavar="CSV",
+        help="Use an existing trace shape CSV instead of raw traces.",
+    )
     args = parser.parse_args()
+    if args.trace_shapes_csv and (
+        args.query or args.limit is not None
+        or args.fconv_experiments_dir or args.conv3d_ops_nn_experiments_dir
+    ):
+        parser.error("--trace-shapes-csv replaces raw trace inputs")
     if args.limit is not None and args.limit <= 0:
         parser.error("--limit must be a positive integer")
     return args
@@ -721,13 +739,7 @@ def write_shapes_snapshot(
         else:
             dtype_df = combined_df[combined_df[DTYPE_COL] == dtype]
             shapes = (
-                shape_performance(
-                    grouped_throughput(dtype_df),
-                    dtype,
-                    dtype_df.groupby(GROUP_COL, sort=False)[INTENSITY_COL]
-                    .first()
-                    .to_dict(),
-                )
+                trace_shape_performance(dtype_df, dtype)
                 if not dtype_df.empty
                 else pd.DataFrame(columns=SHAPE_COLUMNS)
             )
@@ -751,20 +763,22 @@ def plot_merged_trace(
     output_path: Path,
     dtype: str,
 ) -> None:
-    grouped = grouped_throughput(combined_df)
-    shape_order = (
-        combined_df.groupby(GROUP_COL, sort=False)
-        .agg(
-            {
-                INTENSITY_COL: "first",
-                KERNEL_VOLUME_COL: "first",
-                REDUCTION_SIZE_COL: "first",
-                "flops": "first",
-            }
-        )
+    plot_shape_performance(trace_shape_performance(combined_df, dtype), trace_count, output_path, dtype)
+
+
+def trace_shape_performance(frame: pd.DataFrame, dtype: str) -> pd.DataFrame:
+    if frame.empty:
+        return pd.DataFrame(columns=SHAPE_COLUMNS)
+    return shape_performance(
+        grouped_throughput(frame), dtype,
+        frame.groupby(GROUP_COL, sort=False)[INTENSITY_COL].first().to_dict(),
     )
-    shape_intensities = shape_order[INTENSITY_COL].to_dict()
-    intensity_values = np.asarray(list(shape_intensities.values()), dtype=float)
+
+
+def plot_shape_performance(
+    shapes: pd.DataFrame, trace_count: int | None, output_path: Path, dtype: str,
+) -> None:
+    intensity_values = shapes["arithmetic_intensity"].to_numpy(dtype=float)
     x_ticks, x_minimum, x_maximum = logarithmic_ticks(intensity_values)
     figure, (axis, speedup_axis) = plt.subplots(
         2,
@@ -774,21 +788,31 @@ def plot_merged_trace(
         gridspec_kw={"height_ratios": [1, 1]},
     )
 
-    for kernel in SUPPORTED_KERNELS:
-        rows = grouped[grouped[KERNEL_COL] == kernel]
+    for kernel, backend in zip(SUPPORTED_KERNELS, ("conv3d_ops_nn", "fconv")):
+        throughput = f"{backend}_tflops"
+        rows = shapes.loc[shapes[throughput].gt(0)]
         if rows.empty:
             continue
         style = KERNEL_STYLES[kernel]
-        axis.scatter(
-            rows[GROUP_COL].map(shape_intensities),
-            rows["tflops"],
-            s=MARKERSIZE * 3,
-            color=style["color"],
-            marker=style["marker"],
-            alpha=POINT_ALPHA,
-            label=f"{KERNEL_DISPLAY_NAMES[kernel]} ({len(rows)} points)",
-            zorder=5,
-        )
+        source = f"{backend}_source"
+        sweep_count = int(rows[source].eq("sweep").sum()) if source in rows else 0
+        for fallback in (False, True):
+            if fallback and not sweep_count:
+                continue
+            points = rows.loc[rows[source].eq("sweep").eq(fallback)] if sweep_count else rows
+            if points.empty:
+                continue
+            origin = (" sweep" if fallback else " trace") if source in rows else ""
+            axis.scatter(
+                points["arithmetic_intensity"],
+                points[throughput],
+                s=MARKERSIZE * 3,
+                color=style["color"],
+                marker="x" if fallback else style["marker"],
+                alpha=POINT_ALPHA,
+                label=f"{KERNEL_DISPLAY_NAMES[kernel]} ({len(points)}{origin} points)",
+                zorder=5,
+            )
 
     axis.set_ylabel("Throughput (TFLOP/s)")
     axis.grid(
@@ -802,11 +826,13 @@ def plot_merged_trace(
     )
     axis.minorticks_off()
     dtype_label = dtype_display_name(dtype)
-    trace_label = "trace file" if trace_count == 1 else "trace files"
-    axis.set_title(
-        f"{dtype_label} ops-nn (red circles) and Fconv (green triangles); "
-        f"independent shape sets across {trace_count} {trace_label}"
-    )
+    title = f"{dtype_label} ops-nn and Fconv"
+    if trace_count is not None:
+        trace_label = "trace file" if trace_count == 1 else "trace files"
+        title += f" across {trace_count} {trace_label}"
+    if "fconv_source" in shapes:
+        title += " with standalone sweep fallback"
+    axis.set_title(title)
     peak_mode, peak_tflops = MMAD_PEAKS[dtype]
     axis.axhline(
         peak_tflops,
@@ -818,24 +844,19 @@ def plot_merged_trace(
     )
     axis.legend(loc="upper left", markerscale=4)
 
-    paired = shape_performance(grouped, dtype, shape_intensities).dropna(
-        subset=["conv3d_ops_nn_tflops", "fconv_tflops", "speedup"]
-    )
-    positive_speedups = paired[
-        np.isfinite(paired["speedup"]) & (paired["speedup"] > 0)
-    ]
-    if not positive_speedups.empty:
+    positive_speedups = shapes.loc[np.isfinite(shapes["speedup"]) & shapes["speedup"].gt(0)]
+    fallback_pairs = pd.Series(False, index=positive_speedups.index)
+    if "fconv_source" in shapes:
+        fallback_pairs = positive_speedups[["conv3d_ops_nn_source", "fconv_source"]].eq("sweep").any(axis=1)
+    for fallback in (False, True):
+        points = positive_speedups.loc[fallback_pairs.eq(fallback)]
+        if points.empty:
+            continue
+        origin = " with sweep data" if fallback else ""
         speedup_axis.scatter(
-            positive_speedups["shape"].map(shape_intensities),
-            positive_speedups["speedup"],
-            s=MARKERSIZE * 3,
-            color="blue",
-            marker="o",
-            alpha=POINT_ALPHA,
-            label=(
-                "Fconv / ops-nn "
-                f"({len(positive_speedups)} paired points)"
-            ),
+            points["arithmetic_intensity"], points["speedup"],
+            s=MARKERSIZE * 3, color="blue", marker="x" if fallback else "o",
+            alpha=POINT_ALPHA, label=f"Fconv / ops-nn ({len(points)} paired points{origin})",
             zorder=5,
         )
 
@@ -882,6 +903,67 @@ def plot_merged_trace(
     print(f"Saved plot: {output_path}")
 
 
+def with_sweep_fallback(traces: pd.DataFrame, sweep: pd.DataFrame, dtype: str) -> pd.DataFrame:
+    keys = ["dtype", "shape", "has_bias"]
+    intensity = "arithmetic_intensity"
+    backends = ("conv3d_ops_nn", "fconv")
+    metrics = [f"{backend}_{metric}" for backend in backends for metric in ("tflops", "time_us")]
+    frames = []
+    for name, source in (("trace", traces), ("sweep", sweep)):
+        missing = set(keys + [intensity]) - set(source.columns)
+        if missing:
+            raise ValueError(f"{name} CSV missing columns: {', '.join(sorted(missing))}")
+        source = source.loc[source["dtype"].eq(dtype_display_name(dtype))].copy()
+        source["shape"] = source["shape"].map(
+            lambda shape: csv_shape(shape) if "(" in shape else " ".join(shape.split())
+        )
+        source["has_bias"] = source["has_bias"].astype(str).str.strip().str.lower()
+        if not source["has_bias"].isin(["true", "false"]).all():
+            raise ValueError(f"{name} CSV contains an invalid has_bias value")
+        source["has_bias"] = source["has_bias"].eq("true")
+        source = source.reindex(columns=keys + [intensity] + metrics)
+        for column in [intensity] + metrics:
+            values = pd.to_numeric(source[column], errors="coerce")
+            source[column] = values.where(np.isfinite(values) & values.gt(0))
+        for backend in backends:
+            columns = [f"{backend}_tflops", f"{backend}_time_us"]
+            source.loc[source[columns].isna().any(axis=1), columns] = np.nan
+        frames.append(source.set_index(keys))
+
+    trace, benchmark = frames
+    if not trace.index.is_unique:
+        raise ValueError("Trace CSV must contain one aggregate per dtype, shape, and bias")
+    averaged = benchmark.groupby(level=keys, sort=False).mean()
+    result = trace.combine_first(averaged)
+    for backend in backends:
+        timing = f"{backend}_time_us"
+        from_trace = trace[timing].reindex(result.index).notna()
+        result[f"{backend}_source"] = np.where(
+            from_trace, "trace", np.where(result[timing].notna(), "sweep", "")
+        )
+    result["speedup"] = result["fconv_tflops"] / result["conv3d_ops_nn_tflops"]
+    result = result.dropna(subset=[f"{backend}_time_us" for backend in backends], how="all")
+    return result.reset_index().sort_values(intensity, ascending=False, ignore_index=True)
+
+
+def save_fallback_analysis(
+    traces: pd.DataFrame, sweep: pd.DataFrame, dtype: str, trace_count: int | None,
+    output_base: Path, shapes_base: Path | None,
+) -> None:
+    shapes = with_sweep_fallback(traces, sweep, dtype)
+    if shapes.empty:
+        return
+    plot_shape_performance(shapes, trace_count, dtype_output_path(output_base, dtype), dtype)
+    if shapes_base is None:
+        return
+    path = dtype_output_path(shapes_base, dtype)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.tmp")
+    shapes.to_csv(temporary, index=False, na_rep="")
+    temporary.replace(path)
+    print(f"Saved shapes: {path}")
+
+
 def main() -> int:
     args = parse_args()
     try:
@@ -891,6 +973,38 @@ def main() -> int:
         return 2
     dtypes = selected_dtypes(args.dtype)
     experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
+    fallback_dir = (
+        args.trace_shapes_csv.resolve().parent if args.trace_shapes_csv else results_dir(experiments_dir)
+    )
+    fallback_plot = args.output or fallback_dir / "trace_analysis_with_sweep.png"
+    fallback_shapes = args.shapes_csv if isinstance(args.shapes_csv, Path) else None
+    sweeps = {}
+    try:
+        if args.sweep_fallback:
+            sweep = pd.read_csv(args.sweep_fallback)
+            sweeps = {dtype: sweep for dtype in dtypes if sweep["dtype"].eq(dtype_display_name(dtype)).any()}
+        elif not args.no_sweep_fallback:
+            for dtype in dtypes:
+                path = dtype_output_path(fallback_dir / "fconv_sweep" / "shapes.csv", dtype)
+                if path.is_file():
+                    sweeps[dtype] = pd.read_csv(path)
+        if args.trace_shapes_csv:
+            traces = pd.read_csv(args.trace_shapes_csv)
+            for dtype in dtypes:
+                shapes = traces.loc[traces["dtype"].eq(dtype_display_name(dtype))]
+                if shapes.empty:
+                    continue
+                if dtype in sweeps:
+                    save_fallback_analysis(shapes, sweeps[dtype], dtype, None, fallback_plot, fallback_shapes)
+                else:
+                    plot_base = args.output or fallback_dir / "trace_analysis.png"
+                    plot_shape_performance(shapes, None, dtype_output_path(plot_base, dtype), dtype)
+            plt.close("all")
+            return 0
+    except (OSError, ValueError, KeyError) as error:
+        print(error, file=sys.stderr)
+        return 2
+
     try:
         roots = analysis_roots(experiments_dir, args.conv3d_ops_nn_experiments_dir)
     except FileNotFoundError as error:
@@ -901,7 +1015,7 @@ def main() -> int:
         if args.output
         else results_dir(experiments_dir) / "trace_analysis.png"
     )
-    if args.shapes_csv is True:
+    if args.shapes_csv is True or sweeps:
         shapes_base_path = results_dir(experiments_dir) / "shapes.csv"
     else:
         shapes_base_path = (
@@ -953,6 +1067,16 @@ def main() -> int:
 
     for dtype in dtypes:
         dtype_df = combined_df[combined_df[DTYPE_COL] == dtype]
+        if dtype in sweeps:
+            trace_count = dtype_df["trace"].nunique() if not dtype_df.empty else 0
+            try:
+                save_fallback_analysis(
+                    trace_shape_performance(dtype_df, dtype), sweeps[dtype], dtype,
+                    trace_count, fallback_plot, fallback_shapes,
+                )
+            except (OSError, ValueError) as error:
+                print(error, file=sys.stderr)
+                return 2
         if dtype_df.empty:
             print(
                 f"Skipping {dtype_display_name(dtype)}: no qualifying "
@@ -969,7 +1093,8 @@ def main() -> int:
         print(f"Saved summary: {summary_path}")
 
         output_path = dtype_output_path(output_base_path, dtype)
-        plot_merged_trace(dtype_df, len(trace_names), output_path, dtype)
+        if dtype not in sweeps:
+            plot_merged_trace(dtype_df, len(trace_names), output_path, dtype)
 
         if shapes_base_path is not None:
             shapes_path = dtype_output_path(
