@@ -78,8 +78,8 @@ class TraceBiasIntegrationTests(unittest.TestCase):
             self.assertEqual(speedup.get_xlabel(),
                              'Arithmetic intensity (FLOPs / tensor element moved)')
             self.assertEqual([text.get_text() for text in main.get_legend().get_texts()],
-                             ['ops-nn (4 points)', 'Fconv (4 points)',
-                              'HF32 MMAD limit (135.058 TFLOP/s)'])
+                             ['ops-nn (4 points)', 'Fconv (4 points)'])
+            self.assertEqual(main.texts[0].get_text(), 'HF32 MMAD limit (135.058 TFLOP/s)')
             self.assertEqual(main.lines[0].get_ydata()[0], 135.058)
             self.assertEqual(main.lines[0].get_color(), 'red')
             self.assertEqual(main.lines[0].get_linestyle(), '--')

@@ -83,15 +83,15 @@ python3 analysis/analyse_traces.py --dtype BF16 \
 ```
 
 To process raw runs, use the experiment-directory arguments above.
-The fallback plot uses `_with_sweep` in its filename and
-marks sweep-backed points with crosses. Pass `--shapes-csv PATH` explicitly to
-export the fallback values and each backend's measurement source. Standard
+The scatter plot is saved as `trace_analysis_<DTYPE>.png`. Pass
+`--shapes-csv PATH` explicitly to export the fallback values and each
+backend's measurement source. Standard
 shape CSVs and convolution-share reports from raw runs use trace data.
 
 Throughput and speedup histograms use the same automatic sweep fallback.
 Run `python3 analysis/analyse_trace_histograms.py --fconv-experiments-dir experiments_COMMIT`.
-When a matching sweep CSV is available, the histogram filename includes
-`_with_sweep`. Use `--no-sweep-fallback` for trace-only histograms.
+The histogram is saved as `trace_histograms_<DTYPE>.png`. Use
+`--no-sweep-fallback` for trace-only histograms.
 
 ## Convolution benchmarks
 

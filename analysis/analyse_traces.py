@@ -798,25 +798,12 @@ def plot_shape_performance(
         if rows.empty:
             continue
         style = KERNEL_STYLES[kernel]
-        source = f"{backend}_source"
-        sweep_count = int(rows[source].eq("sweep").sum()) if source in rows else 0
-        for fallback in (False, True):
-            if fallback and not sweep_count:
-                continue
-            points = rows.loc[rows[source].eq("sweep").eq(fallback)] if sweep_count else rows
-            if points.empty:
-                continue
-            origin = (" sweep" if fallback else " trace") if source in rows else ""
-            axis.scatter(
-                points["arithmetic_intensity"],
-                points[throughput],
-                s=MARKERSIZE * 3,
-                color=style["color"],
-                marker="x" if fallback else style["marker"],
-                alpha=POINT_ALPHA,
-                label=f"{KERNEL_DISPLAY_NAMES[kernel]} ({len(points)}{origin} points)",
-                zorder=5,
-            )
+        axis.scatter(
+            rows["arithmetic_intensity"], rows[throughput],
+            s=MARKERSIZE * 3, color=style["color"], marker="o",
+            alpha=POINT_ALPHA, label=f"{KERNEL_DISPLAY_NAMES[kernel]} ({len(rows)} points)",
+            zorder=5,
+        )
 
     axis.set_ylabel("Throughput (TFLOP/s)")
     axis.grid(
@@ -834,8 +821,6 @@ def plot_shape_performance(
     if trace_count is not None:
         trace_label = "trace file" if trace_count == 1 else "trace files"
         title += f" across {trace_count} {trace_label}"
-    if "fconv_source" in shapes:
-        title += " with standalone sweep fallback"
     axis.set_title(title)
     peak_mode, peak_tflops = MMAD_PEAKS[dtype]
     axis.axhline(
@@ -843,24 +828,22 @@ def plot_shape_performance(
         color="red",
         linestyle="--",
         linewidth=1.5,
-        label=f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
         zorder=4,
     )
-    axis.legend(loc="upper left", markerscale=4)
+    axis.annotate(
+        f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
+        xy=(1, peak_tflops), xycoords=("axes fraction", "data"),
+        xytext=(-5, 4), textcoords="offset points", ha="right",
+    )
+    axis.legend(loc="upper left")
 
     positive_speedups = shapes.loc[np.isfinite(shapes["speedup"]) & shapes["speedup"].gt(0)]
-    fallback_pairs = pd.Series(False, index=positive_speedups.index)
-    if "fconv_source" in shapes:
-        fallback_pairs = positive_speedups[["conv3d_ops_nn_source", "fconv_source"]].eq("sweep").any(axis=1)
-    for fallback in (False, True):
-        points = positive_speedups.loc[fallback_pairs.eq(fallback)]
-        if points.empty:
-            continue
-        origin = " with sweep data" if fallback else ""
+    if not positive_speedups.empty:
         speedup_axis.scatter(
-            points["arithmetic_intensity"], points["speedup"],
-            s=MARKERSIZE * 3, color="blue", marker="x" if fallback else "o",
-            alpha=POINT_ALPHA, label=f"Fconv / ops-nn ({len(points)} paired points{origin})",
+            positive_speedups["arithmetic_intensity"], positive_speedups["speedup"],
+            s=MARKERSIZE * 3, color="blue", marker="o",
+            alpha=POINT_ALPHA,
+            label=f"Fconv / ops-nn ({len(positive_speedups)} paired points)",
             zorder=5,
         )
 
@@ -996,7 +979,7 @@ def main() -> int:
     fallback_dir = (
         args.trace_shapes_csv.resolve().parent if args.trace_shapes_csv else results_dir(experiments_dir)
     )
-    fallback_plot = args.output or fallback_dir / "trace_analysis_with_sweep.png"
+    plot_base = args.output or fallback_dir / "trace_analysis.png"
     fallback_shapes = args.shapes_csv if isinstance(args.shapes_csv, Path) else None
     try:
         sweeps = load_sweep_fallbacks(fallback_dir, dtypes, args.sweep_fallback, args.no_sweep_fallback)
@@ -1007,9 +990,8 @@ def main() -> int:
                 if shapes.empty:
                     continue
                 if dtype in sweeps:
-                    save_fallback_analysis(shapes, sweeps[dtype], dtype, None, fallback_plot, fallback_shapes)
+                    save_fallback_analysis(shapes, sweeps[dtype], dtype, None, plot_base, fallback_shapes)
                 else:
-                    plot_base = args.output or fallback_dir / "trace_analysis.png"
                     plot_shape_performance(shapes, None, dtype_output_path(plot_base, dtype), dtype)
             plt.close("all")
             return 0
@@ -1084,7 +1066,7 @@ def main() -> int:
             try:
                 save_fallback_analysis(
                     trace_shape_performance(dtype_df, dtype), sweeps[dtype], dtype,
-                    trace_count, fallback_plot, fallback_shapes,
+                    trace_count, plot_base, fallback_shapes,
                 )
             except (OSError, ValueError) as error:
                 print(error, file=sys.stderr)

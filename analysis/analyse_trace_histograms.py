@@ -112,7 +112,7 @@ def max_normalized_weights(values, bins):
 
 
 def plot_histograms(
-    grouped, output_path: Path, bins: int, dtype: str, sweep_count: int = 0,
+    grouped, output_path: Path, bins: int, dtype: str,
 ) -> None:
     dtype_label = traces.dtype_display_name(dtype)
     figure, (throughput_axis, speedup_axis) = traces.plt.subplots(
@@ -144,7 +144,6 @@ def plot_histograms(
 
     throughput_axis.set_title(
         f"{dtype_label} combined per-shape throughput distribution"
-        + (f" ({sweep_count} sweep measurements)" if sweep_count else "")
     )
     throughput_axis.set_xlabel("Combined throughput (TFLOP/s)")
     throughput_axis.set_ylabel("Normalized occurrence (maximum = 1)")
@@ -154,7 +153,11 @@ def plot_histograms(
         color="red",
         linestyle="--",
         linewidth=1.5,
-        label=f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
+    )
+    throughput_axis.annotate(
+        f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
+        xy=(peak_tflops, 1), xycoords=("data", "axes fraction"),
+        xytext=(-5, -5), textcoords="offset points", ha="right", va="top",
     )
     throughput_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
     throughput_axis.legend()
@@ -249,8 +252,6 @@ def main() -> int:
     print(f"Loaded {len(summaries)} qualifying trace file(s)")
     for dtype in dtypes:
         dtype_df = combined_df[combined_df[traces.DTYPE_COL] == dtype]
-        sweep_count = 0
-        filename = "trace_histograms.png"
         if dtype in sweeps:
             try:
                 shapes = traces.with_sweep_fallback(
@@ -260,8 +261,6 @@ def main() -> int:
                 print(error, file=sys.stderr)
                 return 2
             grouped = group_fallback_throughput(shapes)
-            sweep_count = int(shapes[["conv3d_ops_nn_source", "fconv_source"]].eq("sweep").sum().sum())
-            filename = "trace_histograms_with_sweep.png"
         elif not dtype_df.empty:
             grouped = aggregate_shape_throughput(dtype_df)
         else:
@@ -271,9 +270,9 @@ def main() -> int:
             print(f"Skipping {traces.dtype_display_name(dtype)}: no qualifying convolution measurements")
             continue
 
-        output_base = args.output.expanduser().resolve() if args.output else output_dir / filename
+        output_base = args.output.expanduser().resolve() if args.output else output_dir / "trace_histograms.png"
         output_path = traces.dtype_output_path(output_base, dtype)
-        plot_histograms(grouped, output_path, args.bins, dtype, sweep_count)
+        plot_histograms(grouped, output_path, args.bins, dtype)
 
     traces.plt.close("all")
     return 0
