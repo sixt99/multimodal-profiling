@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
+
 
 def clean_shape_string(value: object) -> str:
     return str(value).strip().strip('()"')
@@ -78,3 +81,33 @@ def convolution_has_bias(input_shapes: object, output_shapes: object) -> bool:
     if shape_integers(clean_shape_string(parts[2])) != [channels]:
         raise ValueError("bias must be a vector with one value per output channel")
     return True
+
+
+CONVOLUTION_SETTING_COLUMNS = (
+    "Stride", "Strides", "Dilation", "Dilations", "Groups",
+    "stride", "strides", "dilation", "dilations", "groups",
+)
+
+
+def in_trace_comparison_scope(
+    shape: str, row: Mapping[str, object] | None = None,
+) -> bool:
+    """Exclude non-unit settings when recorded or identifiable from shapes."""
+    if row is not None:
+        for column in CONVOLUTION_SETTING_COLUMNS:
+            setting = str(row.get(column, "")).strip()
+            if re.fullmatch(r"[\d.,\s()\[\]+-]+", setting):
+                if any(float(value) != 1 for value in re.findall(r"[+-]?\d+(?:\.\d+)?", setting)):
+                    return False
+
+    tensors = re.findall(r"\d+(?:\s*,\s*\d+){4}", shape)
+    if len(tensors) != 3:
+        return True
+    inputs, weights, outputs = map(shape_integers, tensors)
+    # A filter in a grouped convolution sees fewer channels than the input.
+    if weights[1] < inputs[1]:
+        return False
+    # Zero or positive padding alone cannot make the spatial output smaller
+    # than a valid convolution with unit stride and dilation on the same input.
+    return all(out >= inp - width + 1
+               for inp, width, out in zip(inputs[2:], weights[2:], outputs[2:]))

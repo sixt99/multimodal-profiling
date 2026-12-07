@@ -5,7 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from analysis.layout_overhead import conv3d_ops_nn_layout_assignments
+from analysis.layout_overhead import conv3d_ops_nn_layout_assignments, convolution_trace_shape
+from analysis.trace_shapes import in_trace_comparison_scope
 from analysis.analyse_end2end import (
     Run, analyze_trace, build_comparisons, comparison_row, top_convolution_shapes,
 )
@@ -124,9 +125,8 @@ class LayoutTests(unittest.TestCase):
             row('Conv3DV2', '1,32,1,32,12;32,32,1,1,1;32', '1,32,1,32,12',
                 'NCDHW;NCDHW;ND', 'NCDHW', 36.96),
         ]
-        # Boundary conversion has two plausible owners: exclude both convolutions
-        # from shape statistics while preserving run totals.
-        self.assertEqual(conv3d_ops_nn_layout_assignments(rows, [2, 4]), ({2: {1}, 4: set()}, {2, 4}))
+        # Direction resolves the boundary, and the weight conversion owns its memset.
+        self.assertEqual(conv3d_ops_nn_layout_assignments(rows, [2, 4]), ({2: {0, 1, 3}, 4: set()}, set()))
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'trace.csv'
             with path.open('w', newline='') as handle:
@@ -134,9 +134,57 @@ class LayoutTests(unittest.TestCase):
                 writer.writeheader()
                 writer.writerows(rows)
             stats, shapes = analyze_trace(path)
-            self.assertAlmostEqual(stats['conv3d_ops_nn_conv_ms'], (50.76 + 33.84 + 36.96) / 1000)
-            self.assertEqual(dict(shapes['Conv3DV2']), {})
+            self.assertAlmostEqual(stats['conv3d_ops_nn_conv_ms'], sum(r['Task Duration(us)'] for r in rows) / 1000)
+            blocked = ('(1,384,3,34,14) -> (32,384,3,3,3) -> (1,32,1,32,12)', True)
+            self.assertAlmostEqual(shapes['Conv3DV2'][blocked], (7.52 + 50.76 + 33.84 + 8.14) / 1000)
             self.assertAlmostEqual(stats['total_ms'], sum(r['Task Duration(us)'] for r in rows) / 1000)
+
+    def test_bias_cast_between_packing_and_strided_convolution(self):
+        activation = row("TransData", "2,16,9,60,104", "2,9,1,60,104,16", "NCDHW", "NDC1HWC0:1")
+        weight = row("TransData", "2240,16,1,2,2", "4,140,16,16", "NCDHW", "FRACTAL_Z_3D:1")
+        cast = row("Cast", "2240", "2240", "ND", "ND")
+        cast["Input Data Types"] = "DT_BF16"
+        conv = row("Conv3DV2", "2,9,1,60,104,16;4,140,16,16;2240", "2,9,140,30,52,16",
+                   "NDC1HWC0:1;FRACTAL_Z_3D:1;ND", "NDC1HWC0:1")
+        memset = row("TransData_MemSet", "N/A", "N/A", "N/A", "N/A")
+        other_stream = row("Other", "1", "1")
+        other_stream["Stream ID"] = "3"
+        rows = [activation, memset, other_stream, weight, cast, conv]
+        assignments, ambiguous = conv3d_ops_nn_layout_assignments(rows, [5])
+        self.assertEqual((assignments, ambiguous), ({5: {0, 1, 3, 4}}, set()))
+        parsed = convolution_trace_shape(rows, 5, assignments[5])
+        self.assertEqual(parsed, (
+            "(2,16,9,60,104) -> (2240,16,1,2,2) -> (2,2240,9,30,52)", True,
+        ))
+
+        self.assertFalse(in_trace_comparison_scope(parsed[0]))
+
+    def test_comparison_scope_keeps_padding_and_excludes_nonunit_settings(self):
+        padded = "(1,32,8,8,8) -> (32,32,3,3,3) -> (1,32,8,8,8)"
+        explicitly_padded = "1,32,10,10,10 32,32,3,3,3 1,32,8,8,8"
+        grouped = "(1,32,8,8,8) -> (32,16,3,3,3) -> (1,32,6,6,6)"
+        self.assertTrue(in_trace_comparison_scope(padded, {"Padding": "[1,1,1]"}))
+        self.assertTrue(in_trace_comparison_scope(explicitly_padded))
+        self.assertFalse(in_trace_comparison_scope(grouped))
+        for settings in ({"Strides": "[1,1,2]"}, {"Dilation": "1,2,1"}, {"Groups": "2"}):
+            self.assertFalse(in_trace_comparison_scope(padded, settings))
+
+    def test_padded_output_channels_recovered_from_trace(self):
+        rows = [
+            row("TransData", "12,256,3,3,3", "864,1,16,8", "NCDHW", "FRACTAL_Z_3D:1"),
+            row("Conv3DV2", "1,3,32,130,130,8;864,1,16,8;12", "1,1,2,128,128,8",
+                "NDC1HWC0:1;FRACTAL_Z_3D:1;ND", "NDC1HWC0:1"),
+            row("TransData", "1,1,2,128,128,8", "1,12,1,128,128", "NDC1HWC0:1", "NCDHW"),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "trace.csv"
+            with path.open("w", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
+            _, shapes = analyze_trace(path)
+            shape = ("(1,256,3,130,130) -> (12,256,3,3,3) -> (1,12,1,128,128)", True)
+            self.assertAlmostEqual(shapes["Conv3DV2"][shape], .003)
 
     def test_input_and_output_conversions(self):
         rows = [row('TransData', '1,1,4,32,12,8', '1,32,1,32,12', 'NDC1HWC0:1'),

@@ -65,7 +65,7 @@ python3 analysis/analyse_end2end.py --experiments-dir experiments_COMMIT
 
 Results and shape CSVs go to `results_<commit>/`. The end-to-end analysis also
 writes separate precision-specific outputs such as
-`results_<commit>/report_end2end_FP32.txt` and `report_end2end_BF16.txt`.
+`results_<commit>/report_end2end_VAE_FP32.txt` and `report_end2end_VAE_BF16.txt`.
 Legacy manifests without `VAE_DTYPE` are treated as FP32.
 Trace analysis automatically looks for `results_<commit>/fconv_sweep/shapes_<DTYPE>.csv`.
 Pass `--sweep-fallback PATH` to use a different file or `--no-sweep-fallback`

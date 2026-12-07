@@ -20,10 +20,8 @@ from artifact_paths import (
     experiments_dir as default_experiments_dir, relative_path, results_dir,
 )
 
-from analysis.trace_shapes import canonical_convolution_shape, convolution_has_bias
-
-
-from analysis.layout_overhead import conv3d_ops_nn_layout_assignments
+from analysis.layout_overhead import conv3d_ops_nn_layout_assignments, convolution_trace_shape
+from analysis.trace_shapes import in_trace_comparison_scope
 from analysis.manifest_query import manifest_matches_queries, parse_queries
 
 
@@ -67,17 +65,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        help="Base CSV path; _FP32/_BF16 is added before the extension.",
+        help="Base CSV path; _VAE_FP32/_VAE_BF16 is added before the extension.",
     )
     parser.add_argument(
         "--plot-output",
         type=Path,
-        help="Base plot path; _FP32/_BF16 is added before the extension.",
+        help="Base plot path; _VAE_FP32/_VAE_BF16 is added before the extension.",
     )
     parser.add_argument(
         "--report-output",
         type=Path,
-        help="Base report path; _FP32/_BF16 is added before the extension.",
+        help="Base report path; _VAE_FP32/_VAE_BF16 is added before the extension.",
     )
     parser.add_argument(
         "--max-pairs",
@@ -135,7 +133,7 @@ def vae_dtype(manifest: dict[str, object]) -> str | None:
 
 
 def dtype_output_path(path: Path, dtype: str) -> Path:
-    return path.with_name(f"{path.stem}_{dtype}{path.suffix}")
+    return path.with_name(f"{path.stem}_VAE_{dtype}{path.suffix}")
 
 
 def normalized_manifest(manifest: dict[str, object], run_dir: Path) -> str:
@@ -284,8 +282,8 @@ def _analyze_trace(
         )
         name_col = find_column(fieldnames, ("Op Name", "Name"), path)
         type_col = find_column(fieldnames, ("OP Type", "Type"), path)
-        input_shapes_col = find_column(fieldnames, ("Input Shapes",), path)
-        output_shapes_col = find_column(fieldnames, ("Output Shapes",), path)
+        find_column(fieldnames, ("Input Shapes",), path)
+        find_column(fieldnames, ("Output Shapes",), path)
         rows = list(reader)
 
     durations: list[float] = []
@@ -335,17 +333,15 @@ def _analyze_trace(
     for position in sorted(conv3d_ops_nn_position_set | fconv_position_set):
         if position in ambiguous:
             continue
-        row = rows[position]
         kernel = (
             CONV3D_OPS_NN_KERNEL_NAME
             if position in conv3d_ops_nn_position_set
             else FCONV_KERNEL_NAME
         )
         try:
-            shape = (
-                canonical_convolution_shape(row.get(input_shapes_col), row.get(output_shapes_col)),
-                convolution_has_bias(row.get(input_shapes_col), row.get(output_shapes_col)),
-            )
+            shape = convolution_trace_shape(rows, position, assignments.get(position, ()))
+            if not in_trace_comparison_scope(shape[0], rows[position]):
+                continue
         except ValueError:
             continue
         duration_us = durations[position]

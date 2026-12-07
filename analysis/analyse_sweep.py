@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from analysis.analyse_traces import (  # noqa: E402
     CLI_DTYPE_TO_PROFILER_DTYPE,
     MMAD_PEAKS,
+    filter_comparison_shapes,
     format_logarithmic_tick,
     logarithmic_ticks,
     speedup_logarithmic_ticks,
@@ -107,6 +108,7 @@ def load_inference_traces(
     traces = pd.read_csv(trace_path)
     if "dtype" not in traces or not traces["dtype"].eq(dtype).all():
         raise ValueError(f"Inference-trace CSV must contain only {dtype} rows: {trace_path}")
+    traces = filter_comparison_shapes(traces)
     return traces.replace([np.inf, -np.inf], np.nan), [trace_path]
 
 

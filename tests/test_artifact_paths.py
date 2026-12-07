@@ -56,16 +56,16 @@ class ArtifactPathsTests(unittest.TestCase):
             experiments.mkdir()
             with patch.object(paths, "REPO_DIR", root), patch.object(sys, "argv", ["analyse_end2end", "--experiments-dir", str(experiments)]):
                 self.assertEqual(analyse_end2end.main(), 0)
-            output = root / "results_old" / "end2end_comparison_FP32.csv"
-            report = root / "results_old" / "report_end2end_FP32.txt"
+            output = root / "results_old" / "end2end_comparison_VAE_FP32.csv"
+            report = root / "results_old" / "report_end2end_VAE_FP32.txt"
             with output.open() as handle:
                 columns = next(csv.reader(handle))
             self.assertIn("end2end_speedup", columns)
             self.assertIn("non_convolution_difference_%", columns)
             self.assertIn("vae_dtype", columns)
             self.assertEqual(report.read_text().splitlines()[0], "VAE dtype: FP32")
-            self.assertTrue((root / "results_old/end2end_comparison_BF16.csv").is_file())
-            self.assertTrue((root / "results_old/report_end2end_BF16.txt").is_file())
+            self.assertTrue((root / "results_old/end2end_comparison_VAE_BF16.csv").is_file())
+            self.assertTrue((root / "results_old/report_end2end_VAE_BF16.txt").is_file())
             self.assertFalse(any("commit" in column for column in columns))
             self.assertEqual(
                 report.read_text(),
@@ -83,7 +83,9 @@ class ArtifactPathsTests(unittest.TestCase):
             "add_conv3d_ops_nn_arguments": paths.add_conv3d_ops_nn_arguments,
             "CLI_DTYPE_TO_PROFILER_DTYPE": {"FP32": "FLOAT", "BF16": "BF16", "FP16": "FP16"},
         }
-        exec(compile(ast.Module(body=[parser], type_ignores=[]), str(filename), "exec"), namespace)
+        fallback = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                        and node.name == "add_sweep_fallback_arguments")
+        exec(compile(ast.Module(body=[fallback, parser], type_ignores=[]), str(filename), "exec"), namespace)
         with patch.object(sys, "argv", ["analyse_traces"]):
             self.assertIs(namespace["parse_args"]().shapes_csv, True)
         with patch.object(sys, "argv", ["analyse_traces", "--shapes-csv"]):

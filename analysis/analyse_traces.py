@@ -15,7 +15,7 @@ from artifact_paths import (
 )
 
 from analysis.trace_shapes import (
-    canonical_convolution_shape, convolution_has_bias, clean_shape_string,
+    CONVOLUTION_SETTING_COLUMNS, clean_shape_string, in_trace_comparison_scope,
 )
 
 try:
@@ -30,7 +30,7 @@ except ModuleNotFoundError as error:
     ) from error
 
 
-from analysis.layout_overhead import conv3d_ops_nn_layout_assignments
+from analysis.layout_overhead import conv3d_ops_nn_layout_assignments, convolution_trace_shape
 from analysis.manifest_query import artifact_matches_queries, parse_queries
 
 
@@ -81,6 +81,7 @@ DTYPE_COL = "Dtype"
 INTENSITY_COL = "Arithmetic Intensity"
 KERNEL_VOLUME_COL = "Kernel Volume"
 REDUCTION_SIZE_COL = "Reduction Size"
+TRACE_OVERHEAD_COLUMNS = ("conv3d_ops_nn_preprocessing_us", "conv3d_ops_nn_postprocessing_us")
 SHAPE_COLUMNS = (
     "dtype",
     "shape",
@@ -91,8 +92,10 @@ SHAPE_COLUMNS = (
     "speedup",
     "conv3d_ops_nn_time_us",
     "fconv_time_us",
+    *TRACE_OVERHEAD_COLUMNS,
 )
 CSV_COLUMNS = {
+    *CONVOLUTION_SETTING_COLUMNS,
     "Output Formats",
     "Device_id", "Device ID", "Device Id",
     "Stream ID", "Stream Id", "Stream_id",
@@ -194,14 +197,6 @@ def dtype_selection_label(dtypes: tuple[str, ...]) -> str:
 
 def integer(values) -> list[int]:
     return [int(x.strip()) for x in values]
-
-
-def shapesconv2flops(input_shapes, output_shapes) -> int:
-    input_shapes = clean_shape_string(input_shapes)
-    output_shapes = clean_shape_string(output_shapes)
-    filter_shapes = integer(input_shapes.split(";")[1].split(","))
-    output_shapes_values = integer(output_shapes.split(","))
-    return 2 * filter_shapes[0] * filter_shapes[3] * prod(output_shapes_values)
 
 
 def direct_conv_flops(input_shapes, output_shapes) -> int:
@@ -417,10 +412,7 @@ def summarize_trace(
 def load_trace(
     path: Path,
     experiments_dir: Path,
-    shape_cache: dict[
-        tuple[str, str, str],
-        tuple[int, str, float, int, int],
-    ],
+    shape_cache: dict[str, tuple[int, float, int, int]],
     dtypes: tuple[str, ...] = SUPPORTED_DTYPES,
 ) -> tuple[pd.DataFrame, dict[str, object]]:
     df = pd.read_csv(path, usecols=lambda column: column in CSV_COLUMNS).reset_index(
@@ -435,8 +427,9 @@ def load_trace(
     ) = trace_columns(df, path)
     durations = pd.to_numeric(df[duration_col], errors="coerce").fillna(0).to_numpy()
     is_conv3d_ops_nn, is_fconv = kernel_masks(df, type_col, name_col)
+    trace_rows = df.to_dict("records")
     assignments, ambiguous = conv3d_ops_nn_layout_assignments(
-        df.to_dict("records"), np.flatnonzero(is_conv3d_ops_nn), name_col, type_col
+        trace_rows, np.flatnonzero(is_conv3d_ops_nn), name_col, type_col
     )
     summary = summarize_trace(
         path, experiments_dir, durations, is_conv3d_ops_nn, is_fconv, assignments
@@ -457,55 +450,29 @@ def load_trace(
     )
     valid_fconv = is_fconv & has_selected_dtype & np.isin(formats, ["ND;ND", "ND;ND;ND"])
     positions = np.flatnonzero((valid_conv3d_ops_nn | valid_fconv) & (durations > 0))
-    input_shapes = df["Input Shapes"].to_numpy()
-    output_shapes = df["Output Shapes"].to_numpy()
     records: list[dict[str, object]] = []
 
     for position in positions:
         if position in ambiguous:
             continue
         kernel = FCONV_KERNEL_NAME if valid_fconv[position] else CONV3D_OPS_NN_KERNEL_NAME
-        input_shape = input_shapes[position]
-        output_shape = output_shapes[position]
-        cache_key = (kernel, str(input_shape), str(output_shape))
+        conversions = assignments.get(position, ())
         try:
-            has_bias = convolution_has_bias(input_shape, output_shape)
-            if cache_key not in shape_cache:
-                shape_parts = clean_shape_string(input_shape).split(";")
-                is_direct_shape = (
-                    len(shape_parts) >= 2
-                    and len(integer(shape_parts[0].split(","))) == 5
-                    and len(integer(shape_parts[1].split(","))) == 5
-                )
-                flops = (
-                    direct_conv_flops(input_shape, output_shape)
-                    if is_direct_shape
-                    else shapesconv2flops(input_shape, output_shape)
-                )
-                shape = canonical_convolution_shape(input_shape, output_shape)
-                intensity, kernel_volume, reduction_size = shape_sort_metrics(
-                    shape, flops
-                )
-                shape_cache[cache_key] = (
-                    flops,
-                    shape,
-                    intensity,
-                    kernel_volume,
-                    reduction_size,
-                )
-            (
-                flops,
-                shape,
-                intensity,
-                kernel_volume,
-                reduction_size,
-            ) = shape_cache[cache_key]
+            shape, has_bias = convolution_trace_shape(trace_rows, position, conversions)
+            if not in_trace_comparison_scope(shape, trace_rows[position]):
+                continue
+            if shape not in shape_cache:
+                input_shape, weight_shape, output_shape = re.findall(r"\(([^()]*)\)", shape)
+                flops = direct_conv_flops(f"{input_shape};{weight_shape}", output_shape)
+                intensity, kernel_volume, reduction_size = shape_sort_metrics(shape, flops)
+                shape_cache[shape] = flops, intensity, kernel_volume, reduction_size
+            flops, intensity, kernel_volume, reduction_size = shape_cache[shape]
         except (TypeError, ValueError, IndexError):
             continue
 
-        overhead_us = 0.0
-        if kernel == CONV3D_OPS_NN_KERNEL_NAME:
-            overhead_us = sum(durations[i] for i in assignments[position])
+        preprocessing_us = sum(durations[i] for i in conversions if i < position)
+        postprocessing_us = sum(durations[i] for i in conversions if i > position)
+        overhead_us = preprocessing_us + postprocessing_us
         records.append(
             {
                 "trace": relative_path(path, experiments_dir),
@@ -516,6 +483,8 @@ def load_trace(
                 "flops": flops,
                 "duration_with_overhead_us": durations[position] + overhead_us,
                 "duration_us": durations[position],
+                "preprocessing_us": preprocessing_us,
+                "postprocessing_us": postprocessing_us,
                 "tflops": flops / (durations[position] + overhead_us) / 1e6,
                 INTENSITY_COL: intensity,
                 KERNEL_VOLUME_COL: kernel_volume,
@@ -531,13 +500,12 @@ def build_combined_profiler_df(
     experiments_dir: Path,
     dtypes: tuple[str, ...] = SUPPORTED_DTYPES,
     progress_callback: Callable[[pd.DataFrame], None] | None = None,
+    *,
+    allow_empty: bool = False,
 ) -> tuple[pd.DataFrame, list[dict[str, object]]]:
     frames: list[pd.DataFrame] = []
     summaries: list[dict[str, object]] = []
-    shape_cache: dict[
-        tuple[str, str, str],
-        tuple[int, str, float, int, int],
-    ] = {}
+    shape_cache: dict[str, tuple[int, float, int, int]] = {}
     dtype_label = dtype_selection_label(dtypes)
     trace_count = len(paths)
     for trace_number, path in enumerate(paths, start=1):
@@ -568,6 +536,8 @@ def build_combined_profiler_df(
             progress_callback(pd.concat(frames, ignore_index=True))
 
     if not frames:
+        if allow_empty:
+            return pd.DataFrame(columns=[DTYPE_COL]), []
         raise ValueError(
             f"No qualifying {dtype_label} {' or '.join(SUPPORTED_KERNELS)} rows "
             "found in any discovered trace"
@@ -773,10 +743,19 @@ def plot_merged_trace(
 def trace_shape_performance(frame: pd.DataFrame, dtype: str) -> pd.DataFrame:
     if frame.empty:
         return pd.DataFrame(columns=SHAPE_COLUMNS)
-    return shape_performance(
+    shapes = shape_performance(
         grouped_throughput(frame), dtype,
         frame.groupby(GROUP_COL, sort=False)[INTENSITY_COL].first().to_dict(),
     )
+    measurements = ["preprocessing_us", "postprocessing_us"]
+    if set(measurements) <= set(frame.columns):
+        overhead = (
+            frame.loc[frame[KERNEL_COL].eq(CONV3D_OPS_NN_KERNEL_NAME)]
+            .groupby([GROUP_COL, BIAS_COL])[measurements].mean()
+        )
+        overhead.columns = TRACE_OVERHEAD_COLUMNS
+        return shapes.join(overhead, on=["shape", "has_bias"])
+    return shapes
 
 
 def plot_shape_performance(
@@ -906,6 +885,18 @@ def load_sweep_fallbacks(
     return sweeps
 
 
+def filter_comparison_shapes(frame: pd.DataFrame) -> pd.DataFrame:
+    """Apply the trace scope to an existing shape or sweep table."""
+    settings = [column for column in CONVOLUTION_SETTING_COLUMNS if column in frame]
+    if not settings:
+        return frame.loc[frame["shape"].map(in_trace_comparison_scope)]
+    include = [
+        in_trace_comparison_scope(row["shape"], row)
+        for row in frame[["shape", *settings]].to_dict("records")
+    ]
+    return frame.loc[include]
+
+
 def with_sweep_fallback(traces: pd.DataFrame, sweep: pd.DataFrame, dtype: str) -> pd.DataFrame:
     keys = ["dtype", "shape", "has_bias"]
     intensity = "arithmetic_intensity"
@@ -920,11 +911,12 @@ def with_sweep_fallback(traces: pd.DataFrame, sweep: pd.DataFrame, dtype: str) -
         source["shape"] = source["shape"].map(
             lambda shape: csv_shape(shape) if "(" in shape else " ".join(shape.split())
         )
+        source = filter_comparison_shapes(source)
         source["has_bias"] = source["has_bias"].astype(str).str.strip().str.lower()
         if not source["has_bias"].isin(["true", "false"]).all():
             raise ValueError(f"{name} CSV contains an invalid has_bias value")
         source["has_bias"] = source["has_bias"].eq("true")
-        source = source.reindex(columns=keys + [intensity] + metrics)
+        source = source.reindex(columns=keys + [intensity] + metrics + list(TRACE_OVERHEAD_COLUMNS))
         for column in [intensity] + metrics:
             values = pd.to_numeric(source[column], errors="coerce")
             source[column] = values.where(np.isfinite(values) & values.gt(0))
@@ -944,6 +936,9 @@ def with_sweep_fallback(traces: pd.DataFrame, sweep: pd.DataFrame, dtype: str) -
         result[f"{backend}_source"] = np.where(
             from_trace, "trace", np.where(result[timing].notna(), "sweep", "")
         )
+    for column in TRACE_OVERHEAD_COLUMNS:
+        values = trace[column].reindex(result.index)
+        result[column] = values.where(result["conv3d_ops_nn_source"].eq("trace"))
     result["speedup"] = result["fconv_tflops"] / result["conv3d_ops_nn_tflops"]
     result = result.dropna(subset=[f"{backend}_time_us" for backend in backends], how="all")
     return result.reset_index().sort_values(intensity, ascending=False, ignore_index=True)
@@ -975,23 +970,27 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 2
     dtypes = selected_dtypes(args.dtype)
-    experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
-    fallback_dir = (
-        args.trace_shapes_csv.resolve().parent if args.trace_shapes_csv else results_dir(experiments_dir)
-    )
+    if args.trace_shapes_csv:
+        fallback_dir = args.trace_shapes_csv.expanduser().resolve().parent
+    else:
+        try:
+            experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 2
+        fallback_dir = results_dir(experiments_dir)
     plot_base = args.output or fallback_dir / "trace_analysis.png"
     fallback_shapes = args.shapes_csv if isinstance(args.shapes_csv, Path) else None
     try:
         sweeps = load_sweep_fallbacks(fallback_dir, dtypes, args.sweep_fallback, args.no_sweep_fallback)
         if args.trace_shapes_csv:
-            traces = pd.read_csv(args.trace_shapes_csv)
+            traces = pd.read_csv(args.trace_shapes_csv.expanduser())
+            traces = filter_comparison_shapes(traces)
             for dtype in dtypes:
                 shapes = traces.loc[traces["dtype"].eq(dtype_display_name(dtype))]
-                if shapes.empty:
-                    continue
                 if dtype in sweeps:
                     save_fallback_analysis(shapes, sweeps[dtype], dtype, None, plot_base, fallback_shapes)
-                else:
+                elif not shapes.empty:
                     plot_shape_performance(shapes, None, dtype_output_path(plot_base, dtype), dtype)
             plt.close("all")
             return 0
@@ -1016,9 +1015,6 @@ def main() -> int:
             args.shapes_csv.expanduser().resolve() if args.shapes_csv else None
         )
     if shapes_base_path is not None:
-        write_shapes_snapshot(
-            pd.DataFrame(), dtypes, shapes_base_path
-        )
         progress_callback = lambda current_df: write_shapes_snapshot(
             current_df, dtypes, shapes_base_path
         )
@@ -1045,12 +1041,17 @@ def main() -> int:
     for path in paths:
         print(f"  {path.resolve()}")
 
-    combined_df, all_summary_rows = build_combined_profiler_df(
-        paths,
-        experiments_dir,
-        dtypes,
-        progress_callback=progress_callback,
-    )
+    try:
+        combined_df, all_summary_rows = build_combined_profiler_df(
+            paths,
+            experiments_dir,
+            dtypes,
+            progress_callback=progress_callback,
+            allow_empty=bool(sweeps),
+        )
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
     if shapes_base_path is not None:
         write_shapes_snapshot(
             combined_df, dtypes, shapes_base_path

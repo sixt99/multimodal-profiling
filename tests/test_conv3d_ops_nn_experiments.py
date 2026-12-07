@@ -90,8 +90,8 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
                 self.assertEqual(analyse_end2end.main(), 0)
 
             self.assertIn('Matched 2 run manifest(s) before pairing', output.getvalue())
-            self.assertFalse((root / 'results_old/end2end_comparison_FP32.csv').exists())
-            bf16_csv = root / 'results_old/end2end_comparison_BF16.csv'
+            self.assertFalse((root / 'results_old/end2end_comparison_VAE_FP32.csv').exists())
+            bf16_csv = root / 'results_old/end2end_comparison_VAE_BF16.csv'
             self.assertTrue(bf16_csv.is_file())
             with bf16_csv.open() as handle:
                 rows = list(csv.DictReader(handle))
@@ -109,7 +109,12 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
                          'add_conv3d_ops_nn_arguments': paths.add_conv3d_ops_nn_arguments,
                          'CLI_DTYPE_TO_PROFILER_DTYPE': dtypes, 'DEFAULT_BINS': 120,
                          'traces': SimpleNamespace(CLI_DTYPE_TO_PROFILER_DTYPE=dtypes)}
-            exec(compile(ast.Module(body=[parser], type_ignores=[]), str(file), 'exec'), namespace)
+            trace_file = file.with_name('analyse_traces.py')
+            trace_tree = ast.parse(trace_file.read_text())
+            fallback = next(node for node in trace_tree.body if isinstance(node, ast.FunctionDef)
+                            and node.name == 'add_sweep_fallback_arguments')
+            exec(compile(ast.Module(body=[fallback, parser], type_ignores=[]), str(file), 'exec'), namespace)
+            namespace['traces'].add_sweep_fallback_arguments = namespace['add_sweep_fallback_arguments']
             with self.subTest(script=name), patch.object(sys, 'argv', [name, '--conv3d_ops_nn-experiments-dir', '/baseline']):
                 args = namespace['parse_args']()
                 self.assertEqual(args.conv3d_ops_nn_experiments_dir, Path('/baseline'))
@@ -226,8 +231,8 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
                  patch.object(paths, 'REPO_DIR', root), patch.object(analyse_end2end, 'plot_comparisons'), \
                  contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(analyse_end2end.main(), 0)
-            self.assertTrue((root / 'results_old/end2end_comparison_FP32.csv').is_file())
-            report = (root / 'results_old/report_end2end_FP32.txt').read_text()
+            self.assertTrue((root / 'results_old/end2end_comparison_VAE_FP32.csv').is_file())
+            report = (root / 'results_old/report_end2end_VAE_FP32.txt').read_text()
             self.assertIn('VAE dtype: FP32', report)
             self.assertIn('Matched pair 1:', report)
             self.assertIn('Matched 1 before/after run pair(s)', report)
@@ -261,8 +266,8 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
                 self.assertEqual(analyse_end2end.main(), 0)
 
             for dtype in ('FP32', 'BF16'):
-                csv_path = root / f'results_old/end2end_comparison_{dtype}.csv'
-                report_path = root / f'results_old/report_end2end_{dtype}.txt'
+                csv_path = root / f'results_old/end2end_comparison_VAE_{dtype}.csv'
+                report_path = root / f'results_old/report_end2end_VAE_{dtype}.txt'
                 with csv_path.open() as handle:
                     rows = list(csv.DictReader(handle))
                 self.assertEqual(len(rows), 1)
