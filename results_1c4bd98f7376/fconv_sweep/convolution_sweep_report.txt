@@ -16,4 +16,4 @@ Speedups use positive paired timings; sample counts can differ between compariso
 Errors are averaged equally across cases, not weighted by output size; missing data: —.
 Fconv versus itself is 1x throughout: all cases are ties.
 
-Plot: /workspace/multimodal-profiling/results_1c4bd98f7376/fconv_sweep/convolution_sweep_analysis.png
+Plot: /home/bscuser/workspace/huawei/multimodal-profiling/results_1c4bd98f7376/fconv_sweep/convolution_sweep_analysis.png
