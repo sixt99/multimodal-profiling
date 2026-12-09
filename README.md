@@ -67,14 +67,6 @@ Results and shape CSVs go to `results_<commit>/`. The end-to-end analysis also
 writes separate precision-specific outputs such as
 `results_<commit>/report_end2end_VAE_FP32.txt` and `report_end2end_VAE_BF16.txt`.
 Legacy manifests without `VAE_DTYPE` are treated as FP32.
-Trace analysis automatically looks for `results_<commit>/fconv_sweep/shapes_<DTYPE>.csv`.
-Pass `--sweep-fallback PATH` to use a different file or `--no-sweep-fallback`
-for trace-only plots. For each dtype, shape, bias setting, and backend, it
-uses the aggregate of valid trace occurrences when available. Otherwise it
-takes the arithmetic mean of valid sweep timings and throughputs for that key.
-The supplied sweep defines the candidate shapes when all trace occurrences
-were rejected. A shape with no usable measurement from either source is omitted.
-
 Run from existing shape summaries with:
 
 ```bash
@@ -83,15 +75,13 @@ python3 analysis/analyse_traces.py --dtype BF16 \
 ```
 
 To process raw runs, use the experiment-directory arguments above.
-The scatter plot is saved as `trace_analysis_<DTYPE>.png`. Pass
-`--shapes-csv PATH` explicitly to export the fallback values and each
-backend's measurement source. Standard
-shape CSVs and convolution-share reports from raw runs use trace data.
+The scatter plot is saved as `trace_analysis_<DTYPE>.png`. Use
+`--shapes-csv PATH` to choose where to write shape aggregates from raw traces.
+Shapes that cannot be safely identified are omitted.
 
-Throughput and speedup histograms use the same automatic sweep fallback.
-Run `python3 analysis/analyse_trace_histograms.py --fconv-experiments-dir experiments_COMMIT`.
-The histogram is saved as `trace_histograms_<DTYPE>.png`. Use
-`--no-sweep-fallback` for trace-only histograms.
+Pass `--histograms` to create `trace_histograms_<DTYPE>.png` from the same
+trace pass, as `run_analyses.sh` does. To create only histograms, run
+`python3 analysis/analyse_trace_histograms.py --fconv-experiments-dir experiments_COMMIT`.
 
 ## Convolution benchmarks
 

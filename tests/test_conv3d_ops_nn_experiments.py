@@ -109,12 +109,7 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
                          'add_conv3d_ops_nn_arguments': paths.add_conv3d_ops_nn_arguments,
                          'CLI_DTYPE_TO_PROFILER_DTYPE': dtypes, 'DEFAULT_BINS': 120,
                          'traces': SimpleNamespace(CLI_DTYPE_TO_PROFILER_DTYPE=dtypes)}
-            trace_file = file.with_name('analyse_traces.py')
-            trace_tree = ast.parse(trace_file.read_text())
-            fallback = next(node for node in trace_tree.body if isinstance(node, ast.FunctionDef)
-                            and node.name == 'add_sweep_fallback_arguments')
-            exec(compile(ast.Module(body=[fallback, parser], type_ignores=[]), str(file), 'exec'), namespace)
-            namespace['traces'].add_sweep_fallback_arguments = namespace['add_sweep_fallback_arguments']
+            exec(compile(ast.Module(body=[parser], type_ignores=[]), str(file), 'exec'), namespace)
             with self.subTest(script=name), patch.object(sys, 'argv', [name, '--conv3d_ops_nn-experiments-dir', '/baseline']):
                 args = namespace['parse_args']()
                 self.assertEqual(args.conv3d_ops_nn_experiments_dir, Path('/baseline'))
@@ -130,7 +125,7 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
                     self.assertEqual(namespace['parse_args']().fconv_experiments_dir, Path('/fconv'))
                 with patch.object(sys, 'argv', [name, '--limit', '3']):
                     self.assertEqual(namespace['parse_args']().limit, 3)
-                for removed in ('--show', '--no-conv3d_ops_nn', '--experiments-dir', '--paired-shapes-csv', '--print-shapes', '--print_shapes'):
+                for removed in ('--sweep-fallback', '--no-sweep-fallback', '--show', '--no-conv3d_ops_nn', '--experiments-dir', '--paired-shapes-csv', '--print-shapes', '--print_shapes'):
                     with self.subTest(script=name, removed=removed), \
                          patch.object(sys, 'argv', [name, removed]), \
                          contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:

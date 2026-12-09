@@ -48,7 +48,6 @@ def parse_args() -> argparse.Namespace:
             "a dotted path or an unqualified field name. Repeat for AND queries."
         ),
     )
-    traces.add_sweep_fallback_arguments(parser)
     args = parser.parse_args()
     if args.bins <= 0:
         parser.error("--bins must be a positive integer")
@@ -76,17 +75,6 @@ def aggregate_shape_throughput(combined_df):
         grouped["flops"] / grouped["duration_with_overhead_us"] / 1e6
     )
     return grouped
-
-
-def group_fallback_throughput(shapes):
-    grouped = []
-    for kernel, backend in zip(traces.SUPPORTED_KERNELS, ("conv3d_ops_nn", "fconv")):
-        throughput = f"{backend}_tflops"
-        measurements = shapes.loc[shapes[throughput].notna(), ["shape", "has_bias", throughput]]
-        grouped.append(measurements.rename(columns={
-            "shape": traces.GROUP_COL, "has_bias": traces.BIAS_COL, throughput: "tflops",
-        }).assign(**{traces.KERNEL_COL: kernel}))
-    return traces.pd.concat(grouped, ignore_index=True)
 
 
 def paired_speedups(grouped):
@@ -202,6 +190,11 @@ def plot_histograms(
     print(f"Saved plot: {output_path}")
 
 
+def save_trace_histograms(frame, output_base, bins, dtype):
+    output_path = traces.dtype_output_path(output_base, dtype)
+    plot_histograms(aggregate_shape_throughput(frame), output_path, bins, dtype)
+
+
 def main() -> int:
     args = parse_args()
     try:
@@ -217,14 +210,6 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 2
     output_dir = results_dir(experiments_dir)
-    try:
-        sweeps = traces.load_sweep_fallbacks(
-            output_dir, dtypes, args.sweep_fallback, args.no_sweep_fallback,
-        )
-    except (OSError, ValueError, KeyError) as error:
-        print(error, file=sys.stderr)
-        return 2
-
     paths = discover_files(
         roots,
         "op_summary*.csv",
@@ -249,7 +234,6 @@ def main() -> int:
             paths,
             experiments_dir,
             dtypes,
-            allow_empty=bool(sweeps),
         )
     except ValueError as error:
         print(error, file=sys.stderr)
@@ -257,27 +241,12 @@ def main() -> int:
     print(f"Loaded {len(summaries)} qualifying trace file(s)")
     for dtype in dtypes:
         dtype_df = combined_df[combined_df[traces.DTYPE_COL] == dtype]
-        if dtype in sweeps:
-            try:
-                shapes = traces.with_sweep_fallback(
-                    traces.trace_shape_performance(dtype_df, dtype), sweeps[dtype], dtype,
-                )
-            except (OSError, ValueError, KeyError) as error:
-                print(error, file=sys.stderr)
-                return 2
-            grouped = group_fallback_throughput(shapes)
-        elif not dtype_df.empty:
-            grouped = aggregate_shape_throughput(dtype_df)
-        else:
-            grouped = traces.pd.DataFrame()
-
-        if grouped.empty:
+        if dtype_df.empty:
             print(f"Skipping {traces.dtype_display_name(dtype)}: no qualifying convolution measurements")
             continue
 
         output_base = args.output.expanduser().resolve() if args.output else output_dir / "trace_histograms.png"
-        output_path = traces.dtype_output_path(output_base, dtype)
-        plot_histograms(grouped, output_path, args.bins, dtype)
+        save_trace_histograms(dtype_df, output_base, args.bins, dtype)
 
     traces.plt.close("all")
     return 0

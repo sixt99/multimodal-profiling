@@ -4,7 +4,6 @@ import argparse
 from math import prod
 import sys
 import re
-from collections.abc import Callable
 from pathlib import Path
 
 # Support both direct script execution and package imports.
@@ -117,18 +116,6 @@ CSV_COLUMNS = {
 }
 
 
-def add_sweep_fallback_arguments(parser: argparse.ArgumentParser) -> None:
-    fallback = parser.add_mutually_exclusive_group()
-    fallback.add_argument(
-        "--sweep-fallback", type=Path, metavar="CSV",
-        help="Override the matching fconv_sweep/shapes_<DTYPE>.csv used for missing trace timings.",
-    )
-    fallback.add_argument(
-        "--no-sweep-fallback", action="store_true",
-        help="Use only trace measurements.",
-    )
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Compare conv3d_ops_nn and Fconv convolution throughput.")
     parser.add_argument(
@@ -146,7 +133,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--shapes-csv", nargs="?", type=Path, const=True, default=True, metavar="PATH",
-        help="Shape CSV path. In fallback mode, an explicit path exports the merged measurements.",
+        help="Shape CSV path; dtype suffix added.",
     )
     parser.add_argument(
         "--limit", type=int, metavar="N",
@@ -162,17 +149,20 @@ def parse_args() -> argparse.Namespace:
             "a dotted path or an unqualified field name. Repeat for AND queries."
         ),
     )
-    add_sweep_fallback_arguments(parser)
+    parser.add_argument(
+        "--histograms", action="store_true",
+        help="Also generate histograms from the same raw traces.",
+    )
     parser.add_argument(
         "--trace-shapes-csv", type=Path, metavar="CSV",
         help="Use an existing trace shape CSV instead of raw traces.",
     )
     args = parser.parse_args()
     if args.trace_shapes_csv and (
-        args.query or args.limit is not None
+        args.histograms or args.query or args.limit is not None
         or args.fconv_experiments_dir or args.conv3d_ops_nn_experiments_dir
     ):
-        parser.error("--trace-shapes-csv replaces raw trace inputs")
+        parser.error("--trace-shapes-csv cannot be combined with raw trace options")
     if args.limit is not None and args.limit <= 0:
         parser.error("--limit must be a positive integer")
     return args
@@ -499,9 +489,6 @@ def build_combined_profiler_df(
     paths: list[Path],
     experiments_dir: Path,
     dtypes: tuple[str, ...] = SUPPORTED_DTYPES,
-    progress_callback: Callable[[pd.DataFrame], None] | None = None,
-    *,
-    allow_empty: bool = False,
 ) -> tuple[pd.DataFrame, list[dict[str, object]]]:
     frames: list[pd.DataFrame] = []
     summaries: list[dict[str, object]] = []
@@ -532,47 +519,13 @@ def build_combined_profiler_df(
             continue
         frames.append(frame)
         summaries.append(summary)
-        if progress_callback is not None:
-            progress_callback(pd.concat(frames, ignore_index=True))
 
     if not frames:
-        if allow_empty:
-            return pd.DataFrame(columns=[DTYPE_COL]), []
         raise ValueError(
             f"No qualifying {dtype_label} {' or '.join(SUPPORTED_KERNELS)} rows "
             "found in any discovered trace"
         )
-    combined = pd.concat(frames, ignore_index=True)
-
-    for summary in summaries:
-        rows = combined[combined["trace"] == summary["trace"]]
-        conv3d_ops_nn_ms = (
-            rows.loc[
-                rows[KERNEL_COL] == CONV3D_OPS_NN_KERNEL_NAME,
-                "duration_with_overhead_us",
-            ].sum()
-            / 1e3
-        )
-        fconv_ms = (
-            rows.loc[
-                rows[KERNEL_COL] == FCONV_KERNEL_NAME,
-                "duration_with_overhead_us",
-            ].sum()
-            / 1e3
-        )
-        conv_ms = conv3d_ops_nn_ms + fconv_ms
-        total_ms = summary["total_ms"]
-        summary.update(
-            {
-                "conv_ms": conv_ms,
-                "conv_%": 100 * conv_ms / total_ms if total_ms else 0.0,
-                "conv3d_ops_nn_conv_ms": conv3d_ops_nn_ms,
-                "conv3d_ops_nn_conv_%": 100 * conv3d_ops_nn_ms / total_ms if total_ms else 0.0,
-                "fconv_ms": fconv_ms,
-                "fconv_%": 100 * fconv_ms / total_ms if total_ms else 0.0,
-            }
-        )
-    return combined, summaries
+    return pd.concat(frames, ignore_index=True), summaries
 
 
 def summaries_for_dtype(
@@ -582,14 +535,14 @@ def summaries_for_dtype(
 ) -> list[dict[str, object]]:
     """Return per-trace convolution summaries restricted to one dtype."""
     dtype_df = combined_df[combined_df[DTYPE_COL] == dtype]
-    trace_names = set(dtype_df["trace"].unique())
+    trace_groups = dtype_df.groupby("trace", sort=False)
     dtype_summaries: list[dict[str, object]] = []
 
     for original_summary in summaries:
-        if original_summary["trace"] not in trace_names:
+        if original_summary["trace"] not in trace_groups.indices:
             continue
         summary = dict(original_summary)
-        rows = dtype_df[dtype_df["trace"] == summary["trace"]]
+        rows = trace_groups.get_group(summary["trace"])
         conv3d_ops_nn_ms = (
             rows.loc[
                 rows[KERNEL_COL] == CONV3D_OPS_NN_KERNEL_NAME,
@@ -869,24 +822,8 @@ def plot_shape_performance(
     print(f"Saved plot: {output_path}")
 
 
-def load_sweep_fallbacks(
-    directory: Path, dtypes: tuple[str, ...], override: Path | None, disabled: bool,
-) -> dict[str, pd.DataFrame]:
-    if disabled:
-        return {}
-    if override is not None:
-        sweep = pd.read_csv(override.expanduser())
-        return {dtype: sweep for dtype in dtypes if sweep["dtype"].eq(dtype_display_name(dtype)).any()}
-    sweeps = {}
-    for dtype in dtypes:
-        path = dtype_output_path(directory / "fconv_sweep" / "shapes.csv", dtype)
-        if path.is_file():
-            sweeps[dtype] = pd.read_csv(path)
-    return sweeps
-
-
 def filter_comparison_shapes(frame: pd.DataFrame) -> pd.DataFrame:
-    """Apply the trace scope to an existing shape or sweep table."""
+    """Apply the trace scope to an existing shape table."""
     settings = [column for column in CONVOLUTION_SETTING_COLUMNS if column in frame]
     if not settings:
         return frame.loc[frame["shape"].map(in_trace_comparison_scope)]
@@ -895,71 +832,6 @@ def filter_comparison_shapes(frame: pd.DataFrame) -> pd.DataFrame:
         for row in frame[["shape", *settings]].to_dict("records")
     ]
     return frame.loc[include]
-
-
-def with_sweep_fallback(traces: pd.DataFrame, sweep: pd.DataFrame, dtype: str) -> pd.DataFrame:
-    keys = ["dtype", "shape", "has_bias"]
-    intensity = "arithmetic_intensity"
-    backends = ("conv3d_ops_nn", "fconv")
-    metrics = [f"{backend}_{metric}" for backend in backends for metric in ("tflops", "time_us")]
-    frames = []
-    for name, source in (("trace", traces), ("sweep", sweep)):
-        missing = set(keys + [intensity]) - set(source.columns)
-        if missing:
-            raise ValueError(f"{name} CSV missing columns: {', '.join(sorted(missing))}")
-        source = source.loc[source["dtype"].eq(dtype_display_name(dtype))].copy()
-        source["shape"] = source["shape"].map(
-            lambda shape: csv_shape(shape) if "(" in shape else " ".join(shape.split())
-        )
-        source = filter_comparison_shapes(source)
-        source["has_bias"] = source["has_bias"].astype(str).str.strip().str.lower()
-        if not source["has_bias"].isin(["true", "false"]).all():
-            raise ValueError(f"{name} CSV contains an invalid has_bias value")
-        source["has_bias"] = source["has_bias"].eq("true")
-        source = source.reindex(columns=keys + [intensity] + metrics + list(TRACE_OVERHEAD_COLUMNS))
-        for column in [intensity] + metrics:
-            values = pd.to_numeric(source[column], errors="coerce")
-            source[column] = values.where(np.isfinite(values) & values.gt(0))
-        for backend in backends:
-            columns = [f"{backend}_tflops", f"{backend}_time_us"]
-            source.loc[source[columns].isna().any(axis=1), columns] = np.nan
-        frames.append(source.set_index(keys))
-
-    trace, benchmark = frames
-    if not trace.index.is_unique:
-        raise ValueError("Trace CSV must contain one aggregate per dtype, shape, and bias")
-    averaged = benchmark.groupby(level=keys, sort=False).mean()
-    result = trace.combine_first(averaged)
-    for backend in backends:
-        timing = f"{backend}_time_us"
-        from_trace = trace[timing].reindex(result.index).notna()
-        result[f"{backend}_source"] = np.where(
-            from_trace, "trace", np.where(result[timing].notna(), "sweep", "")
-        )
-    for column in TRACE_OVERHEAD_COLUMNS:
-        values = trace[column].reindex(result.index)
-        result[column] = values.where(result["conv3d_ops_nn_source"].eq("trace"))
-    result["speedup"] = result["fconv_tflops"] / result["conv3d_ops_nn_tflops"]
-    result = result.dropna(subset=[f"{backend}_time_us" for backend in backends], how="all")
-    return result.reset_index().sort_values(intensity, ascending=False, ignore_index=True)
-
-
-def save_fallback_analysis(
-    traces: pd.DataFrame, sweep: pd.DataFrame, dtype: str, trace_count: int | None,
-    output_base: Path, shapes_base: Path | None,
-) -> None:
-    shapes = with_sweep_fallback(traces, sweep, dtype)
-    if shapes.empty:
-        return
-    plot_shape_performance(shapes, trace_count, dtype_output_path(output_base, dtype), dtype)
-    if shapes_base is None:
-        return
-    path = dtype_output_path(shapes_base, dtype)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    shapes.to_csv(temporary, index=False, na_rep="")
-    temporary.replace(path)
-    print(f"Saved shapes: {path}")
 
 
 def main() -> int:
@@ -971,34 +843,22 @@ def main() -> int:
         return 2
     dtypes = selected_dtypes(args.dtype)
     if args.trace_shapes_csv:
-        fallback_dir = args.trace_shapes_csv.expanduser().resolve().parent
-    else:
+        csv_path = args.trace_shapes_csv.expanduser().resolve()
+        output_base = args.output or csv_path.parent / "trace_analysis.png"
         try:
-            experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
-        except ValueError as error:
+            shapes = filter_comparison_shapes(pd.read_csv(csv_path))
+            for dtype in dtypes:
+                dtype_shapes = shapes.loc[shapes["dtype"].eq(dtype_display_name(dtype))]
+                if not dtype_shapes.empty:
+                    plot_shape_performance(dtype_shapes, None, dtype_output_path(output_base, dtype), dtype)
+        except (OSError, ValueError, KeyError) as error:
             print(error, file=sys.stderr)
             return 2
-        fallback_dir = results_dir(experiments_dir)
-    plot_base = args.output or fallback_dir / "trace_analysis.png"
-    fallback_shapes = args.shapes_csv if isinstance(args.shapes_csv, Path) else None
-    try:
-        sweeps = load_sweep_fallbacks(fallback_dir, dtypes, args.sweep_fallback, args.no_sweep_fallback)
-        if args.trace_shapes_csv:
-            traces = pd.read_csv(args.trace_shapes_csv.expanduser())
-            traces = filter_comparison_shapes(traces)
-            for dtype in dtypes:
-                shapes = traces.loc[traces["dtype"].eq(dtype_display_name(dtype))]
-                if dtype in sweeps:
-                    save_fallback_analysis(shapes, sweeps[dtype], dtype, None, plot_base, fallback_shapes)
-                elif not shapes.empty:
-                    plot_shape_performance(shapes, None, dtype_output_path(plot_base, dtype), dtype)
-            plt.close("all")
-            return 0
-    except (OSError, ValueError, KeyError) as error:
-        print(error, file=sys.stderr)
-        return 2
+        plt.close("all")
+        return 0
 
     try:
+        experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
         roots = analysis_roots(experiments_dir, args.conv3d_ops_nn_experiments_dir)
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
@@ -1008,19 +868,12 @@ def main() -> int:
         if args.output
         else results_dir(experiments_dir) / "trace_analysis.png"
     )
-    if args.shapes_csv is True or sweeps:
+    if args.shapes_csv is True:
         shapes_base_path = results_dir(experiments_dir) / "shapes.csv"
     else:
         shapes_base_path = (
             args.shapes_csv.expanduser().resolve() if args.shapes_csv else None
         )
-    if shapes_base_path is not None:
-        progress_callback = lambda current_df: write_shapes_snapshot(
-            current_df, dtypes, shapes_base_path
-        )
-    else:
-        progress_callback = None
-
     paths = discover_files(
         roots,
         "op_summary*.csv",
@@ -1046,8 +899,6 @@ def main() -> int:
             paths,
             experiments_dir,
             dtypes,
-            progress_callback=progress_callback,
-            allow_empty=bool(sweeps),
         )
     except ValueError as error:
         print(error, file=sys.stderr)
@@ -1060,18 +911,13 @@ def main() -> int:
         results_dir(experiments_dir) / "convolution_share.csv"
     )
 
+    if args.histograms:
+        from analysis.analyse_trace_histograms import DEFAULT_BINS, save_trace_histograms
+
+        histogram_base = output_base_path.with_name("trace_histograms.png")
+
     for dtype in dtypes:
         dtype_df = combined_df[combined_df[DTYPE_COL] == dtype]
-        if dtype in sweeps:
-            trace_count = dtype_df["trace"].nunique() if not dtype_df.empty else 0
-            try:
-                save_fallback_analysis(
-                    trace_shape_performance(dtype_df, dtype), sweeps[dtype], dtype,
-                    trace_count, plot_base, fallback_shapes,
-                )
-            except (OSError, ValueError) as error:
-                print(error, file=sys.stderr)
-                return 2
         if dtype_df.empty:
             print(
                 f"Skipping {dtype_display_name(dtype)}: no qualifying "
@@ -1088,8 +934,9 @@ def main() -> int:
         print(f"Saved summary: {summary_path}")
 
         output_path = dtype_output_path(output_base_path, dtype)
-        if dtype not in sweeps:
-            plot_merged_trace(dtype_df, len(trace_names), output_path, dtype)
+        plot_merged_trace(dtype_df, len(trace_names), output_path, dtype)
+        if args.histograms:
+            save_trace_histograms(dtype_df, histogram_base, DEFAULT_BINS, dtype)
 
         if shapes_base_path is not None:
             shapes_path = dtype_output_path(
