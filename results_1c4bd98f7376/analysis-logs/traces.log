@@ -2091,8 +2091,8 @@ Discovered 816 op_summary file(s) in /home/bscuser/workspace/huawei/multimodal-p
                                                                                                                                                                                                           ALL 57843794.31 6006532.30   10.38             4128014.38                  7.14 1878517.93     3.25
 Saved summary: /home/bscuser/workspace/huawei/multimodal-profiling/results_1c4bd98f7376/convolution_share_FP32.csv
 Saved plot: /home/bscuser/workspace/huawei/multimodal-profiling/results_1c4bd98f7376/trace_analysis_FP32.png
+Saved plot: /home/bscuser/workspace/huawei/multimodal-profiling/results_1c4bd98f7376/trace_histograms_FP32.png
 Saved shapes: /home/bscuser/workspace/huawei/multimodal-profiling/results_1c4bd98f7376/shapes_FP32.csv
-Saved plot: /home/bscuser/workspace/huawei/multimodal-profiling/results_1c4bd98f7376/trace_analysis_BF16.png
                                                                                                                                                                                                         trace    total_ms    conv_ms  conv_%  conv3d_ops_nn_conv_ms  conv3d_ops_nn_conv_%  fconv_ms  fconv_%
  /home/bscuser/workspace/huawei/multimodal-profiling/experiments_1c4bd98f7376/20261025_172209_934135Z/PROF_000001_20261025172239479_00203557JHQLFGLQ/mindstudio_profiler_output/op_summary_20261025172549.csv    17108.18       1.90    0.01                   1.90                  0.01      0.00     0.00
  /home/bscuser/workspace/huawei/multimodal-profiling/experiments_1c4bd98f7376/20261025_172213_875665Z/PROF_000001_20261025172244110_00203643GRHRCJRD/mindstudio_profiler_output/op_summary_20261025172549.csv    23068.88       4.15    0.02                   4.15                  0.02      0.00     0.00
@@ -2600,5 +2600,7 @@ Saved plot: /home/bscuser/workspace/huawei/multimodal-profiling/results_1c4bd98f
 /home/bscuser/workspace/huawei/multimodal-profiling/experiments_conv3d_ops_nn/20261027_111454_681921Z/PROF_000001_20261027111525382_03053758GQAIFJKG/mindstudio_profiler_output/op_summary_20261027112107.csv    95112.07    9268.35    9.74                9268.35                  9.74      0.00     0.00
                                                                                                                                                                                                           ALL 41572490.17 2009602.55    4.83             1180213.40                  2.84 829389.14     2.00
 Saved summary: /home/bscuser/workspace/huawei/multimodal-profiling/results_1c4bd98f7376/convolution_share_BF16.csv
+Saved plot: /home/bscuser/workspace/huawei/multimodal-profiling/results_1c4bd98f7376/trace_analysis_BF16.png
+Saved plot: /home/bscuser/workspace/huawei/multimodal-profiling/results_1c4bd98f7376/trace_histograms_BF16.png
 Saved shapes: /home/bscuser/workspace/huawei/multimodal-profiling/results_1c4bd98f7376/shapes_BF16.csv
 Skipping FP16: no qualifying Conv3DV2 or Fconv rows

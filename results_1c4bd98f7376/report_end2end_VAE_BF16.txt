@@ -1115,7 +1115,7 @@ Matched pair 53: conv3d_ops_nn: /home/bscuser/workspace/huawei/multimodal-profil
 -------
 Matched pair 54: conv3d_ops_nn: /home/bscuser/workspace/huawei/multimodal-profiling/experiments_conv3d_ops_nn/20261026_185652_788537Z Fconv: /home/bscuser/workspace/huawei/multimodal-profiling/experiments_1c4bd98f7376/20261026_190022_520916Z
   HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 768x576 | 4 steps | 33 frames | VAE dtype: BF16
-  Matched convolution time: conv3d_ops_nn=3269.357 ms, Fconv=2651.993 ms, speedup=1.233x
+  Matched convolution time: conv3d_ops_nn=3269.357 ms, Fconv=2651.994 ms, speedup=1.233x
   Total operation time: conv3d_ops_nn=14693.776 ms, Fconv=14071.827 ms, speedup=1.044x
   Non-convolution remainder: conv3d_ops_nn=11106.681 ms, Fconv=11101.915 ms, difference=4.766 ms (0.043%), Fconv/conv3d_ops_nn=1.000x
     1. (1,128,35,258,258), (128,128,3,3,3) -> (1,128,33,256,256) | bias=True | speedup=1.276x

@@ -989,7 +989,7 @@ Matched pair 47: conv3d_ops_nn: /home/bscuser/workspace/huawei/multimodal-profil
 -------
 Matched pair 48: conv3d_ops_nn: /home/bscuser/workspace/huawei/multimodal-profiling/experiments_conv3d_ops_nn/20261025_192803_515435Z Fconv: /home/bscuser/workspace/huawei/multimodal-profiling/experiments_1c4bd98f7376/20261025_193321_350880Z
   HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 640x640 | 8 steps | 81 frames | VAE dtype: FP32
-  Matched convolution time: conv3d_ops_nn=18732.832 ms, Fconv=13325.161 ms, speedup=1.406x
+  Matched convolution time: conv3d_ops_nn=18732.832 ms, Fconv=13325.162 ms, speedup=1.406x
   Total operation time: conv3d_ops_nn=83571.257 ms, Fconv=77637.258 ms, speedup=1.076x
   Non-convolution remainder: conv3d_ops_nn=63477.118 ms, Fconv=62950.304 ms, difference=526.813 ms (0.830%), Fconv/conv3d_ops_nn=0.992x
     1. (1,128,83,258,258), (128,128,3,3,3) -> (1,128,81,256,256) | bias=True | speedup=1.427x
@@ -1283,7 +1283,7 @@ Matched pair 61: conv3d_ops_nn: /home/bscuser/workspace/huawei/multimodal-profil
 -------
 Matched pair 62: conv3d_ops_nn: /home/bscuser/workspace/huawei/multimodal-profiling/experiments_conv3d_ops_nn/20261025_173808_359798Z Fconv: /home/bscuser/workspace/huawei/multimodal-profiling/experiments_1c4bd98f7376/20261025_174218_978892Z
   HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled | 832x480 | 12 steps | 33 frames | VAE dtype: FP32
-  Matched convolution time: conv3d_ops_nn=8146.707 ms, Fconv=5187.979 ms, speedup=1.570x
+  Matched convolution time: conv3d_ops_nn=8146.706 ms, Fconv=5187.979 ms, speedup=1.570x
   Total operation time: conv3d_ops_nn=31779.560 ms, Fconv=28873.297 ms, speedup=1.101x
   Non-convolution remainder: conv3d_ops_nn=22230.909 ms, Fconv=22282.183 ms, difference=51.274 ms (0.230%), Fconv/conv3d_ops_nn=1.002x
     1. (1,128,35,258,258), (128,128,3,3,3) -> (1,128,33,256,256) | bias=True | speedup=1.444x
@@ -3740,7 +3740,7 @@ Matched pair 178: conv3d_ops_nn: /home/bscuser/workspace/huawei/multimodal-profi
 -------
 Matched pair 179: conv3d_ops_nn: /home/bscuser/workspace/huawei/multimodal-profiling/experiments_conv3d_ops_nn/20261026_004347_250411Z Fconv: /home/bscuser/workspace/huawei/multimodal-profiling/experiments_1c4bd98f7376/20261026_004843_268389Z
   Wan2.2-TI2V-5B-Diffusers | 640x640 | 50 steps | 49 frames | VAE dtype: FP32
-  Matched convolution time: conv3d_ops_nn=12979.236 ms, Fconv=5820.517 ms, speedup=2.230x
+  Matched convolution time: conv3d_ops_nn=12979.236 ms, Fconv=5820.516 ms, speedup=2.230x
   Total operation time: conv3d_ops_nn=63208.283 ms, Fconv=56049.951 ms, speedup=1.128x
   Non-convolution remainder: conv3d_ops_nn=47216.309 ms, Fconv=47209.215 ms, difference=7.094 ms (0.015%), Fconv/conv3d_ops_nn=1.000x
     1. (1,1024,3,18,18), (1024,1024,3,3,3) -> (1,1024,1,16,16) | bias=True | speedup=6.581x
