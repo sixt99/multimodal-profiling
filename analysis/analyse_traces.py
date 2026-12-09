@@ -151,7 +151,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--histograms", action="store_true",
-        help="Also generate histograms from the same raw traces.",
+        help="Also generate histograms from the same input.",
     )
     parser.add_argument(
         "--trace-shapes-csv", type=Path, metavar="CSV",
@@ -159,7 +159,7 @@ def parse_args() -> argparse.Namespace:
     )
     args = parser.parse_args()
     if args.trace_shapes_csv and (
-        args.histograms or args.query or args.limit is not None
+        args.query or args.limit is not None
         or args.fconv_experiments_dir or args.conv3d_ops_nn_experiments_dir
     ):
         parser.error("--trace-shapes-csv cannot be combined with raw trace options")
@@ -993,6 +993,20 @@ def main() -> int:
                 dtype_shapes = shapes.loc[shapes["dtype"].eq(dtype_display_name(dtype))]
                 if not dtype_shapes.empty:
                     plot_shape_performance(dtype_shapes, None, dtype_output_path(output_base, dtype), dtype)
+                    if args.histograms:
+                        backend_columns = {
+                            "conv3d_ops_nn_tflops": CONV3D_OPS_NN_KERNEL_NAME,
+                            "fconv_tflops": FCONV_KERNEL_NAME,
+                        }
+                        grouped = dtype_shapes.rename(columns={"shape": GROUP_COL, "has_bias": BIAS_COL}).melt(
+                            id_vars=[GROUP_COL, BIAS_COL],
+                            value_vars=list(backend_columns),
+                            var_name=KERNEL_COL,
+                            value_name="tflops",
+                        ).dropna(subset=["tflops"])
+                        grouped[KERNEL_COL] = grouped[KERNEL_COL].map(backend_columns)
+                        histogram_path = dtype_output_path(output_base.with_name("trace_histograms.png"), dtype)
+                        plot_histograms(grouped, histogram_path, DEFAULT_BINS, dtype)
         except (OSError, ValueError, KeyError) as error:
             print(error, file=sys.stderr)
             return 2
