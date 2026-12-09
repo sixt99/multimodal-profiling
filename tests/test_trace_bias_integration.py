@@ -45,7 +45,7 @@ class TraceBiasIntegrationTests(unittest.TestCase):
         return path
 
     def test_csvs_keep_both_valid_bias_pairs_and_reject_both_mismatch_directions(self):
-        from analysis import analyse_traces as traces, analyse_trace_histograms as histograms
+        from analysis import analyse_traces as traces
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             path = self.make_csv(root)
@@ -66,7 +66,7 @@ class TraceBiasIntegrationTests(unittest.TestCase):
                 self.assertAlmostEqual(float(paired['True']['fconv_time_us']), 15)
                 self.assertAlmostEqual(float(paired['False']['conv3d_ops_nn_time_us']), 20)
                 self.assertAlmostEqual(float(paired['False']['fconv_time_us']), 5)
-                self.assertEqual(sorted(histograms.paired_speedups(histograms.aggregate_shape_throughput(frame))), [3, 4])
+                self.assertEqual(sorted(traces.paired_speedups(traces.aggregate_shape_throughput(frame))), [3, 4])
             # Render and inspect actual scatter legends and paired offsets.
             frame = loaded[loaded[traces.DTYPE_COL] == 'FLOAT']
             with contextlib.redirect_stdout(io.StringIO()):
@@ -95,7 +95,7 @@ class TraceBiasIntegrationTests(unittest.TestCase):
             traces.plt.close('all')
 
     def test_plot_entrypoints_read_explicit_conv3d_ops_nn_and_fconv_directories(self):
-        from analysis import analyse_traces as traces, analyse_trace_histograms as histograms
+        from analysis import analyse_traces as traces
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source, conv3d_ops_nn = root / 'experiments_test', root / 'baseline'
@@ -110,14 +110,13 @@ class TraceBiasIntegrationTests(unittest.TestCase):
                     writer.writeheader()
                     writer.writerows(row for row in rows if row['OP Type'] == kernel)
             argv = ['analysis', '--fconv-experiments-dir', str(source),
-                    '--conv3d_ops_nn-experiments-dir', str(conv3d_ops_nn), '--dtype', 'FP32', '--output', str(root / 'plot.png')]
+                    '--conv3d_ops_nn-experiments-dir', str(conv3d_ops_nn), '--dtype', 'FP32', '--output', str(root / 'plot.png'), '--histograms']
             with patch.object(sys, 'argv', argv), \
                  patch.object(traces, 'results_dir', return_value=root / 'results'), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(traces.main(), 0)
             with (root / 'results/shapes_FP32.csv').open() as handle:
                 self.assertEqual(sum(bool(row['speedup']) for row in csv.DictReader(handle)), 2)
-            with patch.object(sys, 'argv', argv), contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(histograms.main(), 0)
+            self.assertTrue((root / 'trace_histograms_FP32.png').is_file())
 
 
 if __name__ == '__main__':

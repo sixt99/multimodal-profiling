@@ -100,7 +100,7 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
 
     def test_all_analysis_parsers_accept_shared_directory_options(self):
         # Exercise plotting CLIs even on hosts without pandas/matplotlib.
-        for name in ('analyse_traces', 'analyse_trace_histograms', 'analyse_end2end', 'summarize_experiments'):
+        for name in ('analyse_traces', 'analyse_end2end', 'summarize_experiments'):
             file = paths.REPO_DIR / 'analysis' / (name + '.py')
             tree = ast.parse(file.read_text())
             parser = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'parse_args')
@@ -120,7 +120,7 @@ class conv3d_ops_nnExperimentsTests(unittest.TestCase):
                     self.assertEqual(namespace['parse_args']().query, [
                         'VAE_DTYPE=bf16', 'model=/models/wan'
                     ])
-            if name in ('analyse_traces', 'analyse_trace_histograms'):
+            if name == 'analyse_traces':
                 with patch.object(sys, 'argv', [name, '--fconv-experiments-dir', '/fconv']):
                     self.assertEqual(namespace['parse_args']().fconv_experiments_dir, Path('/fconv'))
                 with patch.object(sys, 'argv', [name, '--limit', '3']):

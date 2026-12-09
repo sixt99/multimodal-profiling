@@ -80,8 +80,7 @@ The scatter plot is saved as `trace_analysis_<DTYPE>.png`. Use
 Shapes that cannot be safely identified are omitted.
 
 Pass `--histograms` to create `trace_histograms_<DTYPE>.png` from the same
-trace pass, as `run_analyses.sh` does. To create only histograms, run
-`python3 analysis/analyse_trace_histograms.py --fconv-experiments-dir experiments_COMMIT`.
+trace pass, as `run_analyses.sh` does.
 
 ## Convolution benchmarks
 

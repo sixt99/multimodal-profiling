@@ -834,6 +834,148 @@ def filter_comparison_shapes(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.loc[include]
 
 
+DEFAULT_BINS = 120
+
+
+def aggregate_shape_throughput(combined_df):
+    grouped = (
+        combined_df.groupby(
+            [GROUP_COL, BIAS_COL, KERNEL_COL],
+            sort=False,
+            observed=True,
+        )
+        .agg(
+            {
+                "flops": "sum",
+                "duration_with_overhead_us": "sum",
+            }
+        )
+        .reset_index()
+    )
+    grouped["tflops"] = (
+        grouped["flops"] / grouped["duration_with_overhead_us"] / 1e6
+    )
+    return grouped
+
+
+def paired_speedups(grouped):
+    throughput_by_kernel = grouped.pivot(
+        index=[GROUP_COL, BIAS_COL],
+        columns=KERNEL_COL,
+        values="tflops",
+    )
+    if not all(
+        kernel in throughput_by_kernel.columns for kernel in SUPPORTED_KERNELS
+    ):
+        return pd.Series(dtype=float)
+
+    paired = throughput_by_kernel.dropna(subset=list(SUPPORTED_KERNELS))
+    paired = paired[paired[CONV3D_OPS_NN_KERNEL_NAME] > 0]
+    return paired[FCONV_KERNEL_NAME] / paired[CONV3D_OPS_NN_KERNEL_NAME]
+
+
+def max_normalized_weights(values, bins):
+    counts, _ = np.histogram(values, bins=bins)
+    max_count = counts.max()
+    return np.full(values.size, 1.0 / max_count)
+
+
+def plot_histograms(
+    grouped, output_path: Path, bins: int, dtype: str,
+) -> None:
+    dtype_label = dtype_display_name(dtype)
+    figure, (throughput_axis, speedup_axis) = plt.subplots(
+        2,
+        1,
+        figsize=(14, 10),
+    )
+
+    finite_throughput = grouped.loc[
+        np.isfinite(grouped["tflops"]), "tflops"
+    ]
+    throughput_bins = np.histogram_bin_edges(finite_throughput, bins=bins)
+    for kernel in SUPPORTED_KERNELS:
+        values = grouped.loc[
+            (grouped[KERNEL_COL] == kernel)
+            & np.isfinite(grouped["tflops"]),
+            "tflops",
+        ]
+        if values.empty:
+            continue
+        throughput_axis.hist(
+            values,
+            bins=throughput_bins,
+            weights=max_normalized_weights(values, throughput_bins),
+            alpha=0.5,
+            color=KERNEL_STYLES[kernel]["color"],
+            label=KERNEL_DISPLAY_NAMES[kernel],
+        )
+
+    throughput_axis.set_title(
+        f"{dtype_label} combined per-shape throughput distribution"
+    )
+    throughput_axis.set_xlabel("Combined throughput (TFLOP/s)")
+    throughput_axis.set_ylabel("Normalized occurrence (maximum = 1)")
+    peak_mode, peak_tflops = MMAD_PEAKS[dtype]
+    throughput_axis.axvline(
+        peak_tflops,
+        color="red",
+        linestyle="--",
+        linewidth=1.5,
+    )
+    throughput_axis.annotate(
+        f"{peak_mode} MMAD limit ({peak_tflops:.3f} TFLOP/s)",
+        xy=(peak_tflops, 1), xycoords=("data", "axes fraction"),
+        xytext=(-5, -5), textcoords="offset points", ha="right", va="top",
+    )
+    throughput_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
+    throughput_axis.legend()
+
+    speedups = paired_speedups(grouped)
+    speedups = speedups[np.isfinite(speedups)]
+    if speedups.empty:
+        speedup_axis.text(
+            0.5,
+            0.5,
+            "No shapes contain both ops-nn and Fconv measurements",
+            ha="center",
+            va="center",
+            transform=speedup_axis.transAxes,
+        )
+    else:
+        speedup_axis.hist(
+            speedups,
+            bins=bins,
+            weights=max_normalized_weights(speedups, bins),
+            alpha=0.75,
+            color="blue",
+            label="Fconv / ops-nn",
+        )
+
+    speedup_axis.axvline(
+        1.0,
+        color="red",
+        linestyle="--",
+        linewidth=1.5,
+        label="Break-even (1x)",
+    )
+    speedup_axis.set_title(f"{dtype_label} paired-shape speedup distribution")
+    speedup_axis.set_xlabel("Speedup (Fconv / ops-nn)")
+    speedup_axis.set_ylabel("Normalized occurrence (maximum = 1)")
+    speedup_axis.grid(True, linestyle="--", linewidth=0.6, alpha=0.7)
+    speedup_axis.legend()
+
+    figure.tight_layout()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output_path, dpi=160, bbox_inches="tight")
+    print(f"Saved plot: {output_path}")
+
+
+def save_trace_histograms(frame, output_base, bins, dtype):
+    output_path = dtype_output_path(output_base, dtype)
+    plot_histograms(aggregate_shape_throughput(frame), output_path, bins, dtype)
+
+
 def main() -> int:
     args = parse_args()
     try:
@@ -912,8 +1054,6 @@ def main() -> int:
     )
 
     if args.histograms:
-        from analysis.analyse_trace_histograms import DEFAULT_BINS, save_trace_histograms
-
         histogram_base = output_base_path.with_name("trace_histograms.png")
 
     for dtype in dtypes:
