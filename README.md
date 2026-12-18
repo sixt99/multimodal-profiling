@@ -152,8 +152,6 @@ preprocessing timings for eligible rows with a full Fconv timing.
 Use `--rerun-existing` to repeat selected measurements, `--dry-run` to preview
 commands, or `--output-dir` to select another results directory. Logs go to
 `experiments_<commit>/fconv_sweep/<timestamp>/`.
-To replace older single-call preprocessing timings with three-call averages,
-rebuild the benchmark and run the sweep with `--rerun-existing`.
 
 ### Plot sweep results
 
