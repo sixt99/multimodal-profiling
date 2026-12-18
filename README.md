@@ -108,6 +108,9 @@ default. Use `--no-bias` or `--bias-dtype=fp32` to change it.
 
 ### Run a sweep
 
+Replace `COMMIT` in the sweep and plot examples with the suffix of your
+`results_<commit>/` directory.
+
 ```bash
 python3 benchmark/run_fconv_sweep.py results_COMMIT/shapes_BF16.csv
 ```
@@ -116,6 +119,10 @@ Both commands accept `--ops-nn`, `--fconv`, `--catlass`, and `--ascendc` to
 select backends. The sweep tries all four by default and reads bias settings
 from the input CSV. Selecting ops-nn enables speedup and error comparisons
 against it.
+
+The sweep requires five-dimensional input, weight, and output shapes that
+describe an unpadded, stride-1 convolution. An incompatible CSV row stops
+input validation before benchmarking starts.
 
 | Backend | Dtypes | Bias |
 |---|---|---|
@@ -145,6 +152,8 @@ preprocessing timings for eligible rows with a full Fconv timing.
 Use `--rerun-existing` to repeat selected measurements, `--dry-run` to preview
 commands, or `--output-dir` to select another results directory. Logs go to
 `experiments_<commit>/fconv_sweep/<timestamp>/`.
+To replace older single-call preprocessing timings with three-call averages,
+rebuild the benchmark and run the sweep with `--rerun-existing`.
 
 ### Plot sweep results
 
