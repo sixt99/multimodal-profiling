@@ -1,8 +1,10 @@
 """Default artifact directories, without changing artifact contents."""
 
+import argparse
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -34,5 +36,29 @@ def standalone_results_dir(label: str) -> Path:
     return HPDC_DIR / f"results_{label}_standalone"
 
 
+def inference_inputs(directory: Path) -> Path:
+    """Prefer local results, then the matching reference or the only bundled one."""
+    if directory.exists():
+        return directory
+    reference = directory.with_name("GT_" + directory.name)
+    if not reference.is_dir():
+        candidates = sorted(p for p in directory.parent.glob("GT_results_*_inference") if p.is_dir())
+        if not candidates:
+            raise FileNotFoundError(f"Missing {directory} and no GT_results_*_inference directory found.")
+        if len(candidates) != 1:
+            raise ValueError(f"Missing {directory} and multiple reference directories found. "
+                             "Select the input directory explicitly.")
+        reference = candidates[0]
+    print(f"Missing {directory}. Using reference data from {reference} instead.", file=sys.stderr)
+    return reference
+
+
 if __name__ == "__main__":
-    print(commit_label())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--inference-inputs", type=Path, metavar="DIR",
+                        help="Resolve a default inference directory with reference fallback.")
+    args = parser.parse_args()
+    try:
+        print(inference_inputs(args.inference_inputs) if args.inference_inputs else commit_label())
+    except (OSError, ValueError) as error:
+        parser.error(str(error))

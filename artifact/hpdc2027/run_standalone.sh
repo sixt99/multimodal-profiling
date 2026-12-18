@@ -15,6 +15,7 @@ for option in "$@"; do
             ;;
         -h|--help)
             echo "Usage: bash $0 [--profile-ops-nn] [--rerun-existing] [--dry-run]"
+            echo 'Uses local inference results or the bundled GT reference if the directory is missing.'
             echo 'Set SWEEP_INPUT_DIR to choose a directory containing shapes_FP32.csv and shapes_BF16.csv.'
             exit 0
             ;;
@@ -26,11 +27,18 @@ for option in "$@"; do
 done
 
 commit=$(python3 "$artifact_dir/paths.py")
-inputs="${SWEEP_INPUT_DIR:-$artifact_dir/results_${commit}_inference}"
+if [[ -n "${SWEEP_INPUT_DIR:-}" ]]; then
+    inputs="$SWEEP_INPUT_DIR"
+else
+    inputs=$(python3 "$artifact_dir/paths.py" --inference-inputs "$artifact_dir/results_${commit}_inference") || {
+        echo "Run analyse_inference.sh or set SWEEP_INPUT_DIR to the directory containing both shape CSVs." >&2
+        exit 1
+    }
+fi
 for dtype in FP32 BF16; do
     input="$inputs/shapes_$dtype.csv"
-    if [[ ! -s "$input" ]]; then
-        printf 'Missing shape CSV %s. Run %s/analyse_inference.sh first.\n' "$input" "$artifact_dir" >&2
+    if [[ ! -f "$input" || ! -s "$input" ]]; then
+        printf 'Missing or empty shape CSV: %s. Check SWEEP_INPUT_DIR or run analyse_inference.sh.\n' "$input" >&2
         exit 1
     fi
 done

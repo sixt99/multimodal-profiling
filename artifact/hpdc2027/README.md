@@ -6,7 +6,8 @@ This folder contains the scripts to reproduce the image-to-video inference exper
 
 - An Ascend 910B NPU, CANN 9.1.0 and `msprof` on your `PATH`.
 - Git, CMake 3.19 or newer, a C++17 compiler and Python 3.10 or newer.
-- A compatible PyTorch/TorchNPU, vLLM, vLLM-Ascend and vLLM-Omni environment.
+- PyTorch and TorchNPU compatible with Fconv. The reference checkout specifies PyTorch 2.10.0 and TorchNPU 2.10.0.post4.
+- For image-to-video inference only, vLLM, vLLM-Ascend and vLLM-Omni.
 - The Fconv source checkout in `../ops-nn-fconv-9.1.0`. The reference experiments used commit `1c4bd98f7376`.
 
 ## 2. Building Fconv and the Benchmarks
@@ -35,7 +36,7 @@ Run all remaining commands from **`artifact/hpdc2027/`**. In a new terminal, rep
 
 ## 3. Downloading Models and Patching the VAE
 
-For standalone benchmarks only, skip to [Standalone Conv3D Benchmarks](#standalone-conv3d-benchmarks) and use the reference CSVs.
+**Standalone only?** After step 2, go directly to [Standalone Conv3D Benchmarks](#standalone-conv3d-benchmarks). You can skip model downloads, VAE patching and inference.
 
 ```bash
 export MODEL_DIR=/data/weights
@@ -79,11 +80,9 @@ VAE_DTYPE=bf16 FCONV_ENABLE="0 1" ./run_inference.sh
 - Benchmarks the extracted shapes with ops-nn, Fconv, CATLASS and Ascend C where supported. The reference contains 2,016 FP32 and 1,711 BF16 shapes.
 - Writes measurement CSVs to `results_<commit>_standalone/` and logs and profiles to `experiments_<commit>_standalone/<timestamp>/`.
 
-**Alternative.** To benchmark the supplied reference shapes directly, run this command instead
+The launcher first looks for `results_<commit>_inference/`. If that folder is missing, it announces and uses the matching `GT_results_<commit>_inference/` or the only available reference folder. On a fresh clone this is `GT_results_1c4bd98f7376_inference/`.
 
-```bash
-SWEEP_INPUT_DIR=GT_results_1c4bd98f7376_inference ./run_standalone.sh --profile-ops-nn
-```
+Set `SWEEP_INPUT_DIR` to choose a specific folder. Both CSVs must come from the same folder. An incomplete folder or an invalid override stops the sweep.
 
 ### Standalone Analysis
 
@@ -137,7 +136,7 @@ The plots go to `results_1c4bd98f7376_inference/`. End-to-end plots require raw 
 python3 analyse_standalone.py --get-data-from-inference-traces
 ```
 
-The comparison reads the sibling `results_<commit>_inference/` directory and adds `_inference` to the output filenames. For reference inputs, add `--inference-traces-dir GT_results_1c4bd98f7376_inference`.
+The comparison uses the same reference fallback and adds `_inference` to the output filenames. To force the supplied reference, add `--inference-traces-dir GT_results_1c4bd98f7376_inference`.
 
 **Optional end-to-end histograms and ops-nn preprocessing breakdown** from raw traces
 

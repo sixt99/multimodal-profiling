@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from analysis.analyse_conv3d_sweep import analyse_csv
-from artifact.hpdc2027.paths import commit_label, standalone_results_dir
+from artifact.hpdc2027.paths import commit_label, inference_inputs, standalone_results_dir
 
 
 def main() -> None:
@@ -39,7 +39,8 @@ def main() -> None:
         traces_dir = args.inference_traces_dir
         if args.get_data_from_inference_traces and traces_dir is None:
             if directory.name.startswith("results_") and directory.name.endswith("_standalone"):
-                traces_dir = directory.with_name(directory.name.removesuffix("_standalone") + "_inference")
+                sibling = directory.with_name(directory.name.removesuffix("_standalone") + "_inference")
+                traces_dir = inference_inputs(sibling)
 
         suffix = "_inference" if args.get_data_from_inference_traces else ""
         for dtype, path in inputs.items():
