@@ -392,7 +392,7 @@ def main(argv=None):
     parser.add_argument("--rerun-existing", action="store_true",
                         help="Rerun existing dtype/shape/bias rows (default: reuse them and fill missing Fconv preprocessing timings)")
     parser.add_argument("--timeout", type=float, default=600, help="Seconds per benchmark invocation (default: 600)")
-    parser.add_argument("--dry-run", action="store_true", help="Validate and print commands without running or writing files")
+    parser.add_argument("--dry-run", action="store_true", help="Validate inputs and preview commands without requiring the binary or msprof")
     parser.add_argument("--ops-nn", dest="conv3d_ops_nn", action="store_true", help="Benchmark the ops-nn Conv3D baseline")
     parser.add_argument("--profile-ops-nn", action="store_true",
                         help="Profile standalone ops-nn calls with msprof and save stage timings in the sweep CSV")
@@ -441,7 +441,7 @@ def run_cases(args, cases, selected, exe, source, output_dir):
     if profile_cases and not msprof and not args.dry_run:
         raise ValueError("msprof is unavailable; source the CANN environment")
     pending = args.rerun_existing or bool(backfill or profile_cases) or any(case not in rows for case in cases)
-    if pending and (not exe.is_file() or not os.access(exe, os.X_OK)):
+    if pending and not args.dry_run and (not exe.is_file() or not os.access(exe, os.X_OK)):
         raise ValueError(f"Executable not found or not executable: {exe}")
     shape_check = load_shape_check(source) if pending and "fconv" in selected else (lambda *_: None)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")

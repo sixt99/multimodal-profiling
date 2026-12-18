@@ -113,7 +113,7 @@ python3 analyse_standalone.py
 ## 6. Notes
 
 - `GT_results_1c4bd98f7376_inference/` contains the reference shape CSVs and trace figures. Raw experiments are excluded from Git.
-- Add `--dry-run` to preview the standalone commands or `--rerun-existing` to repeat completed measurements.
+- Use `./run_standalone.sh --profile-ops-nn --dry-run` to preview commands with the Fconv source checkout. The preview requires neither a compiled benchmark nor `msprof`. Use `--rerun-existing` to repeat completed measurements.
 
 <details>
 <summary>Regenerating figures from saved results</summary>
