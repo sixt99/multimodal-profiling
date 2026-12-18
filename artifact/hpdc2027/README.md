@@ -4,11 +4,14 @@ This folder contains the scripts to reproduce the image-to-video inference exper
 
 ## 1. Prerequisites
 
-- An Ascend NPU (910B for the reference experiments), CANN 9.1.0 and `msprof`.
+- An Ascend 910B NPU, CANN 9.1.0 and `msprof` on your `PATH`.
+- Git, CMake 3.19 or newer, a C++17 compiler and Python 3.10 or newer.
 - A compatible PyTorch/TorchNPU, vLLM, vLLM-Ascend and vLLM-Omni environment.
 - The Fconv source checkout in `../ops-nn-fconv-9.1.0`. The reference experiments used commit `1c4bd98f7376`.
 
 ## 2. Building Fconv and the Benchmarks
+
+**Use a dedicated environment.** The Fconv installer removes the existing `custom_nn` and `fconv_nn` vendor directories and reinstalls `fconv-npu`.
 
 From the repository root, run
 
@@ -18,7 +21,7 @@ export FCONV_SOURCE_PATH="$PWD/../ops-nn-fconv-9.1.0"
 bash "$FCONV_SOURCE_PATH/conv/fconv/pytorch/setup.sh"   # build and install once
 source "$FCONV_SOURCE_PATH/conv/fconv/pytorch/setup.sh"
 
-git clone https://gitcode.com/cann/catlass.git ../catlass   # skip if already cloned
+[ -d ../catlass ] || git clone https://gitcode.com/cann/catlass.git ../catlass
 bash benchmark/convolution/build.sh
 bash benchmark/convolution/conv3d_catlass/build.sh
 bash benchmark/convolution/conv3d_ascendc/build.sh
@@ -31,6 +34,8 @@ cd artifact/hpdc2027
 Run all remaining commands from **`artifact/hpdc2027/`**. In a new terminal, repeat the `export` and `source` commands from the repository root before changing directories.
 
 ## 3. Downloading Models and Patching the VAE
+
+For standalone benchmarks only, skip to [Standalone Conv3D Benchmarks](#standalone-conv3d-benchmarks) and use the reference CSVs.
 
 ```bash
 export MODEL_DIR=/data/weights
@@ -45,6 +50,8 @@ python3 ../../benchmark/patch_vae_dtype.py           # apply patch
 ## 4. Running Experiments
 
 ### Image-to-Video Inference
+
+Run both commands in the inference environment. If you already have both sets of traces and videos, skip to [Inference Analysis](#inference-analysis).
 
 ```bash
 VAE_DTYPE=fp32 FCONV_ENABLE="0 1" ./run_inference.sh
@@ -70,17 +77,26 @@ VAE_DTYPE=bf16 FCONV_ENABLE="0 1" ./run_inference.sh
 ```
 
 - Benchmarks the extracted shapes with ops-nn, Fconv, CATLASS and Ascend C where supported. The reference contains 2,016 FP32 and 1,711 BF16 shapes.
-- Saves logs and profiles in `experiments_<commit>_standalone/` and automatically generates the figures and reports in `results_<commit>_standalone/`.
+- Writes measurement CSVs to `results_<commit>_standalone/` and logs and profiles to `experiments_<commit>_standalone/<timestamp>/`.
 
-To skip inference and benchmark the supplied reference shapes directly, run
+**Alternative.** To benchmark the supplied reference shapes directly, run this command instead
 
 ```bash
 SWEEP_INPUT_DIR=GT_results_1c4bd98f7376_inference ./run_standalone.sh --profile-ops-nn
 ```
 
+### Standalone Analysis
+
+```bash
+python3 analyse_standalone.py
+```
+
+- Reads `shapes_FP32.csv` and `shapes_BF16.csv` from `results_<commit>_standalone/` and saves the throughput and speedup figures and reports there.
+- Requires no NPU. Use `--dtype BF16` or `--dtype FP32` for one precision, or `--results-dir PATH` to select a saved standalone directory.
+
 ## 5. Outputs
 
-`<commit>` is the Fconv revision printed by `python3 paths.py`. `<D>` is `FP32` or `BF16`.
+`<commit>` is the label printed by `python3 paths.py`. It defaults to the Fconv checkout revision. `<D>` is `FP32` or `BF16`, referring to the VAE precision for end-to-end results and the operator dtype for Conv3D results.
 
 | File | Produced by | Description |
 |---|---|---|
@@ -103,7 +119,7 @@ SWEEP_INPUT_DIR=GT_results_1c4bd98f7376_inference ./run_standalone.sh --profile-
 <details>
 <summary>Regenerating figures from saved results</summary>
 
-**Inference plots and histograms** from the supplied CSVs, without an NPU
+**Inference plots and histograms** from the supplied CSVs, without an NPU. From `artifact/hpdc2027/`, run `python3 -m pip install -r ../../requirements.txt` once, then run
 
 ```bash
 for d in FP32 BF16; do
@@ -114,29 +130,13 @@ done
 
 The plots go to `results_1c4bd98f7376_inference/`. End-to-end plots require raw runs. With both experiment folders available, run `./analyse_inference.sh` again.
 
-**Standalone figures and reports** from completed benchmarks
+**Standalone figures and reports** can be regenerated with `python3 analyse_standalone.py`. To combine inference timings for ops-nn and Fconv with standalone CATLASS and Ascend C timings, run
 
 ```bash
-S="results_$(python3 paths.py)_standalone"
-for d in FP32 BF16; do
-  python3 ../../analysis/analyse_conv3d_sweep.py "$S/shapes_${d}.csv" \
-    --output "$S/convolution_sweep_analysis_${d}.png" \
-    --report "$S/convolution_sweep_report_${d}.txt"
-done
+python3 analyse_standalone.py --get-data-from-inference-traces
 ```
 
-**Optional comparisons** using inference timings for ops-nn and Fconv alongside standalone CATLASS and Ascend C timings
-
-```bash
-I="results_$(python3 paths.py)_inference"   # or GT_results_1c4bd98f7376_inference
-S="results_$(python3 paths.py)_standalone"
-for d in FP32 BF16; do
-  python3 ../../analysis/analyse_conv3d_sweep.py "$S/shapes_${d}.csv" \
-    --get-data-from-inference-traces --inference-traces-dir "$I" \
-    --output "$S/convolution_sweep_analysis_${d}_inference.png" \
-    --report "$S/convolution_sweep_report_${d}_inference.txt"
-done
-```
+The comparison reads the sibling `results_<commit>_inference/` directory and adds `_inference` to the output filenames. For reference inputs, add `--inference-traces-dir GT_results_1c4bd98f7376_inference`.
 
 **Optional end-to-end histograms and ops-nn preprocessing breakdown** from raw traces
 

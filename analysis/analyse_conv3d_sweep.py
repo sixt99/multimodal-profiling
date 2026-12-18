@@ -343,13 +343,28 @@ def main() -> None:
             else "convolution_sweep_report.txt"
         )
     )
-    frame = pd.read_csv(input_path).replace([np.inf, -np.inf], np.nan)
-    require_columns(frame)
-    source_note = ""
     if args.inference_traces_dir and not args.get_data_from_inference_traces:
         raise SystemExit("--inference-traces-dir requires --get-data-from-inference-traces")
-    if args.get_data_from_inference_traces:
-        traces, trace_paths = load_inference_traces(input_path, args.inference_traces_dir)
+    analyse_csv(
+        input_path, output_path, report_path,
+        use_inference=args.get_data_from_inference_traces,
+        traces_dir=args.inference_traces_dir,
+    )
+
+
+def analyse_csv(
+    input_path: Path, output_path: Path, report_path: Path, *,
+    use_inference: bool = False, traces_dir: Path | None = None,
+    expected_dtype: str | None = None,
+) -> None:
+    """Generate one throughput and speedup plot and its summary report."""
+    frame = pd.read_csv(input_path).replace([np.inf, -np.inf], np.nan)
+    require_columns(frame)
+    if expected_dtype and not frame["dtype"].eq(expected_dtype).all():
+        raise ValueError(f"{input_path} must contain only {expected_dtype} rows")
+    source_note = ""
+    if use_inference:
+        traces, trace_paths = load_inference_traces(input_path, traces_dir)
         frame, source_note = combine_trace_measurements(frame, traces)
         source_note += f"\nSweep CSV: {input_path}\nTrace CSVs: " + ", ".join(map(str, trace_paths))
     report = plot(frame, output_path, source_note)

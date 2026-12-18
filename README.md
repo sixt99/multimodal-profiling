@@ -11,7 +11,8 @@ See the [HPDC 2027 reproduction guide](artifact/hpdc2027/README.md) for all expe
 |---|---|---|
 | 1. Collect inference traces | `bash artifact/hpdc2027/run_inference.sh` | Raw runs in `artifact/hpdc2027/experiments_*_inference/` |
 | 2. Analyze the traces | `bash artifact/hpdc2027/analyse_inference.sh` | Inference reports and the input files `artifact/hpdc2027/results_<commit>_inference/shapes_FP32.csv` and `shapes_BF16.csv` |
-| 3. Benchmark the extracted shapes | `bash artifact/hpdc2027/run_standalone.sh --profile-ops-nn` | Standalone measurement CSVs, plots, and reports in `artifact/hpdc2027/results_<commit>_standalone/` |
+| 3. Benchmark the extracted shapes | `bash artifact/hpdc2027/run_standalone.sh --profile-ops-nn` | Standalone measurement CSVs in `artifact/hpdc2027/results_<commit>_standalone/` |
+| 4. Analyze standalone measurements | `python3 artifact/hpdc2027/analyse_standalone.py` | FP32 and BF16 figures and reports beside the measurement CSVs |
 
 Start with step 2 if you already have the inference traces. Start with step 3
 if you already have both input CSVs. Complete [Setup](#setup) and
@@ -166,7 +167,7 @@ default. Use `--no-bias` or `--bias-dtype=fp32` to change it.
 
 ### Run a standalone Conv3D sweep
 
-The standalone launcher benchmarks both precisions and generates plots and reports.
+The standalone launcher benchmarks both precisions. Run step 4 separately to generate plots and reports.
 Set `SWEEP_INPUT_DIR` to read shape CSVs from
 another directory. Use `--dry-run` to preview the commands.
 
@@ -243,6 +244,14 @@ logs an error. Existing sweep rows receive missing profiler columns on the next
 profiled run. Speedups use the full device-event timing.
 
 ### Plot standalone Conv3D results
+
+Generate both figures and reports from the saved measurements without running the benchmark again.
+
+```bash
+python3 artifact/hpdc2027/analyse_standalone.py
+```
+
+For a single CSV, run the underlying plotter directly.
 
 ```bash
 python3 analysis/analyse_conv3d_sweep.py artifact/hpdc2027/results_COMMIT_standalone/shapes_BF16.csv
