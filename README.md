@@ -132,10 +132,16 @@ and population variance of absolute errors against ops-nn, without a tolerance v
 CATLASS/Ascend C timings include device packing and unpacking; host tiling is excluded.
 CSV columns appear only for selected techniques; speedups are ops-nn time divided by
 the selected alternative's time and therefore appear only when ops-nn is selected.
+When Fconv is selected, each eligible case gets three extra runs with
+`--preprocess-only=input`, `--preprocess-only=weights`, and
+`--preprocess-only=both`. The CSV records these timings in microseconds as
+`fconv_preprocess_input_time_us`, `fconv_preprocess_weights_time_us`, and
+`fconv_preprocess_time_us`, respectively.
 Results use stable paths: `results_<commit>/fconv_sweep/shapes_<dtype>.csv`.
-Rows already present for the same dtype, shape and bias are skipped by default,
-including failed or unsupported rows. Pass `--rerun-existing` to rerun them;
-measurements for unselected backends and other rows are preserved. For example:
+The sweep reuses existing rows for the same dtype, shape and bias by default.
+If an eligible row already has a full Fconv timing, the sweep fills in
+any missing preprocessing timings.
+Pass `--rerun-existing` to repeat the selected measurements for existing rows.
 
 ```bash
 python3 benchmark/run_fconv_sweep.py results_COMMIT/shapes_BF16.csv --rerun-existing

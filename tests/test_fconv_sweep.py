@@ -127,44 +127,73 @@ class FconvSweepTests(unittest.TestCase):
             result_dir = root / "results_resume/fconv_sweep"
             result = result_dir / "shapes_BF16.csv"
             output = self.fixture_output()
+            preprocess_times = {"input": 0.001, "weights": 0.002, "both": 0.004}
             with patch.dict(os.environ, {"COMMIT_LABEL": "resume"}, clear=True), \
                  patch.object(artifact_paths, "REPO_DIR", root), \
-                 patch.object(sweep.subprocess, "run", return_value=sweep.subprocess.CompletedProcess([], 0, output)) as run, \
+                 patch.object(sweep.subprocess, "run") as run, \
                  contextlib.redirect_stdout(io.StringIO()) as console:
+                def benchmark(command, **_kwargs):
+                    stdout = output
+                    if command[-1].startswith("--preprocess-only="):
+                        stage = command[-1].split("=")[1]
+                        stdout = f"Fconv preprocessing time: {preprocess_times[stage]} ms\n"
+                    return sweep.subprocess.CompletedProcess(command, 0, stdout)
+
+                run.side_effect = benchmark
                 args = [str(source), "--exe", str(exe), "--ops-nn", "--fconv"]
                 self.assertEqual(sweep.main(args), 0)
                 self.assertTrue(result.is_file())
-                self.assertEqual(run.call_count, 1)
+                self.assertEqual(run.call_count, 4)
+                self.assertEqual([call.args[0][-2:] for call in run.call_args_list[1:]], [
+                    ["--fconv", f"--preprocess-only={stage}"] for stage in preprocess_times
+                ])
                 original = result.read_bytes()
                 self.assertEqual(sweep.main(args), 0)
-                self.assertEqual(run.call_count, 1)
+                self.assertEqual(run.call_count, 4)
                 self.assertEqual(result.read_bytes(), original)
                 self.assertIn("Skipping existing row", console.getvalue())
+                # Backfill a legacy row without running the comparison again.
+                with result.open(newline="") as handle:
+                    legacy_row = next(csv.DictReader(handle))
+                del legacy_row["fconv_preprocess_input_time_us"]
+                del legacy_row["fconv_preprocess_weights_time_us"]
+                with result.open("w", newline="") as handle:
+                    writer = csv.DictWriter(handle, fieldnames=legacy_row)
+                    writer.writeheader()
+                    writer.writerow(legacy_row)
+                self.assertEqual(sweep.main(args), 0)
+                self.assertEqual(run.call_count, 6)
+                self.assertEqual([call.args[0][-2:] for call in run.call_args_list[4:]], [
+                    ["--fconv", "--preprocess-only=input"], ["--fconv", "--preprocess-only=weights"]
+                ])
                 # A different bias/dtype is a different case, not a cache hit.
                 self.make_csv(source, [dict(dtype="BF16", shape=SHAPE, has_bias=b) for b in (True, False)] +
                               [dict(dtype="FP32", shape=SHAPE, has_bias=True)])
                 self.assertEqual(sweep.main(args), 0)
-                self.assertEqual(run.call_count, 3)
+                self.assertEqual(run.call_count, 14)
                 self.assertFalse((result_dir / "shapes_FP16.csv").exists())
                 with result.open() as handle:
                     saved = list(csv.DictReader(handle))
                 self.assertEqual(len(saved), 2)
                 # Rerun only ops-nn: preserve Fconv/error columns and refresh ratios.
-                run.return_value = sweep.subprocess.CompletedProcess([], 0, output.replace("time: 0.015", "time: 0.030"))
+                output = output.replace("time: 0.015", "time: 0.030")
                 self.make_csv(source, [dict(dtype="BF16", shape=SHAPE, has_bias=True)])
                 self.assertEqual(sweep.main([str(source), "--exe", str(exe), "--ops-nn", "--rerun-existing"]), 0)
-                self.assertEqual(run.call_count, 4)
+                self.assertEqual(run.call_count, 15)
                 with result.open() as handle:
                     saved = list(csv.DictReader(handle))
                 self.assertEqual(len(saved), 2)
                 row = next(row for row in saved if row["has_bias"] == "True")
                 self.assertEqual(float(row["conv3d_ops_nn_time_us"]), 30)
                 self.assertEqual(float(row["fconv_time_us"]), 5)
+                self.assertEqual(float(row["fconv_preprocess_input_time_us"]), 1)
+                self.assertEqual(float(row["fconv_preprocess_weights_time_us"]), 2)
+                self.assertEqual(float(row["fconv_preprocess_time_us"]), 4)
                 self.assertEqual(float(row["speedup"]), 6)
                 self.assertEqual(float(row["mean_abs_error"]), 0)
                 # Completed cache hits do not require an installed executable.
                 self.assertEqual(sweep.main([str(source), "--exe", str(root / "missing")]), 0)
-                self.assertEqual(run.call_count, 4)
+                self.assertEqual(run.call_count, 15)
 
     def test_legacy_results_seed_stable_csv_and_dry_run_does_not_migrate(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -337,7 +366,16 @@ class FconvSweepTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             exe = root / 'test_aclnn_fconv'
-            exe.write_text(f'#!{sys.executable}\n' + body)
+            exe.write_text(
+                f'#!{sys.executable}\n'
+                'import sys\n'
+                'if sys.argv[-1].startswith("--preprocess-only="):\n'
+                '    assert sys.argv[5] in ("--bias", "--no-bias")\n'
+                '    assert sys.argv[6] == "--fconv" and len(sys.argv) == 8\n'
+                '    print("Fconv preprocessing time: 0.002 ms")\n'
+                '    sys.exit(0)\n'
+                + body
+            )
             exe.chmod(0o755)
             source = root / 'input.csv'
             self.make_csv(source, rows)

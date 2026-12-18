@@ -25,8 +25,13 @@ ERROR_COLUMNS = (
     "abs_error_lt_1e_3_percent", "abs_error_lt_1e_2_percent", "abs_error_lt_1e_1_percent",
 )
 BASE_COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity")
+PREPROCESS_COLUMNS = {
+    "input": "fconv_preprocess_input_time_us",
+    "weights": "fconv_preprocess_weights_time_us",
+    "both": "fconv_preprocess_time_us",
+}
 COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "conv3d_ops_nn_tflops", "fconv_tflops", "speedup",
-           "conv3d_ops_nn_time_us", "fconv_time_us", *ERROR_COLUMNS, "error_code", "return_code")
+           "conv3d_ops_nn_time_us", "fconv_time_us", *PREPROCESS_COLUMNS.values(), *ERROR_COLUMNS, "error_code", "return_code")
 OPTIONAL_COLUMNS = {
     backend: (f"{backend}_tflops", f"{backend}_time_us", f"{backend}_speedup",
               *(f"{backend}_{name}" for name in ERROR_COLUMNS))
@@ -241,7 +246,7 @@ def merge_result(previous, current, selected):
     for backend in selected:
         fields.update((f"{backend}_tflops", f"{backend}_time_us"))
         if backend == "fconv":
-            fields.update((*ERROR_COLUMNS, "speedup"))
+            fields.update((*ERROR_COLUMNS, "speedup", *PREPROCESS_COLUMNS.values()))
         elif backend in OPTIONAL_COLUMNS:
             fields.update(OPTIONAL_COLUMNS[backend])
     merged.update({field: current.get(field, "") for field in fields})
@@ -306,6 +311,16 @@ def parse_measurement(output, backend):
     return values
 
 
+def parse_preprocess_time(output):
+    match = re.search(r"^Fconv preprocessing time:\s*(\S+)\s+ms\s*$", output, re.MULTILINE)
+    if not match:
+        raise ValueError("missing Fconv preprocessing time")
+    time_us = float(match[1]) * 1000
+    if not math.isfinite(time_us) or time_us < 0:
+        raise ValueError(f"invalid Fconv preprocessing time: {match[1]}")
+    return time_us
+
+
 def result_columns(techniques, dtype):
     paired = {"conv3d_ops_nn", "fconv"}.issubset(techniques)
     columns = list(COLUMNS if paired else BASE_COLUMNS)
@@ -313,7 +328,7 @@ def result_columns(techniques, dtype):
         if "conv3d_ops_nn" in techniques:
             columns += ["conv3d_ops_nn_tflops", "conv3d_ops_nn_time_us"]
         if "fconv" in techniques:
-            columns += ["fconv_tflops", "fconv_time_us"]
+            columns += ["fconv_tflops", "fconv_time_us", *PREPROCESS_COLUMNS.values()]
     if dtype != "FP32":
         for backend in ("conv3d_catlass", "conv3d_ascendc"):
             if backend not in techniques:
@@ -339,11 +354,11 @@ def main(argv=None):
     parser.add_argument("--fconv-source", type=Path, help="Fconv Git checkout; defaults to FCONV_SOURCE_PATH or the sibling ops-nn-fconv-9.1.0 checkout")
     parser.add_argument("--output-dir", type=Path, help="Override the results subdirectory")
     parser.add_argument("--rerun-existing", action="store_true",
-                        help="Rerun existing dtype/shape/bias rows (default: skip them)")
-    parser.add_argument("--timeout", type=float, default=600, help="Seconds per shape (default: 600)")
+                        help="Rerun existing dtype/shape/bias rows (default: reuse them and fill missing Fconv preprocessing timings)")
+    parser.add_argument("--timeout", type=float, default=600, help="Seconds per benchmark invocation (default: 600)")
     parser.add_argument("--dry-run", action="store_true", help="Validate and print commands without running or writing files")
     parser.add_argument("--ops-nn", dest="conv3d_ops_nn", action="store_true", help="Benchmark the ops-nn Conv3D baseline")
-    parser.add_argument("--fconv", action="store_true", help="Benchmark Fconv")
+    parser.add_argument("--fconv", action="store_true", help="Benchmark Fconv and time input, weights, and combined preprocessing")
     parser.add_argument("--catlass", dest="conv3d_catlass", action="store_true", help="Benchmark conv3d_catlass for BF16/FP16 with bias (FP32 and no-bias are unavailable)")
     parser.add_argument("--ascendc", dest="conv3d_ascendc", action="store_true", help="Benchmark the official Ascend C Conv3D API (BF16/FP16)")
     args = parser.parse_args(argv)
@@ -372,7 +387,11 @@ def main(argv=None):
 
 def run_cases(args, cases, selected, exe, source, label, output_dir):
     rows, preserved_columns, imported = load_existing_rows(output_dir, include_legacy=not args.output_dir)
-    pending = args.rerun_existing or any(case not in rows for case in cases)
+    backfill = {
+        case for case in cases if case in rows and rows[case].get("fconv_time_us")
+        and any(not rows[case].get(column) for column in PREPROCESS_COLUMNS.values())
+    } if "fconv" in selected and not args.rerun_existing else set()
+    pending = args.rerun_existing or bool(backfill) or any(case not in rows for case in cases)
     if pending and (not exe.is_file() or not os.access(exe, os.X_OK)):
         raise ValueError(f"Executable not found or not executable: {exe}")
     shape_check = load_shape_check(source) if pending and "fconv" in selected else (lambda *_: None)
@@ -389,12 +408,13 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
     runs = []
     for index, (dtype, shapes, has_bias) in enumerate(cases, 1):
         key = (dtype, shapes, has_bias)
-        if key in rows and not args.rerun_existing:
+        reason = shape_check(*shapes[:2]) if "fconv" in selected else None
+        preprocess_only = key in backfill and not reason
+        if key in rows and not args.rerun_existing and not preprocess_only:
             print(f"[{index}/{len(cases)}] Skipping existing row: {dtype} | "
                   f"{' '.join(','.join(map(str, s)) for s in shapes)} | bias={has_bias}", flush=True)
             continue
         shape_args = [",".join(map(str, shape)) for shape in shapes]
-        reason = shape_check(*shapes[:2]) if "fconv" in selected else None
         skipped = []
         if reason:
             skipped.append(f"fconv skipped: {reason}")
@@ -407,6 +427,13 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
                 skipped.append(f"{backend} skipped: FP32 is not available")
             case_selected = case_selected - set(OPTIONAL_COLUMNS)
         command = [str(exe), *shape_args, dtype.lower(), "--bias" if has_bias else "--no-bias"]
+        preprocess_commands = {}
+        if "fconv" in case_selected:
+            preprocess_commands = {
+                stage: [*command, "--fconv", f"--preprocess-only={stage}"]
+                for stage, column in PREPROCESS_COLUMNS.items()
+                if not preprocess_only or not rows[key].get(column)
+            }
         for backend in TECHNIQUES:
             if backend not in case_selected:
                 continue
@@ -414,7 +441,10 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
                 backend, backend.removeprefix("conv3d_")))
         for message in skipped:
             print(message + ".", flush=True)
-        print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
+        if not preprocess_only:
+            print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
+        for preprocess_command in preprocess_commands.values():
+            print(f"[{index}/{len(cases)}] {shlex.join(preprocess_command)}", flush=True)
         if args.dry_run:
             continue
         inputs, weights, outputs = shapes
@@ -425,13 +455,15 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
         row = dict.fromkeys(all_columns, "")
         row.update(dtype=dtype, shape=" ".join(shape_args), has_bias=has_bias,
                    arithmetic_intensity=flops / sum(map(math.prod, shapes)))
-        record = {"case": index, "command": command, "log": log_path.name, "error": None,
+        record = {"case": index, "command": None if preprocess_only else command,
+                  "preprocess_commands": preprocess_commands, "preprocess_errors": {},
+                  "log": log_path.name, "error": None,
                   "skip_reason": "; ".join(skipped) or None}
         output = ""
         try:
             if not case_selected:
                 output = "SKIPPED: " + "; ".join(skipped) + "\n"
-            else:
+            elif not preprocess_only:
                 completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                            text=True, errors="replace", timeout=args.timeout)
                 output = ("\n".join(skipped) + ("\n" if skipped else "")) + completed.stdout
@@ -481,12 +513,39 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
             record["error"] = str(error)
         with log_path.open("a", encoding="utf-8") as log:
             log.write(f"----- [{index}/{len(cases)}] {dtype} -----\n")
-            log.write(shlex.join(command) + "\n")
-            log.write(output.rstrip("\n") + "\n")
+            if not preprocess_only:
+                log.write(shlex.join(command) + "\n")
+                log.write(output.rstrip("\n") + "\n")
             if record["error"]:
                 log.write(f"ERROR: {record['error']}\n")
+            for stage, preprocess_command in preprocess_commands.items():
+                log.write(shlex.join(preprocess_command) + "\n")
+                preprocess_output = ""
+                try:
+                    preprocessed = subprocess.run(preprocess_command, stdout=subprocess.PIPE,
+                                                  stderr=subprocess.STDOUT, text=True, errors="replace",
+                                                  timeout=args.timeout)
+                    preprocess_output = preprocessed.stdout
+                    if preprocessed.returncode:
+                        raise ValueError(f"executable exited with code {preprocessed.returncode}")
+                    row[PREPROCESS_COLUMNS[stage]] = parse_preprocess_time(preprocess_output)
+                except subprocess.TimeoutExpired as error:
+                    preprocess_output = error.stdout or ""
+                    if isinstance(preprocess_output, bytes):
+                        preprocess_output = preprocess_output.decode(errors="replace")
+                    record["preprocess_errors"][stage] = f"timeout after {args.timeout}s"
+                except (OSError, ValueError) as error:
+                    record["preprocess_errors"][stage] = str(error)
+                log.write(preprocess_output.rstrip("\n") + "\n")
+                if stage in record["preprocess_errors"]:
+                    log.write(f"ERROR: Fconv preprocessing ({stage}): {record['preprocess_errors'][stage]}\n")
             log.write("\n")
-        rows[key] = merge_result(rows.get(key), row, selected)
+        if preprocess_only:
+            for stage in preprocess_commands:
+                column = PREPROCESS_COLUMNS[stage]
+                rows[key][column] = row[column]
+        else:
+            rows[key] = merge_result(rows.get(key), row, selected)
         runs.append(record)
         save_rows(list(rows.values()), output_dir, selected, preserved_columns)
         (raw_dir / "run.json").write_text(json.dumps({
@@ -497,7 +556,7 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
             "results_dir": str(output_dir), "runs": runs,
             "rerun_existing": args.rerun_existing,
         }, indent=2) + "\n", encoding="utf-8")
-    return 1 if any(run["error"] for run in runs) else 0
+    return 1 if any(run["error"] or run["preprocess_errors"] for run in runs) else 0
 
 
 if __name__ == "__main__":
