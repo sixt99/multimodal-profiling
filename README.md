@@ -56,7 +56,18 @@ matching and end-to-end analysis keep FP32 and BF16 experiments separate.
 
 ## Analyse traces
 
-Replace `COMMIT` with the suffix of your experiment directory:
+From the repository root, run the analyses with their default input directories.
+
+```bash
+python3 analysis/analyse_traces.py
+python3 analysis/analyse_end2end.py
+```
+
+By default, both scripts read `experiments_<commit>/` and include
+`experiments_conv3d_ops_nn/` if it exists. They resolve the commit suffix from
+`COMMIT_LABEL`, then `FCONV_GIT_COMMIT`, then the current Fconv checkout.
+
+To select a different dataset, replace `COMMIT` with its directory suffix.
 
 ```bash
 python3 analysis/analyse_traces.py --fconv-experiments-dir experiments_COMMIT --conv3d_ops_nn-experiments-dir experiments_conv3d_ops_nn
@@ -74,7 +85,7 @@ python3 analysis/analyse_traces.py --dtype BF16 \
   --trace-shapes-csv results_1c4bd98f7376/shapes_BF16.csv
 ```
 
-To process raw runs, use the experiment-directory arguments above.
+Use either of the command forms above to process raw runs.
 The scatter plot is saved as `trace_analysis_<DTYPE>.png`. Use
 `--shapes-csv PATH` to choose where to write shape aggregates from raw traces.
 Shapes that cannot be safely identified are omitted.
