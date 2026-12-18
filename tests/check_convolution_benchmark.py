@@ -30,6 +30,8 @@ struct aclTensor {std::vector<int64_t> shape; aclDataType dtype; aclFormat forma
 struct aclIntArray {std::vector<int64_t> values;};
 struct aclOpExecutor {aclTensor* output; aclTensor* bias; aclTensor* input=nullptr; std::vector<int64_t> permutation;};
 inline aclTensor* lastFconvBias=nullptr;
+inline int fconvCalls = 0;
+inline int preprocessingSamples = 0;
 inline int aclInit(void*) {return 0;} inline int aclFinalize() {setenv("FCONV_TEST_ACL_FINALIZED","1",1);return 0;}
 inline int aclrtSetDevice(int) {return 0;} inline int aclrtResetDevice(int) {return 0;}
 inline int aclrtCreateStream(aclrtStream* s) {*s=nullptr;return 0;}
@@ -42,7 +44,17 @@ inline int aclrtMemset(void* dst,size_t capacity,int value,size_t n) {assert(n<=
 inline int aclrtCreateEventWithFlag(aclrtEvent* e,int) {*e=nullptr;return 0;}
 inline int aclrtRecordEvent(aclrtEvent,aclrtStream) {return 0;}
 inline int aclrtDestroyEvent(aclrtEvent) {return 0;}
-inline int aclrtEventElapsedTime(float* n,aclrtEvent,aclrtEvent) {*n=1;return 0;}
+inline int aclrtEventElapsedTime(float* n,aclrtEvent,aclrtEvent) {
+    if (std::getenv("FCONV_BENCH_PREPROCESS")) {
+        constexpr float samples[] = {2, 4, 9};
+        assert(preprocessingSamples < 3);
+        assert(fconvCalls == preprocessingSamples + 3);
+        *n = samples[preprocessingSamples++];
+    } else {
+        *n = 1;
+    }
+    return 0;
+}
 inline uint16_t aclFloatToFloat16(float f) {_Float16 h=static_cast<_Float16>(f);uint16_t b;std::memcpy(&b,&h,2);return b;}
 inline float aclFloat16ToFloat(uint16_t b) {_Float16 h;std::memcpy(&h,&b,2);return h;}
 inline aclTensor* aclCreateTensor(const int64_t* shape,size_t rank,aclDataType dtype,const int64_t*,int,
@@ -114,7 +126,7 @@ inline int execute(aclOpExecutor* e) {
     }
     return 0;
 }
-inline int aclnnFconv(void*,uint64_t,aclOpExecutor* e,aclrtStream) {return execute(e);}
+inline int aclnnFconv(void*,uint64_t,aclOpExecutor* e,aclrtStream) {++fconvCalls;return execute(e);}
 inline int aclnnConvolution(void*,uint64_t,aclOpExecutor* e,aclrtStream) {
     int result=execute(e);
     const char* bad=std::getenv("FCONV_TEST_BAD_BASELINE");
@@ -344,7 +356,7 @@ extern "C" void Conv3dAscendcDestroy(void* plan) {delete static_cast<Plan*>(plan
                                   env={**env,'FCONV_TEST_BAD_BASELINE':'nan'},text=True,capture_output=True)
             assert result.returncode==0, result.stdout+result.stderr
             assert f'Fconv preprocessing stage: {stage}' in result.stdout
-            assert 'Fconv preprocessing time: 1 ms' in result.stdout
+            assert 'Fconv preprocessing time: 5 ms' in result.stdout
             assert 'TFLOP/s' not in result.stdout and 'Fconv error statistics:' not in result.stdout
             assert 'conv3d_ops_nn time' not in result.stdout
             count+=1

@@ -155,6 +155,9 @@ class FconvSweepTests(unittest.TestCase):
                 # Backfill a legacy row without running the comparison again.
                 with result.open(newline="") as handle:
                     legacy_row = next(csv.DictReader(handle))
+                self.assertRegex(legacy_row["updated_at_utc"],
+                                 r"^\d{4}-\d{2}-\d{2}T.*\+00:00$")
+                del legacy_row["updated_at_utc"]
                 del legacy_row["fconv_preprocess_input_time_us"]
                 del legacy_row["fconv_preprocess_weights_time_us"]
                 with result.open("w", newline="") as handle:
@@ -175,6 +178,7 @@ class FconvSweepTests(unittest.TestCase):
                 with result.open() as handle:
                     saved = list(csv.DictReader(handle))
                 self.assertEqual(len(saved), 2)
+                self.assertTrue(all(row["updated_at_utc"] for row in saved))
                 # Rerun only ops-nn: preserve Fconv/error columns and refresh ratios.
                 output = output.replace("time: 0.015", "time: 0.030")
                 self.make_csv(source, [dict(dtype="BF16", shape=SHAPE, has_bias=True)])

@@ -354,11 +354,16 @@ int aclnnFconvTest(
     printf("m, n, k: %ld, %ld, %ld\n", gemmM, gemmN, gemmK);
 
     bool optionalBackendFailed = false;
-    constexpr int kNumIters = 3;
+    constexpr int kWarmupIters = 2;
+    const char* preprocessStage = std::getenv("FCONV_BENCH_PREPROCESS");
+    const bool preprocessOnly = preprocessStage != nullptr && *preprocessStage != '\0';
+    const int timedIters = preprocessOnly ? 3 : 1;
+    const int numIters = kWarmupIters + timedIters;
     const auto size = GetShapeSize(shapeResult);
     std::vector<T> resultData(size, EncodeValue<T>(0.0f, dataType));
     float fconvElapsedMs = 0.0f;
-    for (int iter = 0; runFconv && iter < kNumIters; iter++) {
+    double preprocessTotalMs = 0.0;
+    for (int iter = 0; runFconv && iter < numIters; iter++) {
         uint64_t workspaceSize = 0;
         aclOpExecutor* executor;
         // 调用aclnnConvolution第一段接口
@@ -380,25 +385,28 @@ int aclnnFconvTest(
         }
 
         // 调用aclnnConvolution第二段接口
-        if (iter == kNumIters - 1)
+        const bool timed = iter >= kWarmupIters;
+        if (timed)
             ACL_CHECK(aclrtRecordEvent(startEvent, stream));
         // ret = aclnnConvolution(workspaceAddr, workspaceSize, executor, stream);
         ret = aclnnFconv(workspaceAddr, runtimeWorkspaceSize, executor, stream);
         CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnConvolution failed. ERROR: %d\n", ret); return ret);
-        if (iter == kNumIters - 1)
+        if (timed)
             ACL_CHECK(aclrtRecordEvent(stopEvent, stream));
         // 4. （固定写法）同步等待任务执行结束
         ret = aclrtSynchronizeStream(stream);
         CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
         // Explicit preprocessing microbenchmark: leave output untouched and
         // report no convolution throughput or conv3d_ops_nn/correctness comparison.
-        const char* preprocessStage = std::getenv("FCONV_BENCH_PREPROCESS");
-        if (preprocessStage != nullptr && *preprocessStage != '\0') {
-            if (iter == kNumIters - 1) {
+        if (preprocessOnly) {
+            if (timed) {
                 float elapsedMs = 0.0f;
                 ACL_CHECK(aclrtEventElapsedTime(&elapsedMs, startEvent, stopEvent));
+                preprocessTotalMs += elapsedMs;
+            }
+            if (iter == numIters - 1) {
                 std::cout << "Fconv preprocessing stage: " << preprocessStage << "\n";
-                std::cout << "Fconv preprocessing time: " << elapsedMs << " ms\n";
+                std::cout << "Fconv preprocessing time: " << preprocessTotalMs / timedIters << " ms\n";
                 ACL_CHECK(aclrtDestroyEvent(startEvent));
                 ACL_CHECK(aclrtDestroyEvent(stopEvent));
                 return ACL_SUCCESS;
@@ -414,7 +422,7 @@ int aclnnFconvTest(
         // for (int64_t i = 0; i < size; i++) {
         //     LOG_PRINT("result[%ld] is: %f\n", i, resultData[i]);
         // }
-        if (iter == kNumIters - 1) {
+        if (timed) {
             ACL_CHECK(aclrtEventElapsedTime(&fconvElapsedMs, startEvent, stopEvent));
         }
     }

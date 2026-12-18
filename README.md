@@ -95,79 +95,67 @@ trace pass, as `run_analyses.sh` does.
 
 ## Convolution benchmarks
 
-Complete [Setup](#setup) first: **build and install Fconv**, then source its environment.
-Build the comparison executable and run one shape:
+Complete [Setup](#setup) to install Fconv and source its environment. Then build
+the benchmark and run one shape.
 
 ```bash
 bash benchmark/convolution/build.sh
-inputs=1,1024,20,42,130
-weights=2048,1024,3,3,3
-output=1,2048,18,40,128
-./build/convolution/convolution_benchmark "$inputs" "$weights" "$output" bf16
+./build/convolution/convolution_benchmark 1,1024,20,42,130 2048,1024,3,3,3 1,2048,18,40,128 bf16
 ```
 
-The standalone executable runs Fconv and installed ops-nn by default. Passing
-one or more of `--ops-nn`, `--fconv`, `--catlass`, and `--ascendc` runs only the
-selected implementations. Bias defaults to enabled; use `--no-bias` or
-`--bias-dtype=fp32` as needed. The same flags work with CSV sweeps.
+The standalone benchmark runs Fconv and ops-nn by default. Bias is enabled by
+default. Use `--no-bias` or `--bias-dtype=fp32` to change it.
 
-Select any combination of implementations with `--ops-nn`, `--fconv`,
-`--catlass`, and `--ascendc`. With no implementation flags, the sweep runs all
-four. Speedup and numerical-error comparisons are emitted only when `--ops-nn`
-is selected.
+### Run a sweep
 
 ```bash
-python3 benchmark/run_fconv_sweep.py results_COMMIT/shapes_BF16.csv --fconv-source "$FCONV_SOURCE_PATH"
+python3 benchmark/run_fconv_sweep.py results_COMMIT/shapes_BF16.csv
 ```
 
-| Technique | Input dtypes | Bias |
+Both commands accept `--ops-nn`, `--fconv`, `--catlass`, and `--ascendc` to
+select backends. The sweep tries all four by default and reads bias settings
+from the input CSV. Selecting ops-nn enables speedup and error comparisons
+against it.
+
+| Backend | Dtypes | Bias |
 |---|---|---|
 | Fconv | BF16, FP16, FP32 (HF32 math) | Optional |
 | ops-nn | BF16, FP16, FP32 (configured for HF32 math) | Optional |
-| CATLASS adapter | BF16, FP16 | Required |
-| Ascend C adapter | BF16, FP16 | Optional |
+| CATLASS | BF16, FP16 | Required |
+| Ascend C | BF16, FP16 | Optional |
 
-Each backend uses two warm-ups and one timed call. Error statistics report mean
-and population variance of absolute errors against ops-nn, without a tolerance verdict.
-CATLASS/Ascend C timings include device packing and unpacking; host tiling is excluded.
-CSV columns appear only for selected techniques; speedups are ops-nn time divided by
-the selected alternative's time and therefore appear only when ops-nn is selected.
-When Fconv is selected, each eligible case gets three extra runs with
-`--preprocess-only=input`, `--preprocess-only=weights`, and
-`--preprocess-only=both`. The CSV records these timings in microseconds as
-`fconv_preprocess_input_time_us`, `fconv_preprocess_weights_time_us`, and
-`fconv_preprocess_time_us`, respectively.
-Results use stable paths: `results_<commit>/fconv_sweep/shapes_<dtype>.csv`.
-The sweep reuses existing rows for the same dtype, shape and bias by default.
-If an eligible row already has a full Fconv timing, the sweep fills in
-any missing preprocessing timings.
-Pass `--rerun-existing` to repeat the selected measurements for existing rows.
+Full convolution measurements use two warm-ups and one timed call. CATLASS
+and Ascend C timings include device packing and unpacking and exclude host tiling.
 
-```bash
-python3 benchmark/run_fconv_sweep.py results_COMMIT/shapes_BF16.csv --rerun-existing
-```
+For each eligible Fconv case, the sweep runs three preprocessing modes by
+default. Each mode uses two warm-ups and records the mean of three timed calls
+in microseconds.
 
-If a stable CSV is missing, the default results directory is seeded from older
-timestamped sweep CSVs (latest run wins duplicate keys). Old CSVs are retained.
-An explicit `--output-dir` resumes only its direct CSVs. Concurrent writers to
-the same output directory are rejected; `--dry-run` writes nothing.
-Logs remain timestamped under `experiments_<commit>/fconv_sweep/<timestamp>/`.
+| Mode | CSV column |
+|---|---|
+| `input` | `fconv_preprocess_input_time_us` |
+| `weights` | `fconv_preprocess_weights_time_us` |
+| `both` | `fconv_preprocess_time_us` |
 
-Plot a sweep with its own measurements, or use inference-trace measurements
-for ops-nn/Fconv while retaining the sweep's CATLASS/AscendC measurements:
+The sweep writes `results_<commit>/fconv_sweep/shapes_<dtype>.csv`. Each
+`updated_at_utc` timestamp shows when that row was last updated. Existing
+results are reused by dtype, shape, and bias. The sweep fills in missing
+preprocessing timings for eligible rows with a full Fconv timing.
+
+Use `--rerun-existing` to repeat selected measurements, `--dry-run` to preview
+commands, or `--output-dir` to select another results directory. Logs go to
+`experiments_<commit>/fconv_sweep/<timestamp>/`.
+
+### Plot sweep results
 
 ```bash
 python3 analysis/analyse_sweep.py results_COMMIT/fconv_sweep/shapes_BF16.csv
-python3 analysis/analyse_sweep.py results_COMMIT/fconv_sweep/shapes_BF16.csv --get-data-from-inference-traces
 ```
 
-The flag loads only the matching dtype's CSV from `results_COMMIT/`: a BF16
-sweep uses `shapes_BF16.csv`, and a FP32 sweep uses `shapes_FP32.csv`. It never
-adds another dtype's points. Inference mode requires a single-dtype sweep.
-Override the results directory with `--inference-traces-dir PATH`
-if the sweep is stored elsewhere. Comparisons match dtype, shape and bias;
-missing trace measurements remain missing. Inference mode uses `_inference`
-output filenames, leaving the ordinary sweep plot/report intact.
+Add `--get-data-from-inference-traces` to use trace measurements for ops-nn
+and Fconv in a single-dtype sweep. It matches by dtype, shape, and bias and
+adds an `_inference` suffix to plot and report filenames. Use
+`--inference-traces-dir PATH` to select another trace CSV directory.
 
 ### CATLASS
 

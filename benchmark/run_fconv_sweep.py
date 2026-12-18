@@ -25,13 +25,15 @@ ERROR_COLUMNS = (
     "abs_error_lt_1e_3_percent", "abs_error_lt_1e_2_percent", "abs_error_lt_1e_1_percent",
 )
 BASE_COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity")
+TIMESTAMP_COLUMN = "updated_at_utc"
 PREPROCESS_COLUMNS = {
     "input": "fconv_preprocess_input_time_us",
     "weights": "fconv_preprocess_weights_time_us",
     "both": "fconv_preprocess_time_us",
 }
 COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "conv3d_ops_nn_tflops", "fconv_tflops", "speedup",
-           "conv3d_ops_nn_time_us", "fconv_time_us", *PREPROCESS_COLUMNS.values(), *ERROR_COLUMNS, "error_code", "return_code")
+           "conv3d_ops_nn_time_us", "fconv_time_us", *PREPROCESS_COLUMNS.values(), *ERROR_COLUMNS, "error_code",
+           "return_code", TIMESTAMP_COLUMN)
 OPTIONAL_COLUMNS = {
     backend: (f"{backend}_tflops", f"{backend}_time_us", f"{backend}_speedup",
               *(f"{backend}_{name}" for name in ERROR_COLUMNS))
@@ -337,7 +339,7 @@ def result_columns(techniques, dtype):
             if "conv3d_ops_nn" in techniques:
                 columns += [f"{backend}_speedup", *(f"{backend}_{name}" for name in ERROR_COLUMNS)]
     if not paired:
-        columns += ["error_code", "return_code"]
+        columns += ["error_code", "return_code", TIMESTAMP_COLUMN]
     return tuple(columns)
 
 
@@ -546,6 +548,7 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
                 rows[key][column] = row[column]
         else:
             rows[key] = merge_result(rows.get(key), row, selected)
+        rows[key][TIMESTAMP_COLUMN] = datetime.now(timezone.utc).isoformat()
         runs.append(record)
         save_rows(list(rows.values()), output_dir, selected, preserved_columns)
         (raw_dir / "run.json").write_text(json.dumps({
