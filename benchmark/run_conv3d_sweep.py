@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from analysis.trace_shapes import check_measurement_source
 from benchmark.ops_nn_profile import COLUMNS as OPS_NN_PROFILE_COLUMNS, summarize_ops_nn_profile
 
 
@@ -205,6 +206,7 @@ def load_existing_rows(directory, include_legacy=False):
                 reader = csv.DictReader(handle)
                 if "shape" not in (reader.fieldnames or ()):
                     raise ValueError(f"{path}: missing shape column")
+                check_measurement_source(reader.fieldnames, path, expected="standalone")
                 columns[dtype] = list(dict.fromkeys(columns.get(dtype, []) + reader.fieldnames))
                 seen = set()
                 for line, row in enumerate(reader, 2):
@@ -413,6 +415,11 @@ def main(argv=None):
     except (OSError, ValueError) as error:
         parser.error(str(error))
     output_dir = (args.output_dir or Path("results/standalone")).expanduser().resolve()
+    targets = {output_dir / f"shapes_{dtype}.csv" for dtype, _, _ in cases}
+    for source_path in args.inputs:
+        path = source_path.expanduser().resolve()
+        if path == output_dir or path in targets:
+            parser.error("Use a separate --output-dir to avoid overwriting the input shapes.")
     try:
         with results_lock(output_dir, args.dry_run):
             return run_cases(args, cases, selected, exe, source, output_dir)

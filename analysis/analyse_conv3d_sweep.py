@@ -21,6 +21,7 @@ except ModuleNotFoundError as error:
     ) from error
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from analysis.trace_shapes import check_measurement_source
 from analysis.analyse_traces import (  # noqa: E402
     CLI_DTYPE_TO_PROFILER_DTYPE,
     MMAD_PEAKS,
@@ -114,6 +115,7 @@ def load_inference_traces(
     if not trace_path.is_file():
         raise ValueError(f"Matching {dtype} inference-trace CSV not found: {trace_path}")
     traces = pd.read_csv(trace_path)
+    check_measurement_source(traces.columns, trace_path, expected="inference")
     if "dtype" not in traces or not traces["dtype"].eq(dtype).all():
         raise ValueError(f"Inference-trace CSV must contain only {dtype} rows: {trace_path}")
     traces = filter_comparison_shapes(traces)
@@ -359,6 +361,7 @@ def analyse_csv(
 ) -> None:
     """Generate one throughput and speedup plot and its summary report."""
     frame = pd.read_csv(input_path).replace([np.inf, -np.inf], np.nan)
+    check_measurement_source(frame.columns, input_path, expected="standalone")
     require_columns(frame)
     if expected_dtype and not frame["dtype"].eq(expected_dtype).all():
         raise ValueError(f"{input_path} must contain only {expected_dtype} rows")
@@ -375,4 +378,7 @@ def analyse_csv(
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        raise SystemExit(str(error)) from error

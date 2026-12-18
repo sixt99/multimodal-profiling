@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from analysis.inputs import add_run_arguments, analysis_roots
 
 from analysis.trace_shapes import (
-    CONVOLUTION_SETTING_COLUMNS, clean_shape_string, in_trace_comparison_scope,
+    CONVOLUTION_SETTING_COLUMNS, TRACE_OVERHEAD_COLUMNS, check_measurement_source,
+    clean_shape_string, in_trace_comparison_scope,
 )
 
 try:
@@ -77,7 +78,6 @@ DTYPE_COL = "Dtype"
 INTENSITY_COL = "Arithmetic Intensity"
 KERNEL_VOLUME_COL = "Kernel Volume"
 REDUCTION_SIZE_COL = "Reduction Size"
-TRACE_OVERHEAD_COLUMNS = ("conv3d_ops_nn_preprocessing_us", "conv3d_ops_nn_postprocessing_us")
 SHAPE_COLUMNS = (
     "dtype",
     "shape",
@@ -982,7 +982,9 @@ def main() -> int:
         csv_path = args.trace_shapes_csv.expanduser().resolve()
         output_base = args.output or output_dir / "trace_analysis.png"
         try:
-            shapes = filter_comparison_shapes(pd.read_csv(csv_path))
+            shapes = pd.read_csv(csv_path)
+            check_measurement_source(shapes.columns, csv_path, expected="inference")
+            shapes = filter_comparison_shapes(shapes)
             for dtype in dtypes:
                 dtype_shapes = shapes.loc[shapes["dtype"].eq(dtype_display_name(dtype))]
                 if not dtype_shapes.empty:
@@ -1024,6 +1026,15 @@ def main() -> int:
         shapes_base_path = (
             args.shapes_csv.expanduser().resolve() if args.shapes_csv else None
         )
+    if shapes_base_path:
+        for dtype in dtypes:
+            path = dtype_output_path(shapes_base_path, dtype)
+            if path.is_file() and path.stat().st_size:
+                try:
+                    check_measurement_source(pd.read_csv(path, nrows=0).columns, path, expected="inference")
+                except (OSError, ValueError) as error:
+                    print(error, file=sys.stderr)
+                    return 2
     paths = discover_files(roots, "op_summary*.csv", limit_per_root=args.limit)
     if not paths:
         print(f"No op_summary*.csv files found in {roots}", file=sys.stderr)

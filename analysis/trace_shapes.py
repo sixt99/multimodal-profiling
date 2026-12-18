@@ -6,6 +6,17 @@ import re
 from collections.abc import Mapping
 
 
+TRACE_OVERHEAD_COLUMNS = ("conv3d_ops_nn_preprocessing_us", "conv3d_ops_nn_postprocessing_us")
+
+
+def check_measurement_source(columns, path, *, expected: str) -> None:
+    """Reject the opposite measurement format while allowing unmarked legacy CSVs."""
+    if expected == "standalone" and set(TRACE_OVERHEAD_COLUMNS).issubset(columns):
+        raise ValueError(f"{path} contains inference timings. Use a separate standalone results directory.")
+    if expected == "inference" and {"return_code", "error_code"}.issubset(columns):
+        raise ValueError(f"{path} contains standalone timings. Use a separate inference results directory.")
+
+
 def clean_shape_string(value: object) -> str:
     return str(value).strip().strip('()"')
 
