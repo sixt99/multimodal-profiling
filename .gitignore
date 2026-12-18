@@ -9,3 +9,4 @@ __pycache__
 build/
 .ruff_cache/
 fusion_result.json
+/tests/
