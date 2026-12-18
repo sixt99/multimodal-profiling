@@ -31,7 +31,7 @@ To profile one Wan2.2 TI2V run with Fconv, download the model and run
 
 ```bash
 export MODEL_DIR=/data/weights
-python3 artifact/hpdc2027/download_models.py --models wan-ti2v-5b
+hf download Wan-AI/Wan2.2-TI2V-5B-Diffusers --local-dir "$MODEL_DIR/Wan2.2-TI2V-5B-Diffusers"
 
 FCONV_ENABLE=1 bash fconv/run_with_fconv.sh python3 benchmark/run_i2v.py \
     --model "$MODEL_DIR/Wan2.2-TI2V-5B-Diffusers" \
@@ -43,7 +43,17 @@ FCONV_ENABLE=1 bash fconv/run_with_fconv.sh python3 benchmark/run_i2v.py \
 ```
 
 - Set `FCONV_ENABLE=0` to run the same configuration with ops-nn.
-- Each run saves its configuration, video and profiler summaries under `artifact/hpdc2027/experiments_<commit>_inference/` for Fconv or `artifact/hpdc2027/experiments_conv3d_ops_nn_inference/` for ops-nn.
+- Both backends save timestamped runs in `experiments/inference/`. Pass `--experiments-dir PATH` to choose another directory.
+
+After collecting both runs, generate the shape CSVs, plots and video comparison in `results/inference/`.
+
+```bash
+python3 analysis/analyse_traces.py --histograms
+python3 analysis/analyse_end2end.py
+python3 analysis/compare_video_quality.py
+```
+
+All three commands accept `--experiments-dir PATH` and `--output-dir PATH`. For a separate ops-nn baseline, add `--conv3d_ops_nn-experiments-dir PATH`.
 
 See the [Fconv inference bridge](fconv/README.md) and [model examples](examples/README.md) for other ways to run inference.
 
@@ -62,13 +72,12 @@ Pass the input, weight and output shapes followed by the data type.
 
 ## 5. Benchmarking Shapes From a CSV
 
-To compare Fconv and ops-nn on the supplied BF16 shapes and generate a figure and report, run
+To benchmark the FP32 shapes extracted from your traces, run
 
 ```bash
-python3 benchmark/run_conv3d_sweep.py \
-    artifact/hpdc2027/GT_results_1c4bd98f7376_inference/shapes_BF16.csv \
-    --fconv --ops-nn --profile-ops-nn --output-dir build/example_standalone
-python3 artifact/hpdc2027/analyse_standalone.py --results-dir build/example_standalone --dtype BF16
+python3 benchmark/run_conv3d_sweep.py results/inference/shapes_FP32.csv \
+    --fconv --ops-nn --profile-ops-nn
+python3 analysis/analyse_conv3d_sweep.py results/standalone/shapes_FP32.csv
 ```
 
-The benchmark writes measurements to `build/example_standalone/shapes_BF16.csv`. The analysis script reads this CSV and saves the figure and report alongside it. You can rerun the analysis without an NPU.
+The benchmark writes logs and profiles to `experiments/standalone/` and measurements to `results/standalone/`. Override these paths with `--experiments-dir` and `--output-dir`. The plotter saves the figure and report beside the CSV and runs without an NPU.

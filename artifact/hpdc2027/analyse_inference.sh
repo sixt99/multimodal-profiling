@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+artifact_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || exit 1
+cd -- "$artifact_dir/../.."
 
-artifact_dir="$PWD/artifact/hpdc2027"
 commit=$(python3 "$artifact_dir/paths.py")
 fconv="$artifact_dir/experiments_${commit}_inference"
 baseline="$artifact_dir/experiments_conv3d_ops_nn_inference"

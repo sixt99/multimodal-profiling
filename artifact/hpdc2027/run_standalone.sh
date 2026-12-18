@@ -4,7 +4,8 @@ set -euo pipefail
 if [[ -n "${SWEEP_INPUT_DIR:-}" && "$SWEEP_INPUT_DIR" != /* ]]; then
     SWEEP_INPUT_DIR="$PWD/$SWEEP_INPUT_DIR"
 fi
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+artifact_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || exit 1
+cd -- "$artifact_dir/../.."
 
 sweep_args=()
 for option in "$@"; do
@@ -13,7 +14,7 @@ for option in "$@"; do
             sweep_args+=("$option")
             ;;
         -h|--help)
-            echo 'Usage: bash artifact/hpdc2027/run_standalone.sh [--profile-ops-nn] [--rerun-existing] [--dry-run]'
+            echo "Usage: bash $0 [--profile-ops-nn] [--rerun-existing] [--dry-run]"
             echo 'Set SWEEP_INPUT_DIR to choose a directory containing shapes_FP32.csv and shapes_BF16.csv.'
             exit 0
             ;;
@@ -24,13 +25,12 @@ for option in "$@"; do
     esac
 done
 
-artifact_dir="$PWD/artifact/hpdc2027"
 commit=$(python3 "$artifact_dir/paths.py")
 inputs="${SWEEP_INPUT_DIR:-$artifact_dir/results_${commit}_inference}"
 for dtype in FP32 BF16; do
     input="$inputs/shapes_$dtype.csv"
     if [[ ! -s "$input" ]]; then
-        printf 'Missing shape CSV %s. Run bash artifact/hpdc2027/analyse_inference.sh first.\n' "$input" >&2
+        printf 'Missing shape CSV %s. Run %s/analyse_inference.sh first.\n' "$input" "$artifact_dir" >&2
         exit 1
     fi
 done

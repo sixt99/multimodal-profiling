@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." || exit 1
+artifact_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || exit 1
+cd -- "$artifact_dir/../.." || exit 1
 repo_dir="$PWD"
 
 # --------------------- MODIFY THIS SECTION ---------------------
@@ -217,7 +218,6 @@ fi
 unset FCONV_GIT_COMMIT
 
 RUNNER_SCRIPT="$repo_dir/benchmark/run_i2v.py"
-artifact_dir="$repo_dir/artifact/hpdc2027"
 # Freeze the Fconv label once; conv3d_ops_nn runs always use experiments_conv3d_ops_nn_inference.
 if [[ -n "${seen_fconv_modes[1]:-}" ]]; then
     # This metadata process must not load the bridge or capture its stdout logs.

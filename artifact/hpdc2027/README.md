@@ -124,7 +124,8 @@ python3 analyse_standalone.py
 ```bash
 for d in FP32 BF16; do
   python3 ../../analysis/analyse_traces.py --dtype "$d" --histograms \
-    --trace-shapes-csv "GT_results_1c4bd98f7376_inference/shapes_${d}.csv"
+    --trace-shapes-csv "GT_results_1c4bd98f7376_inference/shapes_${d}.csv" \
+    --output-dir results_1c4bd98f7376_inference
 done
 ```
 
@@ -141,8 +142,11 @@ The comparison reads the sibling `results_<commit>_inference/` directory and add
 **Optional end-to-end histograms and ops-nn preprocessing breakdown** from raw traces
 
 ```bash
-I="results_$(python3 paths.py)_inference"
+commit=$(python3 paths.py)
+I="results_${commit}_inference"
 python3 ../../analysis/analyse_end2end.py --histogram \
+  --experiments-dir "experiments_${commit}_inference" \
+  --conv3d_ops_nn-experiments-dir experiments_conv3d_ops_nn_inference \
   --plot-output "$I/end2end_histogram.png" --output "$I/end2end_histogram.csv" \
   --report-output "$I/report_histogram.txt"
 python3 ../../analysis/analyse_ops_nn_preprocessing.py experiments_conv3d_ops_nn_inference \
