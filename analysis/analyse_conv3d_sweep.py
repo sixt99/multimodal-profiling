@@ -40,11 +40,11 @@ TECHNIQUES = (
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Plot throughput and Fconv-relative speedup from by.csv."
+        description="Plot throughput and Fconv-relative speedup from a standalone Conv3D CSV."
     )
     parser.add_argument(
-        "input", nargs="?", type=Path, default=Path("by.csv"),
-        help="Sweep CSV (default: by.csv in the current directory).",
+        "input", type=Path,
+        help="Standalone CSV, e.g. artifact/hpdc2027/results_<commit>_standalone/shapes_BF16.csv.",
     )
     parser.add_argument(
         "--output", type=Path,
@@ -57,7 +57,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--get-data-from-inference-traces", action="store_true",
         help="Load ops-nn/Fconv from shapes_<dtype>.csv matching the sweep dtype in the "
-             "results directory above fconv_sweep; retain CATLASS/AscendC from "
+             "sibling results_<commit>_inference directory. Keep CATLASS/AscendC from "
              "the supplied sweep CSV. Match by dtype, shape and bias. "
              "Default output names gain an _inference suffix.",
     )
@@ -81,9 +81,12 @@ def format_intensity_tick(value: float, _position: int) -> str:
 
 
 def require_columns(frame: pd.DataFrame) -> None:
-    required = {"dtype", "arithmetic_intensity", "fconv_time_us"}
-    for technique, _label, _color in TECHNIQUES:
-        required.update((f"{technique}_tflops", f"{technique}_time_us"))
+    required = {"dtype", "arithmetic_intensity", "fconv_time_us", "fconv_tflops",
+                "conv3d_ops_nn_time_us", "conv3d_ops_nn_tflops"}
+    for technique in ("conv3d_catlass", "conv3d_ascendc"):
+        columns = {f"{technique}_tflops", f"{technique}_time_us"}
+        if columns & set(frame.columns):
+            required.update(columns)
     missing = sorted(required - set(frame.columns))
     if missing:
         raise ValueError("CSV is missing required columns: " + ", ".join(missing))
@@ -97,10 +100,15 @@ def load_inference_traces(
         raise ValueError("Inference-trace mode requires a sweep with exactly one dtype (BF16, FP32 or FP16)")
     dtype = dtypes[0]
     if traces_dir is None:
-        sweep_root = next((parent for parent in sweep_path.parents if parent.name == "fconv_sweep"), None)
-        if sweep_root is None:
+        for parent in sweep_path.parents:
+            if parent.name.startswith("results_") and parent.name.endswith("_standalone"):
+                traces_dir = parent.with_name(parent.name.removesuffix("_standalone") + "_inference")
+                break
+            if parent.name == "fconv_sweep":  # Legacy nested sweep directory
+                traces_dir = parent.parent
+                break
+        else:
             raise ValueError("Cannot infer the results directory: supply --inference-traces-dir")
-        traces_dir = sweep_root.parent
     traces_dir = traces_dir.expanduser().resolve()
     trace_path = traces_dir / f"shapes_{dtype}.csv"
     if not trace_path.is_file():
@@ -167,15 +175,16 @@ def plot(frame: pd.DataFrame, output_path: Path, source_note: str = "") -> str:
         if profiler_dtype in MMAD_PEAKS:
             peak_limits.append(MMAD_PEAKS[profiler_dtype])
 
+    techniques = [item for item in TECHNIQUES if f"{item[0]}_time_us" in frame]
     figure, axes = plt.subplots(
-        2, len(TECHNIQUES), figsize=(18, 8), sharex=True,
+        2, len(techniques), figsize=(4.5 * len(techniques), 8), sharex=True,
         gridspec_kw={"height_ratios": [1, 1]},
     )
     for throughput_axis in axes[0, 1:]:
         throughput_axis.sharey(axes[0, 0])
         throughput_axis.tick_params(labelleft=False)
 
-    for column, (technique, label, color) in enumerate(TECHNIQUES):
+    for column, (technique, label, color) in enumerate(techniques):
         throughput_axis, speedup_axis = axes[:, column]
         throughput_name = f"{technique}_tflops"
         time_name = f"{technique}_time_us"
@@ -230,7 +239,7 @@ def plot(frame: pd.DataFrame, output_path: Path, source_note: str = "") -> str:
             axis.minorticks_off()
             axis.legend(loc=legend_location, fontsize=8)
 
-    throughput_names = [f"{technique}_tflops" for technique, _label, _color in TECHNIQUES]
+    throughput_names = [f"{technique}_tflops" for technique, _label, _color in techniques]
     peak_max = max((peak_tflops for _peak_mode, peak_tflops in peak_limits), default=0.0)
     throughput_max = max(frame[throughput_names].max().max(), peak_max)
     axes[0, 0].set_ylim(0, 1.05 * throughput_max)
@@ -260,7 +269,7 @@ def plot(frame: pd.DataFrame, output_path: Path, source_note: str = "") -> str:
     plt.close(figure)
 
     statistics = {}
-    for technique, label, _color in TECHNIQUES:
+    for technique, label, _color in techniques:
         throughput = frame.loc[
             frame[f"{technique}_tflops"].gt(0), f"{technique}_tflops"
         ]

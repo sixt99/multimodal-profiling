@@ -52,18 +52,16 @@
 // aclnn cubeMathType=3 (USE_HF32): force FP32 convolution inputs through HF32.
 constexpr int8_t kCubeMathTypeUseHf32 = 3;
 constexpr int8_t kCubeMathTypeKeepDtype = 0;
+constexpr int kWarmupIters = 2;
+constexpr int kTimedIters = 3;
+constexpr int kNumIters = kWarmupIters + kTimedIters;
 
 int executeBaselineConvolution(
     aclTensor* input, aclTensor* weight, aclTensor* bias, aclTensor* golden, aclIntArray* strides, aclIntArray* pads,
     aclIntArray* dilations, aclIntArray* outPads, const std::vector<int64_t>& shapeResult,
     aclrtStream& stream, aclDataType dataType, float* elapsedMs)
 {
-    constexpr int kNumIters = 3;
-    aclrtEvent startEvent{nullptr};
-    aclrtEvent stopEvent{nullptr};
-    ACL_CHECK(aclrtCreateEventWithFlag(&startEvent, ACL_EVENT_TIME_LINE));
-    ACL_CHECK(aclrtCreateEventWithFlag(&stopEvent, ACL_EVENT_TIME_LINE));
-
+    double totalMs = 0.0;
     for (int iter = 0; iter < kNumIters; ++iter) {
         uint64_t workspaceSize = 0;
         aclOpExecutor* executor = nullptr;
@@ -87,23 +85,34 @@ int executeBaselineConvolution(
         CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("allocate workspace failed. ERROR: %d\n", ret); return ret);
         workspaceAddrPtr.reset(workspaceAddr);
 
-        if (iter == kNumIters - 1) {
+        const bool timed = iter >= kWarmupIters;
+        aclrtEvent startEvent = nullptr;
+        aclrtEvent stopEvent = nullptr;
+        if (timed) {
+            ACL_CHECK(aclrtCreateEventWithFlag(&startEvent, ACL_EVENT_TIME_LINE));
+            ACL_CHECK(aclrtCreateEventWithFlag(&stopEvent, ACL_EVENT_TIME_LINE));
             ACL_CHECK(aclrtRecordEvent(startEvent, stream));
         }
         ret = aclnnConvolution(workspaceAddr, runtimeWorkspaceSize, executor, stream);
         CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnConvolution failed. ERROR: %d\n", ret); return ret);
-        if (iter == kNumIters - 1) {
+        if (timed) {
             ACL_CHECK(aclrtRecordEvent(stopEvent, stream));
         }
 
         ret = aclrtSynchronizeStream(stream);
         CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
+        if (timed) {
+            float sampleMs = 0.0f;
+            ACL_CHECK(aclrtEventElapsedTime(&sampleMs, startEvent, stopEvent));
+            ACL_CHECK(aclrtDestroyEvent(startEvent));
+            ACL_CHECK(aclrtDestroyEvent(stopEvent));
+            CHECK_RET(std::isfinite(sampleMs) && sampleMs > 0.0f,
+                      LOG_PRINT("Invalid ops-nn timing sample\n"); return 1);
+            totalMs += sampleMs;
+        }
     }
 
-    ACL_CHECK(aclrtEventElapsedTime(elapsedMs, startEvent, stopEvent));
-    ACL_CHECK(aclrtDestroyEvent(startEvent));
-    ACL_CHECK(aclrtDestroyEvent(stopEvent));
-
+    *elapsedMs = static_cast<float>(totalMs / kTimedIters);
     return ACL_SUCCESS;
 }
 
@@ -212,13 +221,6 @@ int aclnnFconvTest(
     bool runAscendc, bool runFconv, bool runOpsNn)
 {
     aclError ret = ACL_SUCCESS;
-    // [SIXTE]
-    aclrtEvent startEvent{nullptr};
-    aclrtEvent stopEvent{nullptr};
-    // ACL_CHECK(aclrtCreateEvent(&startEvent));
-    // ACL_CHECK(aclrtCreateEvent(&stopEvent));
-    ACL_CHECK(aclrtCreateEventWithFlag(&startEvent, ACL_EVENT_TIME_LINE));
-    ACL_CHECK(aclrtCreateEventWithFlag(&stopEvent, ACL_EVENT_TIME_LINE));
     // 2. 构造输入与输出，需要根据API的接口自定义构造
 
     void* deviceDataA = nullptr;
@@ -354,16 +356,12 @@ int aclnnFconvTest(
     printf("m, n, k: %ld, %ld, %ld\n", gemmM, gemmN, gemmK);
 
     bool optionalBackendFailed = false;
-    constexpr int kWarmupIters = 2;
     const char* preprocessStage = std::getenv("FCONV_BENCH_PREPROCESS");
     const bool preprocessOnly = preprocessStage != nullptr && *preprocessStage != '\0';
-    const int timedIters = preprocessOnly ? 3 : 1;
-    const int numIters = kWarmupIters + timedIters;
     const auto size = GetShapeSize(shapeResult);
     std::vector<T> resultData(size, EncodeValue<T>(0.0f, dataType));
-    float fconvElapsedMs = 0.0f;
-    double preprocessTotalMs = 0.0;
-    for (int iter = 0; runFconv && iter < numIters; iter++) {
+    double fconvTotalMs = 0.0;
+    for (int iter = 0; runFconv && iter < kNumIters; ++iter) {
         uint64_t workspaceSize = 0;
         aclOpExecutor* executor;
         // 调用aclnnConvolution第一段接口
@@ -386,8 +384,13 @@ int aclnnFconvTest(
 
         // 调用aclnnConvolution第二段接口
         const bool timed = iter >= kWarmupIters;
-        if (timed)
+        aclrtEvent startEvent = nullptr;
+        aclrtEvent stopEvent = nullptr;
+        if (timed) {
+            ACL_CHECK(aclrtCreateEventWithFlag(&startEvent, ACL_EVENT_TIME_LINE));
+            ACL_CHECK(aclrtCreateEventWithFlag(&stopEvent, ACL_EVENT_TIME_LINE));
             ACL_CHECK(aclrtRecordEvent(startEvent, stream));
+        }
         // ret = aclnnConvolution(workspaceAddr, workspaceSize, executor, stream);
         ret = aclnnFconv(workspaceAddr, runtimeWorkspaceSize, executor, stream);
         CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnConvolution failed. ERROR: %d\n", ret); return ret);
@@ -396,35 +399,28 @@ int aclnnFconvTest(
         // 4. （固定写法）同步等待任务执行结束
         ret = aclrtSynchronizeStream(stream);
         CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
-        // Explicit preprocessing microbenchmark: leave output untouched and
-        // report no convolution throughput or conv3d_ops_nn/correctness comparison.
-        if (preprocessOnly) {
-            if (timed) {
-                float elapsedMs = 0.0f;
-                ACL_CHECK(aclrtEventElapsedTime(&elapsedMs, startEvent, stopEvent));
-                preprocessTotalMs += elapsedMs;
-            }
-            if (iter == numIters - 1) {
-                std::cout << "Fconv preprocessing stage: " << preprocessStage << "\n";
-                std::cout << "Fconv preprocessing time: " << preprocessTotalMs / timedIters << " ms\n";
-                ACL_CHECK(aclrtDestroyEvent(startEvent));
-                ACL_CHECK(aclrtDestroyEvent(stopEvent));
-                return ACL_SUCCESS;
-            }
-            continue;
+        if (timed) {
+            float sampleMs = 0.0f;
+            ACL_CHECK(aclrtEventElapsedTime(&sampleMs, startEvent, stopEvent));
+            ACL_CHECK(aclrtDestroyEvent(startEvent));
+            ACL_CHECK(aclrtDestroyEvent(stopEvent));
+            CHECK_RET(std::isfinite(sampleMs) && (preprocessOnly ? sampleMs >= 0.0f : sampleMs > 0.0f),
+                      LOG_PRINT("Invalid Fconv timing sample\n"); return 1);
+            fconvTotalMs += sampleMs;
         }
-        // 5. 获取输出的值，将device侧内存上的结果拷贝至host侧，需要根据具体API的接口定义修改
+    }
+    const double fconvElapsedMs = fconvTotalMs / kTimedIters;
+    if (preprocessOnly) {
+        std::cout << "Fconv preprocessing stage: " << preprocessStage << "\n";
+        std::cout << "Fconv preprocessing time: " << fconvElapsedMs << " ms\n";
+        return ACL_SUCCESS;
+    }
+    if (runFconv) {
         ret = aclrtMemcpy(
             resultData.data(), resultData.size() * sizeof(T), deviceDataResult, size * sizeof(T),
             ACL_MEMCPY_DEVICE_TO_HOST);
         CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("copy result from device to host failed. ERROR: %d\n", ret);
                        return ret);
-        // for (int64_t i = 0; i < size; i++) {
-        //     LOG_PRINT("result[%ld] is: %f\n", i, resultData[i]);
-        // }
-        if (timed) {
-            ACL_CHECK(aclrtEventElapsedTime(&fconvElapsedMs, startEvent, stopEvent));
-        }
     }
     const double tflops = 2.0 * N * Cout * Dout * Hout * Wout * Cin * Kd * Kh * Kw / 1e12;
     float baselineElapsedMs = 0.0f;
@@ -465,8 +461,6 @@ int aclnnFconvTest(
                                   "Fconv", std::cout);
         }
     }
-    ACL_CHECK(aclrtDestroyEvent(startEvent));
-    ACL_CHECK(aclrtDestroyEvent(stopEvent));
     return optionalBackendFailed ? 500001 : ACL_SUCCESS;
 }
 

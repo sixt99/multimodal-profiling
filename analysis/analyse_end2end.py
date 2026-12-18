@@ -15,14 +15,13 @@ from pathlib import Path
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact_paths import (
+from artifact.hpdc2027.paths import (
     add_conv3d_ops_nn_arguments, analysis_roots,
     experiments_dir as default_experiments_dir, relative_path, results_dir,
 )
 
 from analysis.layout_overhead import conv3d_ops_nn_layout_assignments, convolution_trace_shape
 from analysis.trace_shapes import in_trace_comparison_scope
-from analysis.manifest_query import manifest_matches_queries, parse_queries
 
 
 RUN_DIRECTORY_RE = re.compile(r"\d{8}_\d{6}_\d{6}Z")
@@ -60,7 +59,7 @@ def parse_args() -> argparse.Namespace:
         "--experiments-dir",
         type=Path,
         default=None,
-        help="Defaults to experiments_<commit_label>. Fconv directory searched recursively for timestamped run directories.",
+        help="Defaults to artifact/hpdc2027/experiments_<commit_label>_inference. Fconv directory searched recursively for timestamped run directories.",
     )
     parser.add_argument(
         "--output",
@@ -81,17 +80,6 @@ def parse_args() -> argparse.Namespace:
         "--max-pairs",
         type=int,
         help="Stop after analyzing this many successfully matched run pairs.",
-    )
-    parser.add_argument(
-        "--query",
-        action="append",
-        default=[],
-        metavar="KEY=VALUE",
-        help=(
-            "Only analyze run.json manifests matching KEY=VALUE. KEY may be a "
-            "dotted path (for example environment.VAE_DTYPE) or an unqualified "
-            "field name (for example VAE_DTYPE or model). Repeat for AND queries."
-        ),
     )
     parser.add_argument(
         "--histogram",
@@ -914,11 +902,6 @@ def main() -> int:
     if args.max_pairs is not None and args.max_pairs <= 0:
         print("--max-pairs must be a positive integer", file=sys.stderr)
         return 2
-    try:
-        queries = parse_queries(args.query)
-    except ValueError as error:
-        print(error, file=sys.stderr)
-        return 2
     experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
         roots = analysis_roots(experiments_dir, args.conv3d_ops_nn_experiments_dir, include_conv3d_ops_nn=not args.no_conv3d_ops_nn)
@@ -948,12 +931,7 @@ def main() -> int:
         run.directory: run
         for root in roots
         for run in discover_runs(root)
-        if manifest_matches_queries(run.manifest, queries)
     }
-    if queries:
-        rendered_queries = ", ".join(f"{key}={value}" for key, value in queries)
-        print(f"Query: {rendered_queries}")
-        print(f"Matched {len(runs_by_path)} run manifest(s) before pairing")
     runs_by_dtype: dict[str, list[Run]] = {"FP32": [], "BF16": []}
     for run in runs_by_path.values():
         dtype = vae_dtype(run.manifest)
@@ -963,8 +941,6 @@ def main() -> int:
         runs_by_dtype[dtype].append(run)
 
     for dtype in ("FP32", "BF16"):
-        if queries and not runs_by_dtype[dtype]:
-            continue
         output_path = dtype_output_path(output_base, dtype)
         plot_output_path = dtype_output_path(plot_output_base, dtype)
         report_output_path = dtype_output_path(report_output_base, dtype)

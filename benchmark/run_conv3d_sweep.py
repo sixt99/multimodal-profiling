@@ -9,6 +9,7 @@ import math
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from contextlib import contextmanager
@@ -17,7 +18,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import artifact_paths
+from artifact.hpdc2027 import paths
+from benchmark.ops_nn_profile import COLUMNS as OPS_NN_PROFILE_COLUMNS, summarize_ops_nn_profile
 
 
 ERROR_COLUMNS = (
@@ -34,9 +36,16 @@ PREPROCESS_COLUMNS = {
 COLUMNS = ("dtype", "shape", "has_bias", "arithmetic_intensity", "conv3d_ops_nn_tflops", "fconv_tflops", "speedup",
            "conv3d_ops_nn_time_us", "fconv_time_us", *PREPROCESS_COLUMNS.values(), *ERROR_COLUMNS, "error_code",
            "return_code", TIMESTAMP_COLUMN)
+ADAPTER_STAGES = {
+    "input packing": "input_pack_time_us",
+    "weight packing": "weight_pack_time_us",
+    "kernel": "convolution_time_us",
+    "output unpacking": "output_unpack_time_us",
+}
 OPTIONAL_COLUMNS = {
     backend: (f"{backend}_tflops", f"{backend}_time_us", f"{backend}_speedup",
-              *(f"{backend}_{name}" for name in ERROR_COLUMNS))
+              *(f"{backend}_{name}" for name in ERROR_COLUMNS),
+              *(f"{backend}_{name}" for name in ADAPTER_STAGES.values()))
     for backend in ("conv3d_catlass", "conv3d_ascendc")
 }
 TECHNIQUES = ("conv3d_ops_nn", "fconv", "conv3d_catlass", "conv3d_ascendc")
@@ -323,6 +332,26 @@ def parse_preprocess_time(output):
     return time_us
 
 
+def parse_adapter_stages(output, backend):
+    match = re.search(rf"^[ \t]*(?:\*[ \t]+)?{re.escape(backend)} breakdown \(ms\):[ \t]*(.+)$",
+                      output, re.MULTILINE)
+    if not match:
+        raise ValueError(f"missing {backend} timing breakdown")
+
+    times = {}
+    for measurement in match[1].split(","):
+        label, separator, raw_time = measurement.strip().partition("=")
+        if not separator or label not in ADAPTER_STAGES or label in times:
+            raise ValueError(f"invalid {backend} stage timing: {measurement.strip()}")
+        time_us = float(raw_time) * 1000
+        if not math.isfinite(time_us) or time_us < 0:
+            raise ValueError(f"invalid {backend} {label} timing: {raw_time}")
+        times[label] = time_us
+    if times.keys() != ADAPTER_STAGES.keys():
+        raise ValueError(f"incomplete {backend} timing breakdown")
+    return {f"{backend}_{ADAPTER_STAGES[label]}": value for label, value in times.items()}
+
+
 def result_columns(techniques, dtype):
     paired = {"conv3d_ops_nn", "fconv"}.issubset(techniques)
     columns = list(COLUMNS if paired else BASE_COLUMNS)
@@ -338,6 +367,7 @@ def result_columns(techniques, dtype):
             columns += [f"{backend}_tflops", f"{backend}_time_us"]
             if "conv3d_ops_nn" in techniques:
                 columns += [f"{backend}_speedup", *(f"{backend}_{name}" for name in ERROR_COLUMNS)]
+            columns += [f"{backend}_{name}" for name in ADAPTER_STAGES.values()]
     if not paired:
         columns += ["error_code", "return_code", TIMESTAMP_COLUMN]
     return tuple(columns)
@@ -360,6 +390,8 @@ def main(argv=None):
     parser.add_argument("--timeout", type=float, default=600, help="Seconds per benchmark invocation (default: 600)")
     parser.add_argument("--dry-run", action="store_true", help="Validate and print commands without running or writing files")
     parser.add_argument("--ops-nn", dest="conv3d_ops_nn", action="store_true", help="Benchmark the ops-nn Conv3D baseline")
+    parser.add_argument("--profile-ops-nn", action="store_true",
+                        help="Profile standalone ops-nn calls with msprof and save stage timings in the sweep CSV")
     parser.add_argument("--fconv", action="store_true", help="Benchmark Fconv and time input, weights, and combined preprocessing")
     parser.add_argument("--catlass", dest="conv3d_catlass", action="store_true", help="Benchmark conv3d_catlass for BF16/FP16 with bias (FP32 and no-bias are unavailable)")
     parser.add_argument("--ascendc", dest="conv3d_ascendc", action="store_true", help="Benchmark the official Ascend C Conv3D API (BF16/FP16)")
@@ -367,6 +399,8 @@ def main(argv=None):
     selected = {name for name in TECHNIQUES if getattr(args, name)}
     if not selected:
         selected = set(TECHNIQUES)
+    if args.profile_ops_nn and "conv3d_ops_nn" not in selected:
+        parser.error("--profile-ops-nn requires ops-nn to be selected")
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be positive and finite")
     exe = args.exe.expanduser().resolve()
@@ -375,11 +409,11 @@ def main(argv=None):
         source = Path(args.fconv_source or os.environ.get("FCONV_SOURCE_PATH") or
                       Path(__file__).resolve().parents[2] / "ops-nn-fconv-9.1.0").expanduser().resolve()
         os.environ["FCONV_SOURCE_PATH"] = str(source)
-        label = artifact_paths.commit_label()
+        label = paths.commit_label()
     except (OSError, ValueError) as error:
         parser.error(str(error))
     output_dir = (args.output_dir.expanduser().resolve() if args.output_dir else
-                  artifact_paths.REPO_DIR / f"results_{label}" / "fconv_sweep")
+                  paths.standalone_results_dir(label))
     try:
         with results_lock(output_dir, args.dry_run):
             return run_cases(args, cases, selected, exe, source, label, output_dir)
@@ -393,12 +427,19 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
         case for case in cases if case in rows and rows[case].get("fconv_time_us")
         and any(not rows[case].get(column) for column in PREPROCESS_COLUMNS.values())
     } if "fconv" in selected and not args.rerun_existing else set()
-    pending = args.rerun_existing or bool(backfill) or any(case not in rows for case in cases)
+    profile_cases = {
+        case for case in cases if args.rerun_existing
+        or any(rows.get(case, {}).get(column, "") in ("", None) for column in OPS_NN_PROFILE_COLUMNS)
+    } if args.profile_ops_nn else set()
+    msprof = shutil.which("msprof") if profile_cases else None
+    if profile_cases and not msprof and not args.dry_run:
+        raise ValueError("msprof is unavailable; source the CANN environment")
+    pending = args.rerun_existing or bool(backfill or profile_cases) or any(case not in rows for case in cases)
     if pending and (not exe.is_file() or not os.access(exe, os.X_OK)):
         raise ValueError(f"Executable not found or not executable: {exe}")
     shape_check = load_shape_check(source) if pending and "fconv" in selected else (lambda *_: None)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")
-    raw_dir = artifact_paths.REPO_DIR / f"experiments_{label}" / "fconv_sweep" / timestamp
+    raw_dir = paths.standalone_dir(label) / timestamp
     log_path = raw_dir / "sweep.log"
     print(f"Commit label: {label}\nResults: {output_dir}\nLog: {log_path}")
     if imported:
@@ -407,12 +448,19 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
             save_rows(list(rows.values()), output_dir, (), preserved_columns)
     if not args.dry_run and pending:
         raw_dir.mkdir(parents=True, exist_ok=False)
+    if args.profile_ops_nn:
+        for dtype in {case[0] for case in cases}:
+            preserved_columns[dtype] = list(dict.fromkeys([
+                *preserved_columns.get(dtype, ()), *result_columns(selected, dtype), *OPS_NN_PROFILE_COLUMNS,
+            ]))
     runs = []
     for index, (dtype, shapes, has_bias) in enumerate(cases, 1):
         key = (dtype, shapes, has_bias)
         reason = shape_check(*shapes[:2]) if "fconv" in selected else None
-        preprocess_only = key in backfill and not reason
-        if key in rows and not args.rerun_existing and not preprocess_only:
+        reuse_row = key in rows and not args.rerun_existing
+        backfill_preprocess = key in backfill and not reason
+        profile_ops_nn = key in profile_cases
+        if reuse_row and not (backfill_preprocess or profile_ops_nn):
             print(f"[{index}/{len(cases)}] Skipping existing row: {dtype} | "
                   f"{' '.join(','.join(map(str, s)) for s in shapes)} | bias={has_bias}", flush=True)
             continue
@@ -429,12 +477,17 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
                 skipped.append(f"{backend} skipped: FP32 is not available")
             case_selected = case_selected - set(OPTIONAL_COLUMNS)
         command = [str(exe), *shape_args, dtype.lower(), "--bias" if has_bias else "--no-bias"]
+        profile_dir = raw_dir / "ops_nn_profiles" / f"{index:05d}"
+        profile_command = (
+            [msprof or "msprof", f"--output={profile_dir}", "--task-time=on",
+             f"--application={shlex.join([*command, '--ops-nn'])}"] if profile_ops_nn else None
+        )
         preprocess_commands = {}
-        if "fconv" in case_selected:
+        if "fconv" in case_selected and (not reuse_row or backfill_preprocess):
             preprocess_commands = {
                 stage: [*command, "--fconv", f"--preprocess-only={stage}"]
                 for stage, column in PREPROCESS_COLUMNS.items()
-                if not preprocess_only or not rows[key].get(column)
+                if not backfill_preprocess or not rows[key].get(column)
             }
         for backend in TECHNIQUES:
             if backend not in case_selected:
@@ -443,8 +496,10 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
                 backend, backend.removeprefix("conv3d_")))
         for message in skipped:
             print(message + ".", flush=True)
-        if not preprocess_only:
+        if not reuse_row:
             print(f"[{index}/{len(cases)}] {shlex.join(command)}", flush=True)
+        if profile_command:
+            print(f"[{index}/{len(cases)}] {shlex.join(profile_command)}", flush=True)
         for preprocess_command in preprocess_commands.values():
             print(f"[{index}/{len(cases)}] {shlex.join(preprocess_command)}", flush=True)
         if args.dry_run:
@@ -457,15 +512,17 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
         row = dict.fromkeys(all_columns, "")
         row.update(dtype=dtype, shape=" ".join(shape_args), has_bias=has_bias,
                    arithmetic_intensity=flops / sum(map(math.prod, shapes)))
-        record = {"case": index, "command": None if preprocess_only else command,
+        record = {"case": index, "command": None if reuse_row else command,
                   "preprocess_commands": preprocess_commands, "preprocess_errors": {},
                   "log": log_path.name, "error": None,
                   "skip_reason": "; ".join(skipped) or None}
+        if profile_command:
+            record["ops_nn_profile_command"] = profile_command
         output = ""
         try:
             if not case_selected:
                 output = "SKIPPED: " + "; ".join(skipped) + "\n"
-            elif not preprocess_only:
+            elif not reuse_row:
                 completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                            text=True, errors="replace", timeout=args.timeout)
                 output = ("\n".join(skipped) + ("\n" if skipped else "")) + completed.stdout
@@ -483,14 +540,16 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
                         record["error"] = "; ".join(filter(None, (record["error"], failure.group(0))))
                 measurements = {}
                 for backend in case_selected:
-                    if (backend == "conv3d_catlass" and not has_bias) or (
-                        backend in OPTIONAL_COLUMNS and dtype == "FP32"
+                    if backend in OPTIONAL_COLUMNS and (
+                        f"{backend} skipped:" in output or f"{backend} FP32 is not available" in output
                     ):
                         continue
                     try:
                         measurements[backend] = parse_measurement(output, backend)
                         row[f"{backend}_tflops"] = measurements[backend]["tflops"]
                         row[f"{backend}_time_us"] = measurements[backend]["time_us"]
+                        if backend in OPTIONAL_COLUMNS:
+                            row.update(parse_adapter_stages(output, backend))
                     except ValueError as error:
                         record["error"] = "; ".join(filter(None, (record["error"], str(error))))
                 if "conv3d_ops_nn" in measurements:
@@ -515,7 +574,7 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
             record["error"] = str(error)
         with log_path.open("a", encoding="utf-8") as log:
             log.write(f"----- [{index}/{len(cases)}] {dtype} -----\n")
-            if not preprocess_only:
+            if not reuse_row:
                 log.write(shlex.join(command) + "\n")
                 log.write(output.rstrip("\n") + "\n")
             if record["error"]:
@@ -541,13 +600,35 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
                 log.write(preprocess_output.rstrip("\n") + "\n")
                 if stage in record["preprocess_errors"]:
                     log.write(f"ERROR: Fconv preprocessing ({stage}): {record['preprocess_errors'][stage]}\n")
+            profile_metrics = {}
+            if profile_command:
+                log.write(shlex.join(profile_command) + "\n")
+                try:
+                    profile_dir.mkdir(parents=True)
+                    completed = subprocess.run(profile_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                               text=True, errors="replace", timeout=args.timeout)
+                    log.write(completed.stdout.rstrip("\n") + "\n")
+                    if completed.returncode:
+                        raise ValueError(f"msprof exited with code {completed.returncode}")
+                    parse_measurement(completed.stdout, "conv3d_ops_nn")
+                    profile_metrics = summarize_ops_nn_profile(profile_dir, dtype, shapes, has_bias)
+                except subprocess.TimeoutExpired as error:
+                    partial = error.stdout or ""
+                    log.write(partial.decode(errors="replace") if isinstance(partial, bytes) else partial)
+                    record["ops_nn_profile_error"] = f"timeout after {args.timeout}s"
+                except (OSError, ValueError, csv.Error) as error:
+                    record["ops_nn_profile_error"] = str(error)
+                if "ops_nn_profile_error" in record:
+                    log.write(f"ERROR: ops-nn profiling: {record['ops_nn_profile_error']}\n")
             log.write("\n")
-        if preprocess_only:
+        if reuse_row:
             for stage in preprocess_commands:
                 column = PREPROCESS_COLUMNS[stage]
                 rows[key][column] = row[column]
         else:
             rows[key] = merge_result(rows.get(key), row, selected)
+        if profile_command:
+            rows[key].update({column: profile_metrics.get(column, "") for column in OPS_NN_PROFILE_COLUMNS})
         rows[key][TIMESTAMP_COLUMN] = datetime.now(timezone.utc).isoformat()
         runs.append(record)
         save_rows(list(rows.values()), output_dir, selected, preserved_columns)
@@ -559,7 +640,8 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
             "results_dir": str(output_dir), "runs": runs,
             "rerun_existing": args.rerun_existing,
         }, indent=2) + "\n", encoding="utf-8")
-    return 1 if any(run["error"] or run["preprocess_errors"] for run in runs) else 0
+    return 1 if any(run["error"] or run["preprocess_errors"] or run.get("ops_nn_profile_error")
+                    for run in runs) else 0
 
 
 if __name__ == "__main__":

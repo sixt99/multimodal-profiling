@@ -152,3 +152,19 @@ def convolution_trace_shape(rows, position, conversions):
     return " -> ".join(f"({','.join(map(str, dims))})" for dims in (
         logical_input, logical_weight, logical_output,
     )), bias is not None
+
+
+def convolution_layout_stage(row):
+    """Classify a matched task by its physical layout transition."""
+    if str(row.get("OP Type", "")).casefold() == "transdata":
+        source, target = (_parts(row.get(f"{side} Formats"))[0].upper().split(":")[0]
+                          for side in ("Input", "Output"))
+        return {
+            ("NCDHW", "NDC1HWC0"): "input_pack",
+            ("NCDHW", "FRACTAL_Z_3D"): "weight_pack",
+            ("NDC1HWC0", "NCDHW"): "output_unpack",
+            ("ND", "NDC1HWC0"): "input_pack",
+            ("ND", "FRACTAL_Z_3D"): "weight_pack",
+            ("NDC1HWC0", "ND"): "output_unpack",
+        }.get((source, target), "other")
+    return "other"

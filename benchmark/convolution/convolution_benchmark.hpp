@@ -263,38 +263,59 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
     Permutation packInput(inputView, inputPacked, {0, 3, 1, 4, 5, 2});
     Permutation packWeight(weightView, weightPacked, {4, 2, 5, 6, 0, 1, 3});
     Permutation unpackOutput(outputPacked, outputView, {0, 2, 5, 1, 3, 4});
-    Event start, inputStop, weightStop, kernelStop, stop;
-    float elapsed = 0;
+    constexpr int warmups = 2;
+    constexpr int timedCalls = 3;
+    constexpr int stageCount = 4;
+    Event events[timedCalls][stageCount + 1];
+    double totalMs = 0;
+    double stageTotalsMs[stageCount]{};
     try {
-        for (int iteration = 0; iteration < 3; ++iteration) {
+        for (int iteration = 0; iteration < warmups + timedCalls; ++iteration) {
             // 0xffff is NaN in both FP16 and BF16: missing writes must fail
             // error statistics instead of accidentally reusing warm-up output.
             Check(aclrtMemset(packedOutput.data, Elements(y) * 2, 0xff, Elements(y) * 2), "conv3d_catlass output sentinel");
             packInput.Prepare();
             packWeight.Prepare();
             unpackOutput.Prepare();
-            if (iteration == 2) Check(aclrtRecordEvent(start.data, stream), "conv3d_catlass start event");
+            // Each timed call gets its own timeline events.
+            const bool timed = iteration >= warmups;
+            const auto* boundaries = timed ? events[iteration - warmups] : nullptr;
+            if (timed) Check(aclrtRecordEvent(boundaries[0].data, stream), "conv3d_catlass start event");
             packInput.Run(stream);
-            if (iteration == 2) Check(aclrtRecordEvent(inputStop.data, stream), "conv3d_catlass input-pack event");
+            if (timed) Check(aclrtRecordEvent(boundaries[1].data, stream), "conv3d_catlass input-pack event");
             packWeight.Run(stream);
-            if (iteration == 2) Check(aclrtRecordEvent(weightStop.data, stream), "conv3d_catlass weight-pack event");
+            if (timed) Check(aclrtRecordEvent(boundaries[2].data, stream), "conv3d_catlass weight-pack event");
             Check(ascendc ? run(plan, packedInput.data, packedWeight.data, packedOutput.data,
                                 bias ? bias->data : nullptr, stream)
                           : launch(x.data(), w.data(), packedInput.data, packedWeight.data,
                                    packedOutput.data, bias ? bias->data : nullptr, static_cast<int>(dtype), stream),
                   ascendc ? "conv3d_ascendc launch" : "conv3d_catlass launch");
-            if (iteration == 2) Check(aclrtRecordEvent(kernelStop.data, stream), "conv3d_catlass kernel event");
+            if (timed) Check(aclrtRecordEvent(boundaries[3].data, stream), "conv3d_catlass kernel event");
             unpackOutput.Run(stream);
-            if (iteration == 2) Check(aclrtRecordEvent(stop.data, stream), "conv3d_catlass stop event");
+            if (timed) Check(aclrtRecordEvent(boundaries[4].data, stream), "conv3d_catlass stop event");
             Check(aclrtSynchronizeStream(stream), "conv3d_catlass synchronize");
+            if (timed) {
+                float sampleMs = 0;
+                Check(aclrtEventElapsedTime(&sampleMs, boundaries[0].data, boundaries[stageCount].data),
+                      "convolution total timing");
+                if (!(sampleMs > 0) || !std::isfinite(sampleMs))
+                    throw std::runtime_error("Invalid convolution total timing");
+                totalMs += sampleMs;
+                for (int stage = 0; stage < stageCount; ++stage) {
+                    Check(aclrtEventElapsedTime(&sampleMs, boundaries[stage].data, boundaries[stage + 1].data),
+                          "convolution stage timing");
+                    if (sampleMs < 0 || !std::isfinite(sampleMs))
+                        throw std::runtime_error("Invalid convolution stage timing");
+                    stageTotalsMs[stage] += sampleMs;
+                }
+            }
         }
-        Check(aclrtEventElapsedTime(&elapsed, start.data, stop.data), "conv3d_catlass timing");
     } catch (...) {
         // Keep buffers and the loaded kernel alive until pending work finishes.
         aclrtSynchronizeStream(stream);
         throw;
     }
-    if (!(elapsed > 0) || !std::isfinite(elapsed)) throw std::runtime_error("Invalid conv3d_catlass event timing");
+    const double elapsed = totalMs / timedCalls;
     std::cout << "  * " << backend << " time: " << elapsed << " ms\n"
               << "  * " << backend << " TFLOP/s: " << workTflops / elapsed * 1e3 << " TFLOP/s\n";
     if (opsNnMs > 0) {
@@ -302,14 +323,10 @@ inline void Benchmark(const std::vector<int64_t>& x, const std::vector<int64_t>&
     }
     std::cout << "  * " << backend << " cores: available=" << info[0] << ", launched=" << info[1]
               << ", tasks=" << info[2] << ", cores_with_tasks=" << info[3] << std::endl;
-    const aclrtEvent boundaries[] = {start.data, inputStop.data, weightStop.data, kernelStop.data, stop.data};
     const char* labels[] = {"input packing", "weight packing", "kernel", "output unpacking"};
     std::cout << "  * " << backend << " breakdown (ms): ";
-    for (int stage = 0; stage < 4; ++stage) {
-        float stageMs = 0;
-        Check(aclrtEventElapsedTime(&stageMs, boundaries[stage], boundaries[stage + 1]), "conv3d_catlass stage timing");
-        if (stageMs < 0 || !std::isfinite(stageMs)) throw std::runtime_error("Invalid conv3d_catlass stage timing");
-        std::cout << (stage ? ", " : "") << labels[stage] << "=" << stageMs;
+    for (int stage = 0; stage < stageCount; ++stage) {
+        std::cout << (stage ? ", " : "") << labels[stage] << "=" << stageTotalsMs[stage] / timedCalls;
     }
     std::cout << "\n";
     const size_t count = Elements(y), bytes = count * sizeof(uint16_t);

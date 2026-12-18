@@ -18,7 +18,7 @@ from pathlib import Path
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact_paths import run_experiments_dir as default_experiments_dir
+from artifact.hpdc2027.paths import run_experiments_dir as default_experiments_dir
 
 
 SKIPPED_EXISTING_RETURN_CODE = 3
@@ -127,7 +127,7 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     )
     parser.add_argument(
         "--experiments-dir", type=Path,
-        help="Override the default experiments_conv3d_ops_nn (FCONV_ENABLE=0) or experiments_<commit_label> directory.",
+        help="Override the default artifact/hpdc2027/experiments_conv3d_ops_nn_inference (FCONV_ENABLE=0) or artifact/hpdc2027/experiments_<commit_label>_inference directory.",
     )
     return parser, parser.parse_args()
 

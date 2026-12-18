@@ -3,11 +3,11 @@
 import os
 import re
 import subprocess
-from collections.abc import Callable
 from pathlib import Path
 
 
-REPO_DIR = Path(__file__).resolve().parent
+HPDC_DIR = Path(__file__).resolve().parent
+REPO_DIR = HPDC_DIR.parents[1]
 
 
 def commit_label() -> str:
@@ -30,12 +30,16 @@ def commit_label() -> str:
     return label[:12] if re.fullmatch(r"[0-9a-fA-F]{40}", label) else label
 
 
+def standalone_dir(label: str) -> Path:
+    return HPDC_DIR / f"experiments_{label}_standalone"
+
+
 def experiments_dir() -> Path:
-    return REPO_DIR / f"experiments_{commit_label()}"
+    return HPDC_DIR / f"experiments_{commit_label()}_inference"
 
 
 def conv3d_ops_nn_experiments_dir() -> Path:
-    return REPO_DIR / "experiments_conv3d_ops_nn"
+    return HPDC_DIR / "experiments_conv3d_ops_nn_inference"
 
 
 def run_experiments_dir() -> Path:
@@ -46,7 +50,7 @@ def run_experiments_dir() -> Path:
 def add_conv3d_ops_nn_arguments(parser) -> None:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--conv3d_ops_nn-experiments-dir", type=Path,
-                       help="Shared conv3d_ops_nn runs (default: experiments_conv3d_ops_nn beside --experiments-dir).")
+                       help="Shared conv3d_ops_nn runs (default: experiments_conv3d_ops_nn_inference beside --experiments-dir).")
     group.add_argument("--no-conv3d_ops_nn", action="store_true",
                        help="Search only --experiments-dir, without the shared conv3d_ops_nn directory.")
 
@@ -57,7 +61,12 @@ def analysis_roots(source: Path, conv3d_ops_nn: Path | None = None, *, include_c
         raise FileNotFoundError(f"Experiments directory does not exist: {source}")
     roots = [source]
     if include_conv3d_ops_nn:
-        shared = conv3d_ops_nn.expanduser().resolve() if conv3d_ops_nn is not None else source.parent / "experiments_conv3d_ops_nn"
+        if conv3d_ops_nn is not None:
+            shared = conv3d_ops_nn.expanduser().resolve()
+        else:
+            shared = source.parent / conv3d_ops_nn_experiments_dir().name
+            if not shared.is_dir() and not source.name.endswith("_inference"):
+                shared = source.parent / "experiments_conv3d_ops_nn"
         if conv3d_ops_nn is not None and not shared.is_dir():
             raise FileNotFoundError(f"conv3d_ops_nn experiments directory does not exist: {shared}")
         if shared.is_dir() and shared != source:
@@ -70,7 +79,6 @@ def discover_files(
     pattern: str,
     *,
     limit_per_root: int | None = None,
-    include: Callable[[Path], bool] | None = None,
 ) -> list[Path]:
     """Deduplicate files when roots overlap, optionally limiting each root."""
     discovered = set()
@@ -78,7 +86,7 @@ def discover_files(
         files = sorted(
             p.resolve()
             for p in root.rglob(pattern)
-            if p.is_file() and (include is None or include(p))
+            if p.is_file()
         )
         discovered.update(files[:limit_per_root] if limit_per_root is not None else files)
     return sorted(discovered)
@@ -88,14 +96,22 @@ def relative_path(path: Path, source: Path) -> str:
     return os.path.relpath(path, source)
 
 
+def inference_results_dir(label: str) -> Path:
+    return HPDC_DIR / f"results_{label}_inference"
+
+
+def standalone_results_dir(label: str) -> Path:
+    return HPDC_DIR / f"results_{label}_standalone"
+
+
 def results_dir(source_dir: Path) -> Path:
     """Follow the selected dataset, even when analyzing an older commit."""
-    name = source_dir.expanduser().resolve().name
+    name = source_dir.expanduser().resolve().name.removesuffix("_inference")
     if name.startswith("experiments_") and name[len("experiments_"):]:
-        return REPO_DIR / ("results_" + name[len("experiments_"):])
+        return inference_results_dir(name[len("experiments_"):])
     if name == "experiments":
         return REPO_DIR / "results"  # Explicit legacy input keeps legacy output.
-    return REPO_DIR / f"results_{commit_label()}"
+    return inference_results_dir(commit_label())
 
 
 if __name__ == "__main__":

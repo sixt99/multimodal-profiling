@@ -23,7 +23,7 @@ except ModuleNotFoundError as error:
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact_paths import (
+from artifact.hpdc2027.paths import (
     add_conv3d_ops_nn_arguments,
     analysis_roots,
     experiments_dir as default_experiments_dir,
@@ -31,7 +31,6 @@ from artifact_paths import (
     results_dir,
 )
 from analysis.analyse_end2end import Run, discover_runs, experiment_details, vae_dtype
-from analysis.manifest_query import manifest_matches_queries, parse_queries
 
 
 CSV_FIELDS = (
@@ -72,22 +71,12 @@ def parse_args() -> argparse.Namespace:
         "--experiments-dir",
         type=Path,
         default=None,
-        help="Fconv experiment directory (default: experiments_<commit_label>).",
+        help="Fconv experiment directory (default: artifact/hpdc2027/experiments_<commit_label>_inference).",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        help="Output CSV (default: results_<commit_label>/video_quality.csv).",
-    )
-    parser.add_argument(
-        "--query",
-        action="append",
-        default=[],
-        metavar="KEY=VALUE",
-        help=(
-            "Only compare run.json manifests matching KEY=VALUE. KEY may be a "
-            "dotted path or an unqualified field name. Repeat for AND queries."
-        ),
+        help="Output CSV (default: artifact/hpdc2027/results_<commit_label>_inference/video_quality.csv).",
     )
     parser.add_argument(
         "--max-pairs",
@@ -267,11 +256,6 @@ def main() -> int:
     if args.max_pairs is not None and args.max_pairs <= 0:
         print("--max-pairs must be a positive integer", file=sys.stderr)
         return 2
-    try:
-        queries = parse_queries(args.query)
-    except ValueError as error:
-        print(error, file=sys.stderr)
-        return 2
 
     experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
@@ -288,12 +272,7 @@ def main() -> int:
         if args.output else results_dir(experiments_dir) / "video_quality.csv"
     )
 
-    runs = [
-        run
-        for root in roots
-        for run in discover_runs(root)
-        if manifest_matches_queries(run.manifest, queries)
-    ]
+    runs = [run for root in roots for run in discover_runs(root)]
     rows: list[dict[str, object]] = []
     output_path.parent.mkdir(parents=True, exist_ok=True)
     print(f"Writing CSV progressively: {output_path}", flush=True)

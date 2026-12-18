@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 set -uo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." || exit 1
+repo_dir="$PWD"
 
 # --------------------- MODIFY THIS SECTION ---------------------
 # Runtime overrides can be placed before the launch command:
 #   - REPETITIONS=1
 #   - SEED=42
 #   - SKIP_EXISTING=1 (0 or 1)
-#   - FCONV_SOURCE_PATH=/workspace/ops-nn-fconv-9.1.0
+#   - FCONV_SOURCE_PATH=/path/to/ops-nn-fconv-9.1.0
+#   - MODEL_DIR=/data/weights
 #   - COMMIT_LABEL=<commit> (Fconv runs only)
 #   - FCONV_ENABLE="0 1" (ordered modes; default runs baseline, then Fconv)
 #   - ASCEND_RT_VISIBLE_DEVICES=0,1,2,3 (one experiment at a time per NPU)
@@ -23,7 +26,7 @@ set -uo pipefail
 REPETITIONS="${REPETITIONS:-1}"
 SEED="${SEED:-42}"
 SKIP_EXISTING="${SKIP_EXISTING:-1}"
-export FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-/workspace/ops-nn-fconv-9.1.0}"
+export FCONV_SOURCE_PATH="${FCONV_SOURCE_PATH:-$repo_dir/../ops-nn-fconv-9.1.0}"
 FCONV_ENABLE="${FCONV_ENABLE-0 1}"
 read -r -a FCONV_MODES <<< "${FCONV_ENABLE}"
 # Keep setup/metadata Python processes on the native path. Workers set this for
@@ -46,15 +49,12 @@ if [[ "${VAE_DTYPE}" != "fp32" && "${VAE_DTYPE}" != "bf16" ]]; then
 fi
 
 # Every possible combination of each model's selected parameter lists is tested.
-# /data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled
-# /data/weights/SANA-Video_2B_480p_diffusers
-# /data/weights/Wan2.1-VACE-1.3B-diffusers
-# /data/weights/Wan2.2-TI2V-5B-Diffusers
+MODEL_DIR="${MODEL_DIR:-/data/weights}"
 MODELS=(
-    /data/weights/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled
-    /data/weights/SANA-Video_2B_480p_diffusers
-    /data/weights/Wan2.1-VACE-1.3B-diffusers
-    /data/weights/Wan2.2-TI2V-5B-Diffusers
+    "$MODEL_DIR/HunyuanVideo-1.5-Diffusers-480p_i2v_step_distilled"
+    "$MODEL_DIR/SANA-Video_2B_480p_diffusers"
+    "$MODEL_DIR/Wan2.1-VACE-1.3B-diffusers"
+    "$MODEL_DIR/Wan2.2-TI2V-5B-Diffusers"
 )
 IMAGES=(
     "media/shanghai.png"
@@ -216,16 +216,15 @@ if [[ -n "${seen_fconv_modes[1]:-}" ]]; then
 fi
 unset FCONV_GIT_COMMIT
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-RUNNER_SCRIPT="${SCRIPT_DIR}/run_i2v.py"
-# Freeze the Fconv label once; conv3d_ops_nn runs always use experiments_conv3d_ops_nn.
+RUNNER_SCRIPT="$repo_dir/benchmark/run_i2v.py"
+# Freeze the Fconv label once; conv3d_ops_nn runs always use experiments_conv3d_ops_nn_inference.
 if [[ -n "${seen_fconv_modes[1]:-}" ]]; then
     # This metadata process must not load the bridge or capture its stdout logs.
-    if ! COMMIT_LABEL="$(FCONV_ENABLE=0 python3 "${SCRIPT_DIR}/../artifact_paths.py")"; then
+    if ! COMMIT_LABEL="$(FCONV_ENABLE=0 python3 "$repo_dir/artifact/hpdc2027/paths.py")"; then
         exit 2
     fi
     export COMMIT_LABEL
-    export PYTHONPATH="${SCRIPT_DIR}/../fconv${PYTHONPATH:+:${PYTHONPATH}}"
+    export PYTHONPATH="$repo_dir/fconv${PYTHONPATH:+:${PYTHONPATH}}"
     # Both modes in a paired run must use the same allocator configuration.
     export PYTORCH_NPU_ALLOC_CONF="${PYTORCH_NPU_ALLOC_CONF:-expandable_segments:True}"
 fi
@@ -252,7 +251,7 @@ COMPLETED_RUNS=0
 SKIPPED_RUNS=0
 
 echo "-------------------"
-echo "Image-to-video benchmark sweep"
+echo "Image-to-video inference"
 echo "  ASCEND_RT_VISIBLE_DEVICES: ${ASCEND_RT_VISIBLE_DEVICES}"
 echo "  Models: ${#MODELS[@]}"
 echo "  Images: ${#IMAGES[@]}"
@@ -300,7 +299,7 @@ for model in "${MODELS[@]}"; do
                                 run_label="$(basename "${model}") | $(basename "${image}") | prompt-$((prompt_index + 1)) | ${resolution} | frames-${num_frames} | steps-${num_steps} | fps-${fps} | repetition-${repetition}"
 
                                 command=(
-                                    python "${RUNNER_SCRIPT}"
+                                    python3 "${RUNNER_SCRIPT}"
                                     --model "${model}"
                                     --runner "${RUNNER}"
                                     --image "${image}"
@@ -395,12 +394,12 @@ for worker_index in "${!NPU_DEVICES[@]}"; do
 done
 
 if (( worker_failed )); then
-    echo "Sweep failed: an NPU worker exited unexpectedly." >&2
+    echo "Inference failed: an NPU worker exited unexpectedly." >&2
     exit 1
 fi
 if (( FAILED_RUNS > 0 )); then
-    echo "Sweep finished: ${COMPLETED_RUNS} completed, ${SKIPPED_RUNS} skipped, ${FAILED_RUNS} failed (${TOTAL_RUNS} total)." >&2
+    echo "Inference finished: ${COMPLETED_RUNS} completed, ${SKIPPED_RUNS} skipped, ${FAILED_RUNS} failed (${TOTAL_RUNS} total)." >&2
     exit 1
 fi
 
-echo "Sweep completed successfully: ${COMPLETED_RUNS} completed, ${SKIPPED_RUNS} skipped (${TOTAL_RUNS} total)."
+echo "Inference completed successfully: ${COMPLETED_RUNS} completed, ${SKIPPED_RUNS} skipped (${TOTAL_RUNS} total)."

@@ -8,7 +8,7 @@ from pathlib import Path
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact_paths import (
+from artifact.hpdc2027.paths import (
     analysis_roots, discover_files,
     experiments_dir as default_experiments_dir, relative_path, results_dir,
 )
@@ -30,7 +30,6 @@ except ModuleNotFoundError as error:
 
 
 from analysis.layout_overhead import conv3d_ops_nn_layout_assignments, convolution_trace_shape
-from analysis.manifest_query import artifact_matches_queries, parse_queries
 
 
 MARKERSIZE = 10
@@ -120,11 +119,11 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Compare conv3d_ops_nn and Fconv convolution throughput.")
     parser.add_argument(
         "--fconv-experiments-dir", type=Path, metavar="DIR",
-        help="Fconv runs (default: experiments_<commit_label>).",
+        help="Fconv runs (default: artifact/hpdc2027/experiments_<commit_label>_inference).",
     )
     parser.add_argument(
         "--conv3d_ops_nn-experiments-dir", type=Path, metavar="DIR",
-        help="conv3d_ops_nn runs (default: sibling experiments_conv3d_ops_nn directory).",
+        help="conv3d_ops_nn runs (default: sibling experiments_conv3d_ops_nn_inference directory).",
     )
     parser.add_argument("--output", type=Path, metavar="PATH", help="Plot path; dtype suffix added.")
     parser.add_argument(
@@ -140,16 +139,6 @@ def parse_args() -> argparse.Namespace:
         help="Process at most N inference trace files per experiments directory.",
     )
     parser.add_argument(
-        "--query",
-        action="append",
-        default=[],
-        metavar="KEY=VALUE",
-        help=(
-            "Only analyze traces whose run.json matches KEY=VALUE. KEY may be "
-            "a dotted path or an unqualified field name. Repeat for AND queries."
-        ),
-    )
-    parser.add_argument(
         "--histograms", action="store_true",
         help="Also generate histograms from the same input.",
     )
@@ -159,7 +148,7 @@ def parse_args() -> argparse.Namespace:
     )
     args = parser.parse_args()
     if args.trace_shapes_csv and (
-        args.query or args.limit is not None
+        args.limit is not None
         or args.fconv_experiments_dir or args.conv3d_ops_nn_experiments_dir
     ):
         parser.error("--trace-shapes-csv cannot be combined with raw trace options")
@@ -978,15 +967,13 @@ def save_trace_histograms(frame, output_base, bins, dtype):
 
 def main() -> int:
     args = parse_args()
-    try:
-        queries = parse_queries(args.query)
-    except ValueError as error:
-        print(error, file=sys.stderr)
-        return 2
     dtypes = selected_dtypes(args.dtype)
     if args.trace_shapes_csv:
         csv_path = args.trace_shapes_csv.expanduser().resolve()
-        output_base = args.output or csv_path.parent / "trace_analysis.png"
+        plot_dir = csv_path.parent
+        if plot_dir.name.startswith("GT_results_"):
+            plot_dir = plot_dir.with_name(plot_dir.name.removeprefix("GT_"))
+        output_base = args.output or plot_dir / "trace_analysis.png"
         try:
             shapes = filter_comparison_shapes(pd.read_csv(csv_path))
             for dtype in dtypes:
@@ -1030,21 +1017,10 @@ def main() -> int:
         shapes_base_path = (
             args.shapes_csv.expanduser().resolve() if args.shapes_csv else None
         )
-    paths = discover_files(
-        roots,
-        "op_summary*.csv",
-        limit_per_root=args.limit,
-        include=lambda path: artifact_matches_queries(path, queries),
-    )
+    paths = discover_files(roots, "op_summary*.csv", limit_per_root=args.limit)
     if not paths:
-        query_label = (
-            " matching " + ", ".join(f"{key}={value}" for key, value in queries)
-            if queries else ""
-        )
-        print(f"No op_summary*.csv files{query_label} found in {roots}", file=sys.stderr)
+        print(f"No op_summary*.csv files found in {roots}", file=sys.stderr)
         return 2
-    if queries:
-        print("Query: " + ", ".join(f"{key}={value}" for key, value in queries))
     limit_label = f" (limited to {args.limit} per directory)" if args.limit is not None else ""
     print(f"Discovered {len(paths)} op_summary file(s) in {', '.join(map(str, roots))}{limit_label}")
     for path in paths:
