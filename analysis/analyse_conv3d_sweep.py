@@ -44,7 +44,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "input", type=Path,
-        help="Standalone CSV, e.g. artifact/hpdc2027/results_<commit>_standalone/shapes_BF16.csv.",
+        help="Standalone CSV, e.g. results/standalone/shapes_BF16.csv.",
     )
     parser.add_argument(
         "--output", type=Path,
@@ -57,7 +57,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--get-data-from-inference-traces", action="store_true",
         help="Load ops-nn/Fconv from shapes_<dtype>.csv matching the sweep dtype in the "
-             "sibling results_<commit>_inference directory. Keep CATLASS/AscendC from "
+             "sibling inference directory. Keep CATLASS/AscendC from "
              "the supplied sweep CSV. Match by dtype, shape and bias. "
              "Default output names gain an _inference suffix.",
     )
@@ -101,8 +101,8 @@ def load_inference_traces(
     dtype = dtypes[0]
     if traces_dir is None:
         for parent in sweep_path.parents:
-            if parent.name.startswith("results_") and parent.name.endswith("_standalone"):
-                traces_dir = parent.with_name(parent.name.removesuffix("_standalone") + "_inference")
+            if parent.name == "standalone":
+                traces_dir = parent.with_name("inference")
                 break
             if parent.name == "fconv_sweep":  # Legacy nested sweep directory
                 traces_dir = parent.parent

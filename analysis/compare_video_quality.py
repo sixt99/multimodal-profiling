@@ -10,6 +10,7 @@ import math
 import sys
 from collections import defaultdict
 from itertools import product
+from os.path import relpath as relative_path
 from pathlib import Path
 
 try:
@@ -23,13 +24,7 @@ except ModuleNotFoundError as error:
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact.hpdc2027.paths import (
-    add_conv3d_ops_nn_arguments,
-    analysis_roots,
-    experiments_dir as default_experiments_dir,
-    relative_path,
-    results_dir,
-)
+from analysis.inputs import add_run_arguments, analysis_roots
 from analysis.analyse_end2end import Run, discover_runs, experiment_details, vae_dtype
 
 
@@ -67,23 +62,17 @@ def parse_args() -> argparse.Namespace:
             "and report paired similarity metrics."
         )
     )
-    parser.add_argument(
-        "--experiments-dir",
-        type=Path,
-        default=None,
-        help="Fconv experiment directory (default: artifact/hpdc2027/experiments_<commit_label>_inference).",
-    )
+    add_run_arguments(parser)
     parser.add_argument(
         "--output",
         type=Path,
-        help="Output CSV (default: artifact/hpdc2027/results_<commit_label>_inference/video_quality.csv).",
+        help="Output CSV (default: video_quality.csv under --output-dir).",
     )
     parser.add_argument(
         "--max-pairs",
         type=int,
         help="Stop after this many successfully compared video pairs.",
     )
-    add_conv3d_ops_nn_arguments(parser)
     return parser.parse_args()
 
 
@@ -253,23 +242,20 @@ def print_table(rows: list[dict[str, object]]) -> None:
 
 def main() -> int:
     args = parse_args()
+    output_dir = args.output_dir.expanduser().resolve()
     if args.max_pairs is not None and args.max_pairs <= 0:
         print("--max-pairs must be a positive integer", file=sys.stderr)
         return 2
 
-    experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
-        roots = analysis_roots(
-            experiments_dir,
-            args.conv3d_ops_nn_experiments_dir,
-            include_conv3d_ops_nn=not args.no_conv3d_ops_nn,
-        )
+        roots = analysis_roots(args)
+        experiments_dir = roots[0]
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
         return 2
     output_path = (
         args.output.expanduser().resolve()
-        if args.output else results_dir(experiments_dir) / "video_quality.csv"
+        if args.output else output_dir / "video_quality.csv"
     )
 
     runs = [run for root in roots for run in discover_runs(root)]

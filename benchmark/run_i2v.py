@@ -16,11 +16,6 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-# Support both direct script execution and package imports.
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact.hpdc2027.paths import run_experiments_dir as default_experiments_dir
-
-
 SKIPPED_EXISTING_RETURN_CODE = 3
 FCONV_ENVIRONMENT_NAMES = (
     "FCONV_ENABLE",
@@ -126,8 +121,8 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
         help="Remove newly finished runs missing run.json, output.mp4, or (with --msprof) op_summary CSVs.",
     )
     parser.add_argument(
-        "--experiments-dir", type=Path,
-        help="Override the default artifact/hpdc2027/experiments_conv3d_ops_nn_inference (FCONV_ENABLE=0) or artifact/hpdc2027/experiments_<commit_label>_inference directory.",
+        "--experiments-dir", type=Path, default=Path("experiments/inference"),
+        help="Directory for timestamped inference runs (default: experiments/inference).",
     )
     return parser, parser.parse_args()
 
@@ -462,10 +457,7 @@ def main() -> int:
         fconv_environment=fconv_environment,
         vae_dtype=vae_dtype,
     )
-    experiments_path = (
-        args.experiments_dir.expanduser().resolve()
-        if args.experiments_dir else default_experiments_dir()
-    )
+    experiments_path = args.experiments_dir.expanduser().resolve()
     # A previously cleaned run cannot satisfy a request for the complete
     # profiler artifact set, so preservation requests always execute.
     if args.skip_existing and not args.keep_msprof_output:

@@ -18,7 +18,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact.hpdc2027 import paths
 from benchmark.ops_nn_profile import COLUMNS as OPS_NN_PROFILE_COLUMNS, summarize_ops_nn_profile
 
 
@@ -384,7 +383,10 @@ def main(argv=None):
     parser.add_argument("--dtype", type=str.upper, choices=("FP32", "BF16", "FP16"),
                         help="Override CSV dtypes (otherwise use dtype column, filename, then FP32)")
     parser.add_argument("--fconv-source", type=Path, help="Fconv Git checkout; defaults to FCONV_SOURCE_PATH or the sibling ops-nn-fconv-9.1.0 checkout")
-    parser.add_argument("--output-dir", type=Path, help="Override the results subdirectory")
+    parser.add_argument("--output-dir", type=Path, help="Measurement CSV directory (default: results/standalone)")
+    parser.add_argument("--experiments-dir", type=Path, default=Path("experiments/standalone"),
+                        help="Directory for timestamped logs and profiles (default: experiments/standalone)")
+    parser.add_argument("--commit-label", help="Optional revision label recorded in run.json")
     parser.add_argument("--rerun-existing", action="store_true",
                         help="Rerun existing dtype/shape/bias rows (default: reuse them and fill missing Fconv preprocessing timings)")
     parser.add_argument("--timeout", type=float, default=600, help="Seconds per benchmark invocation (default: 600)")
@@ -408,20 +410,17 @@ def main(argv=None):
         cases = read_cases([path.expanduser() for path in args.inputs], args.dtype)
         source = Path(args.fconv_source or os.environ.get("FCONV_SOURCE_PATH") or
                       Path(__file__).resolve().parents[2] / "ops-nn-fconv-9.1.0").expanduser().resolve()
-        os.environ["FCONV_SOURCE_PATH"] = str(source)
-        label = paths.commit_label()
     except (OSError, ValueError) as error:
         parser.error(str(error))
-    output_dir = (args.output_dir.expanduser().resolve() if args.output_dir else
-                  paths.standalone_results_dir(label))
+    output_dir = (args.output_dir or Path("results/standalone")).expanduser().resolve()
     try:
         with results_lock(output_dir, args.dry_run):
-            return run_cases(args, cases, selected, exe, source, label, output_dir)
+            return run_cases(args, cases, selected, exe, source, output_dir)
     except (OSError, ValueError) as error:
         parser.error(str(error))
 
 
-def run_cases(args, cases, selected, exe, source, label, output_dir):
+def run_cases(args, cases, selected, exe, source, output_dir):
     rows, preserved_columns, imported = load_existing_rows(output_dir, include_legacy=not args.output_dir)
     backfill = {
         case for case in cases if case in rows and rows[case].get("fconv_time_us")
@@ -439,9 +438,11 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
         raise ValueError(f"Executable not found or not executable: {exe}")
     shape_check = load_shape_check(source) if pending and "fconv" in selected else (lambda *_: None)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%fZ")
-    raw_dir = paths.standalone_dir(label) / timestamp
+    raw_dir = args.experiments_dir.expanduser().resolve() / timestamp
     log_path = raw_dir / "sweep.log"
-    print(f"Commit label: {label}\nResults: {output_dir}\nLog: {log_path}")
+    if args.commit_label:
+        print(f"Commit label: {args.commit_label}")
+    print(f"Results: {output_dir}\nLog: {log_path}")
     if imported:
         print(f"Reusing saved rows from {len(imported)} legacy CSV(s); latest run wins duplicate keys.")
         if not args.dry_run:
@@ -633,7 +634,7 @@ def run_cases(args, cases, selected, exe, source, label, output_dir):
         runs.append(record)
         save_rows(list(rows.values()), output_dir, selected, preserved_columns)
         (raw_dir / "run.json").write_text(json.dumps({
-            "commit_label": label, "fconv_source": str(source) if source else None,
+            "commit_label": args.commit_label, "fconv_source": str(source) if source else None,
             "techniques": sorted(selected),
             **{technique: technique in selected for technique in TECHNIQUES},
             "inputs": [str(path.resolve()) for path in args.inputs],

@@ -2,14 +2,17 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 
-if [[ ! -d artifact/hpdc2027/experiments_conv3d_ops_nn_inference ]]; then
-    echo "Missing ops-nn baseline directory: artifact/hpdc2027/experiments_conv3d_ops_nn_inference" >&2
-    exit 1
-fi
-
-commit=$(python3 artifact/hpdc2027/paths.py)
-export COMMIT_LABEL="$commit"
-results="artifact/hpdc2027/results_${commit}_inference"
+artifact_dir="$PWD/artifact/hpdc2027"
+commit=$(python3 "$artifact_dir/paths.py")
+fconv="$artifact_dir/experiments_${commit}_inference"
+baseline="$artifact_dir/experiments_conv3d_ops_nn_inference"
+results="$artifact_dir/results_${commit}_inference"
+for directory in "$fconv" "$baseline"; do
+    if [[ ! -d "$directory" ]]; then
+        echo "Missing inference directory: $directory" >&2
+        exit 1
+    fi
+done
 logs="$results/analysis-logs"
 mkdir -p "$logs"
 
@@ -34,7 +37,8 @@ trap 'stop_analyses 143' TERM
 start_analysis() {
     local log="$logs/$1.log"
     shift
-    python3 -u "$@" >"$log" 2>&1 </dev/null &
+    python3 -u "$@" --experiments-dir "$fconv" --conv3d_ops_nn-experiments-dir "$baseline" \
+        --output-dir "$results" >"$log" 2>&1 </dev/null &
     pids+=("$!")
     job_logs+=("$log")
     printf 'Started PID %s, logging to %s\n' "$!" "$log"

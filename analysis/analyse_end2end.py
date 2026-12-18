@@ -11,14 +11,12 @@ from dataclasses import dataclass
 from functools import lru_cache
 from itertools import product
 from math import prod
+from os.path import relpath as relative_path
 from pathlib import Path
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact.hpdc2027.paths import (
-    add_conv3d_ops_nn_arguments, analysis_roots,
-    experiments_dir as default_experiments_dir, relative_path, results_dir,
-)
+from analysis.inputs import add_run_arguments, analysis_roots
 
 from analysis.layout_overhead import conv3d_ops_nn_layout_assignments, convolution_trace_shape
 from analysis.trace_shapes import in_trace_comparison_scope
@@ -55,12 +53,7 @@ def parse_args() -> argparse.Namespace:
             "and write their before/after statistics to CSV."
         )
     )
-    parser.add_argument(
-        "--experiments-dir",
-        type=Path,
-        default=None,
-        help="Defaults to artifact/hpdc2027/experiments_<commit_label>_inference. Fconv directory searched recursively for timestamped run directories.",
-    )
+    add_run_arguments(parser)
     parser.add_argument(
         "--output",
         type=Path,
@@ -89,7 +82,6 @@ def parse_args() -> argparse.Namespace:
             "instead of plotting individual experiment configurations."
         ),
     )
-    add_conv3d_ops_nn_arguments(parser)
     return parser.parse_args()
 
 
@@ -899,32 +891,30 @@ def plot_comparisons(
 
 def main() -> int:
     args = parse_args()
+    output_dir = args.output_dir.expanduser().resolve()
     if args.max_pairs is not None and args.max_pairs <= 0:
         print("--max-pairs must be a positive integer", file=sys.stderr)
         return 2
-    experiments_dir = (args.experiments_dir or default_experiments_dir()).expanduser().resolve()
     try:
-        roots = analysis_roots(experiments_dir, args.conv3d_ops_nn_experiments_dir, include_conv3d_ops_nn=not args.no_conv3d_ops_nn)
+        roots = analysis_roots(args)
+        experiments_dir = roots[0]
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
         return 2
     output_base = (
         args.output.expanduser().resolve()
         if args.output
-        else results_dir(experiments_dir)
-        / "end2end_comparison.csv"
+        else output_dir / "end2end_comparison.csv"
     )
     plot_output_base = (
         args.plot_output.expanduser().resolve()
         if args.plot_output
-        else results_dir(experiments_dir)
-        / "end2end_comparison.png"
+        else output_dir / "end2end_comparison.png"
     )
     report_output_base = (
         args.report_output.expanduser().resolve()
         if args.report_output
-        else results_dir(experiments_dir)
-        / "report_end2end.txt"
+        else output_dir / "report_end2end.txt"
     )
 
     runs_by_path = {

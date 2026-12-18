@@ -217,10 +217,11 @@ fi
 unset FCONV_GIT_COMMIT
 
 RUNNER_SCRIPT="$repo_dir/benchmark/run_i2v.py"
+artifact_dir="$repo_dir/artifact/hpdc2027"
 # Freeze the Fconv label once; conv3d_ops_nn runs always use experiments_conv3d_ops_nn_inference.
 if [[ -n "${seen_fconv_modes[1]:-}" ]]; then
     # This metadata process must not load the bridge or capture its stdout logs.
-    if ! COMMIT_LABEL="$(FCONV_ENABLE=0 python3 "$repo_dir/artifact/hpdc2027/paths.py")"; then
+    if ! COMMIT_LABEL="$(FCONV_ENABLE=0 python3 "$artifact_dir/paths.py")"; then
         exit 2
     fi
     export COMMIT_LABEL
@@ -331,8 +332,10 @@ for model in "${MODELS[@]}"; do
                                 for mode_index in "${!FCONV_MODES[@]}"; do
                                     export FCONV_ENABLE="${FCONV_MODES[$mode_index]}"
                                     if [[ "${FCONV_ENABLE}" == 1 ]]; then
+                                        experiments_dir="$artifact_dir/experiments_${COMMIT_LABEL}_inference"
                                         export FCONV_GIT_COMMIT="${FCONV_BUILD_COMMIT}"
                                     else
+                                        experiments_dir="$artifact_dir/experiments_conv3d_ops_nn_inference"
                                         unset FCONV_GIT_COMMIT
                                     fi
 
@@ -342,7 +345,7 @@ for model in "${MODELS[@]}"; do
                                     ))
                                     mode_label="${run_label} | FCONV_ENABLE-${FCONV_ENABLE} | VAE_DTYPE-${VAE_DTYPE}"
                                     echo "[${experiment_number}/${TOTAL_RUNS}] [NPU ${ASCEND_RT_VISIBLE_DEVICES}] ${mode_label}"
-                                    "${command[@]}"
+                                    "${command[@]}" --experiments-dir "$experiments_dir"
                                     return_code=$?
                                     case "${return_code}" in
                                         0)

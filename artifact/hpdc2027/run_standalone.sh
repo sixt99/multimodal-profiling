@@ -24,10 +24,9 @@ for option in "$@"; do
     esac
 done
 
-commit=$(python3 artifact/hpdc2027/paths.py)
-export COMMIT_LABEL="$commit"
-results="artifact/hpdc2027/results_${commit}_inference"
-inputs="${SWEEP_INPUT_DIR:-$results}"
+artifact_dir="$PWD/artifact/hpdc2027"
+commit=$(python3 "$artifact_dir/paths.py")
+inputs="${SWEEP_INPUT_DIR:-$artifact_dir/results_${commit}_inference}"
 for dtype in FP32 BF16; do
     input="$inputs/shapes_$dtype.csv"
     if [[ ! -s "$input" ]]; then
@@ -37,4 +36,7 @@ for dtype in FP32 BF16; do
 done
 
 python3 -u benchmark/run_conv3d_sweep.py \
+    --commit-label "$commit" \
+    --experiments-dir "$artifact_dir/experiments_${commit}_standalone" \
+    --output-dir "$artifact_dir/results_${commit}_standalone" \
     "$inputs/shapes_FP32.csv" "$inputs/shapes_BF16.csv" "${sweep_args[@]}"

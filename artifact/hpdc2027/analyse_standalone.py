@@ -36,6 +36,11 @@ def main() -> None:
                 parser.error(f"Missing standalone measurements: {path}. Run run_standalone.sh first "
                              "or use --dtype to select one precision.")
 
+        traces_dir = args.inference_traces_dir
+        if args.get_data_from_inference_traces and traces_dir is None:
+            if directory.name.startswith("results_") and directory.name.endswith("_standalone"):
+                traces_dir = directory.with_name(directory.name.removesuffix("_standalone") + "_inference")
+
         suffix = "_inference" if args.get_data_from_inference_traces else ""
         for dtype, path in inputs.items():
             analyse_csv(
@@ -43,7 +48,7 @@ def main() -> None:
                 directory / f"convolution_sweep_analysis_{dtype}{suffix}.png",
                 directory / f"convolution_sweep_report_{dtype}{suffix}.txt",
                 use_inference=args.get_data_from_inference_traces,
-                traces_dir=args.inference_traces_dir,
+                traces_dir=traces_dir,
                 expected_dtype=dtype,
             )
     except (OSError, ValueError) as error:

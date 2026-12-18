@@ -4,14 +4,12 @@ import argparse
 from math import prod
 import sys
 import re
+from os.path import relpath as relative_path
 from pathlib import Path
 
 # Support both direct script execution and package imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from artifact.hpdc2027.paths import (
-    analysis_roots, discover_files,
-    experiments_dir as default_experiments_dir, relative_path, results_dir,
-)
+from analysis.inputs import add_run_arguments, analysis_roots
 
 from analysis.trace_shapes import (
     CONVOLUTION_SETTING_COLUMNS, clean_shape_string, in_trace_comparison_scope,
@@ -117,14 +115,7 @@ CSV_COLUMNS = {
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Compare conv3d_ops_nn and Fconv convolution throughput.")
-    parser.add_argument(
-        "--fconv-experiments-dir", type=Path, metavar="DIR",
-        help="Fconv runs (default: artifact/hpdc2027/experiments_<commit_label>_inference).",
-    )
-    parser.add_argument(
-        "--conv3d_ops_nn-experiments-dir", type=Path, metavar="DIR",
-        help="conv3d_ops_nn runs (default: sibling experiments_conv3d_ops_nn_inference directory).",
-    )
+    add_run_arguments(parser)
     parser.add_argument("--output", type=Path, metavar="PATH", help="Plot path; dtype suffix added.")
     parser.add_argument(
         "--dtype", type=str.upper, choices=tuple(CLI_DTYPE_TO_PROFILER_DTYPE),
@@ -149,7 +140,7 @@ def parse_args() -> argparse.Namespace:
     args = parser.parse_args()
     if args.trace_shapes_csv and (
         args.limit is not None
-        or args.fconv_experiments_dir or args.conv3d_ops_nn_experiments_dir
+        or args.experiments_dir or args.conv3d_ops_nn_experiments_dir
     ):
         parser.error("--trace-shapes-csv cannot be combined with raw trace options")
     if args.limit is not None and args.limit <= 0:
@@ -965,15 +956,31 @@ def save_trace_histograms(frame, output_base, bins, dtype):
     plot_histograms(aggregate_shape_throughput(frame), output_path, bins, dtype)
 
 
+def discover_files(
+    roots: list[Path],
+    pattern: str,
+    *,
+    limit_per_root: int | None = None,
+) -> list[Path]:
+    """Deduplicate files when roots overlap, optionally limiting each root."""
+    discovered = set()
+    for root in roots:
+        files = sorted(
+            p.resolve()
+            for p in root.rglob(pattern)
+            if p.is_file()
+        )
+        discovered.update(files[:limit_per_root] if limit_per_root is not None else files)
+    return sorted(discovered)
+
+
 def main() -> int:
     args = parse_args()
+    output_dir = args.output_dir.expanduser().resolve()
     dtypes = selected_dtypes(args.dtype)
     if args.trace_shapes_csv:
         csv_path = args.trace_shapes_csv.expanduser().resolve()
-        plot_dir = csv_path.parent
-        if plot_dir.name.startswith("GT_results_"):
-            plot_dir = plot_dir.with_name(plot_dir.name.removeprefix("GT_"))
-        output_base = args.output or plot_dir / "trace_analysis.png"
+        output_base = args.output or output_dir / "trace_analysis.png"
         try:
             shapes = filter_comparison_shapes(pd.read_csv(csv_path))
             for dtype in dtypes:
@@ -1001,18 +1008,18 @@ def main() -> int:
         return 0
 
     try:
-        experiments_dir = (args.fconv_experiments_dir or default_experiments_dir()).expanduser().resolve()
-        roots = analysis_roots(experiments_dir, args.conv3d_ops_nn_experiments_dir)
+        roots = analysis_roots(args)
+        experiments_dir = roots[0]
     except FileNotFoundError as error:
         print(error, file=sys.stderr)
         return 2
     output_base_path = (
         args.output.expanduser().resolve()
         if args.output
-        else results_dir(experiments_dir) / "trace_analysis.png"
+        else output_dir / "trace_analysis.png"
     )
     if args.shapes_csv is True:
-        shapes_base_path = results_dir(experiments_dir) / "shapes.csv"
+        shapes_base_path = output_dir / "shapes.csv"
     else:
         shapes_base_path = (
             args.shapes_csv.expanduser().resolve() if args.shapes_csv else None
@@ -1040,7 +1047,7 @@ def main() -> int:
             combined_df, dtypes, shapes_base_path
         )
     summary_base_path = (
-        results_dir(experiments_dir) / "convolution_share.csv"
+        output_dir / "convolution_share.csv"
     )
 
     if args.histograms:
