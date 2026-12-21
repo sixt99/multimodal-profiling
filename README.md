@@ -23,7 +23,7 @@ bash benchmark/convolution/build.sh
 
 This produces `build/convolution/convolution_benchmark`. Repeat the `export` and `source` commands in each new terminal.
 
-To include CATLASS and Ascend C, follow the [adapter build instructions](artifact/hpdc2027/README.md#2-building-fconv-and-the-benchmarks).
+For CATLASS and Ascend C, see [Optional backends](#optional-backends).
 
 ## 3. Running Image-to-Video Inference
 
@@ -70,6 +70,27 @@ Pass the input, weight and output shapes followed by the data type.
 - Runs Fconv and ops-nn with bias by default. Use `--no-bias` to disable bias.
 - Reports execution time, throughput, speedup and numerical error. Each timing averages three calls after two warm-ups.
 - Use `--ops-nn`, `--fconv`, `--catlass` and `--ascendc` to select the backends.
+
+### Optional backends
+
+After step 2, build the adapters from the repository root. CATLASS requires a source checkout. Ascend C uses the headers and libraries included in CANN 9.1.0.
+
+```bash
+[ -d ../catlass ] || git clone https://gitcode.com/cann/catlass.git ../catlass
+bash benchmark/convolution/conv3d_catlass/build.sh
+bash benchmark/convolution/conv3d_ascendc/build.sh
+
+export FCONV_CONV3D_CATLASS_LIBRARY="$PWD/build/conv3d_catlass-current/libconv3d_catlass.so"
+export FCONV_CONV3D_ASCENDC_LIBRARY="$PWD/build/conv3d_ascendc-current/libconv3d_ascendc.so"
+```
+
+Repeat both exports in each new terminal. To run the same BF16 shape on all four backends, specify all four flags.
+
+```bash
+./build/convolution/convolution_benchmark \
+    1,1024,20,42,130 2048,1024,3,3,3 1,2048,18,40,128 bf16 \
+    --ops-nn --fconv --catlass --ascendc
+```
 
 ## 5. Benchmarking Shapes From a CSV
 
