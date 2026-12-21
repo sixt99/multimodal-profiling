@@ -6,9 +6,10 @@ This folder contains the scripts to reproduce the image-to-video inference exper
 
 - An Ascend 910B NPU, CANN 9.1.0 and `msprof` on your `PATH`.
 - Git, CMake 3.19 or newer, a C++17 compiler and Python 3.10 or newer.
+- The Fconv build also requires GCC 7.3 or newer, `dos2unix` and `pigz` 2.4 or newer.
 - PyTorch and TorchNPU compatible with Fconv. The reference checkout specifies PyTorch 2.10.0 and TorchNPU 2.10.0.post4.
 - For image-to-video inference only, install vLLM, vLLM-Ascend and vLLM-Omni in the inference environment. The scripts expect the vLLM-Omni source checkout at `/vllm-workspace/vllm-omni` by default. vLLM and vLLM-Ascend have no required checkout paths.
-- The Fconv source checkout in `../ops-nn-fconv-9.1.0`. The reference experiments used commit `1c4bd98f7376`.
+- Clone [ops-nn-fconv-9.1.0](https://github.com/sixt99/ops-nn-fconv-9.1.0) into `../ops-nn-fconv-9.1.0`. The reference experiments used commit [`1c4bd98f7376`](https://github.com/sixt99/ops-nn-fconv-9.1.0/commit/1c4bd98f7376).
 
 ## 2. Building Fconv and the Benchmarks
 
@@ -17,8 +18,8 @@ This folder contains the scripts to reproduce the image-to-video inference exper
 From the repository root, run
 
 ```bash
-python3 -m pip install -r requirements.txt
 export FCONV_SOURCE_PATH="$PWD/../ops-nn-fconv-9.1.0"
+python3 -m pip install -r requirements.txt -r "$FCONV_SOURCE_PATH/requirements.txt"
 bash "$FCONV_SOURCE_PATH/conv/fconv/pytorch/setup.sh"   # build and install once
 source "$FCONV_SOURCE_PATH/conv/fconv/pytorch/setup.sh"
 
