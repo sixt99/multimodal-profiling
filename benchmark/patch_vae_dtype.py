@@ -3,6 +3,7 @@
 
 import argparse
 import ast
+import os
 from pathlib import Path
 import sys
 
@@ -69,8 +70,9 @@ def patched_source(source: str, filename: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-root", type=Path, default=Path("/vllm-workspace/vllm-omni"),
-                        help="vLLM-Omni checkout directory.")
+    workspace = Path(os.environ.get("VLLM_WORKSPACE") or "/vllm-workspace")
+    parser.add_argument("--source-root", type=Path, default=workspace / "vllm-omni",
+                        help="vLLM-Omni checkout directory (default: %(default)s).")
     parser.add_argument("--check", action="store_true", help="Preview changes without writing files.")
     args = parser.parse_args()
     models = args.source_root / "vllm_omni/diffusion/models"

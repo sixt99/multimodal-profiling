@@ -38,15 +38,18 @@ Run all remaining commands from **`artifact/hpdc2027/`**. In a new terminal, rep
 
 **Standalone only?** After step 2, go directly to [Standalone Conv3D Benchmarks](#standalone-conv3d-benchmarks). You can skip model downloads, VAE patching and inference.
 
+Set `VLLM_WORKSPACE` to the absolute path of the directory containing the `vllm-omni` checkout. It defaults to `/vllm-workspace`.
+
 ```bash
 export MODEL_DIR=/data/weights
+export VLLM_WORKSPACE=/vllm-workspace
 python3 download_models.py
 python3 ../../benchmark/patch_vae_dtype.py --check   # preview changes
 python3 ../../benchmark/patch_vae_dtype.py           # apply patch
 ```
 
 - Downloads HunyuanVideo 1.5, SANA-Video, Wan2.1 VACE and Wan2.2 TI2V.
-- The patch enables VAE precision selection in the Wan and Hunyuan loaders under `/vllm-workspace/vllm-omni`. Restart any running inference processes after patching.
+- The patch enables VAE precision selection in the Wan and Hunyuan loaders under `$VLLM_WORKSPACE/vllm-omni`. Restart any running inference processes after patching.
 
 ## 4. Running Experiments
 

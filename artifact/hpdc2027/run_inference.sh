@@ -14,7 +14,8 @@ repo_dir="$PWD"
 #   - COMMIT_LABEL=<commit> (Fconv runs only)
 #   - FCONV_ENABLE="0 1" (ordered modes; default runs baseline, then Fconv)
 #   - ASCEND_RT_VISIBLE_DEVICES=0,1,2,3 (one experiment at a time per NPU)
-#   - RUNNER=/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py
+#   - VLLM_WORKSPACE=/vllm-workspace
+#   - RUNNER=$VLLM_WORKSPACE/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py
 #   - ENABLE_MSPROF=0 (0 or 1)
 #   - ENABLE_TORCH_PROFILER=0 (0 or 1)
 #   - KEEP_MSPROF_OUTPUT=0 (0 or 1)
@@ -34,7 +35,8 @@ read -r -a FCONV_MODES <<< "${FCONV_ENABLE}"
 # each experiment immediately before launching it.
 export FCONV_ENABLE=0
 export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0}"
-RUNNER="${RUNNER:-/vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
+VLLM_WORKSPACE="${VLLM_WORKSPACE:-/vllm-workspace}"
+RUNNER="${RUNNER:-$VLLM_WORKSPACE/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py}"
 ENABLE_MSPROF="${ENABLE_MSPROF:-1}"
 ENABLE_TORCH_PROFILER="${ENABLE_TORCH_PROFILER:-0}"
 KEEP_MSPROF_OUTPUT="${KEEP_MSPROF_OUTPUT:-0}"

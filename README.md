@@ -27,15 +27,16 @@ To include CATLASS and Ascend C, follow the [adapter build instructions](artifac
 
 ## 3. Running Image-to-Video Inference
 
-To profile one Wan2.2 TI2V run with Fconv, download the model and run
+To profile one Wan2.2 TI2V run with Fconv, set `VLLM_WORKSPACE` to the absolute path of the directory containing the `vllm-omni` checkout. It defaults to `/vllm-workspace`.
 
 ```bash
 export MODEL_DIR=/data/weights
+export VLLM_WORKSPACE=/vllm-workspace
 hf download Wan-AI/Wan2.2-TI2V-5B-Diffusers --local-dir "$MODEL_DIR/Wan2.2-TI2V-5B-Diffusers"
 
 FCONV_ENABLE=1 bash fconv/run_with_fconv.sh python3 benchmark/run_i2v.py \
     --model "$MODEL_DIR/Wan2.2-TI2V-5B-Diffusers" \
-    --runner /vllm-workspace/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py \
+    --runner "$VLLM_WORKSPACE/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py" \
     --image media/shanghai.png --prompt "At midnight, Shanghai's skyscrapers come alive and dance flamenco." \
     --height 480 --width 832 --num-frames 33 --num-inference-steps 30 \
     --guidance-scale 5 --guidance-scale-high 6 --flow-shift 12 --boundary-ratio 0.875 \
