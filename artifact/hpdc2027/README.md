@@ -13,9 +13,11 @@ This folder contains the scripts to reproduce the image-to-video inference exper
 
 ## 2. Building Fconv and the Benchmarks
 
-**Use a dedicated environment.** The Fconv installer removes the existing `custom_nn` and `fconv_nn` vendor directories and reinstalls `fconv-npu`.
+**Use a dedicated CANN installation.** The Fconv installer removes the existing `custom_nn` and `fconv_nn` vendor directories and reinstalls `fconv-npu`.
 
-From the repository root, run
+The ops-nn baseline uses CANN’s `aclnnConvolution` through `libopapi_nn.so`. No separate ops-nn build is needed. The `ops-nn-fconv-9.1.0` checkout supplies the custom Fconv operator.
+
+From the `multimodal-profiling` root, install both repositories’ Python requirements, then build Fconv and the benchmarks.
 
 ```bash
 export FCONV_SOURCE_PATH="$PWD/../ops-nn-fconv-9.1.0"
