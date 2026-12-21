@@ -6,7 +6,7 @@ This repository profiles image-to-video inference on Huawei Ascend NPUs and benc
 
 - An Ascend 910B NPU, CANN 9.1.0 and `msprof` for profiling.
 - Git, CMake 3.19 or newer, a C++17 compiler and Python 3.10 or newer.
-- PyTorch and TorchNPU, with the Fconv source checkout in `../ops-nn-fconv-9.1.0`.
+- PyTorch and TorchNPU, with the [Fconv source repository](https://github.com/sixt99/ops-nn-fconv-9.1.0) cloned into `../ops-nn-fconv-9.1.0`.
 - For image-to-video inference, compatible versions of vLLM, vLLM-Ascend and vLLM-Omni.
 
 ## 2. Building Fconv and the Conv3D Benchmark
