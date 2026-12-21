@@ -7,7 +7,7 @@ This folder contains the scripts to reproduce the image-to-video inference exper
 - An Ascend 910B NPU, CANN 9.1.0 and `msprof` on your `PATH`.
 - Git, CMake 3.19 or newer, a C++17 compiler and Python 3.10 or newer.
 - PyTorch and TorchNPU compatible with Fconv. The reference checkout specifies PyTorch 2.10.0 and TorchNPU 2.10.0.post4.
-- For image-to-video inference only, vLLM, vLLM-Ascend and vLLM-Omni.
+- For image-to-video inference only, install vLLM, vLLM-Ascend and vLLM-Omni in the inference environment. The scripts expect the vLLM-Omni source checkout at `/vllm-workspace/vllm-omni` by default. vLLM and vLLM-Ascend have no required checkout paths.
 - The Fconv source checkout in `../ops-nn-fconv-9.1.0`. The reference experiments used commit `1c4bd98f7376`.
 
 ## 2. Building Fconv and the Benchmarks
@@ -38,7 +38,7 @@ Run all remaining commands from **`artifact/hpdc2027/`**. In a new terminal, rep
 
 **Standalone only?** After step 2, go directly to [Standalone Conv3D Benchmarks](#standalone-conv3d-benchmarks). You can skip model downloads, VAE patching and inference.
 
-Set `VLLM_WORKSPACE` to the absolute path of the directory containing the `vllm-omni` checkout. It defaults to `/vllm-workspace`.
+Set `VLLM_WORKSPACE` to the absolute path of the directory containing `vllm-omni`. The VAE patcher edits that checkout, and the inference launcher runs `$VLLM_WORKSPACE/vllm-omni/examples/offline_inference/image_to_video/image_to_video.py`. Use the same setting for both steps.
 
 ```bash
 export MODEL_DIR=/data/weights
