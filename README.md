@@ -94,7 +94,7 @@ Repeat both exports in each new terminal. To run the same BF16 shape on all four
 
 ## 5. Benchmarking Shapes From a CSV
 
-To benchmark the FP32 shapes extracted from your traces, run
+To benchmark the FP32 shapes extracted from your traces (FP16 and BF16 are also accepted), run
 
 ```bash
 python3 benchmark/run_conv3d_sweep.py results/inference/shapes_FP32.csv \
